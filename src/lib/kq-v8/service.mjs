@@ -3,6 +3,7 @@
 import * as A from './arbitre.mjs';
 import {divisions} from './divisions.mjs';
 import Cup from './championnat.mjs';
+import K from './moteur.mjs';
 
 function fail(status, message) {
   throw Object.assign(new Error(message), {status});
@@ -36,6 +37,16 @@ async function resting(db, owner, day, owned) {
   const count = Math.min(owned.length - 1, 2);
   const recent = await db.recent(owner, day);
   return [...new Set(recent.slice(0, count))].filter(id => owned.includes(id));
+}
+
+// La date de clôture est commune à la journée entière ; aucun changement
+// de règle ne dépend de l'heure de déploiement ou de celle d'un départ.
+// Publication du 22 décembre avant 21 h : première clôture le 23.
+const SIGNATURE_FIRST_DAY = '2026-12-23';
+function fixedBuddyPowersFor(day, firstDay = process.env.KQ_BUDDIE_SIGNATURE_FIRST_DAY ?? SIGNATURE_FIRST_DAY) {
+  if (typeof firstDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(firstDay)) return false;
+  const stamp = Date.parse(firstDay + 'T00:00:00Z');
+  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === firstDay && day >= firstDay;
 }
 
 // Les dates portent le jour civil de clôture à Paris, y compris au changement d'heure.
@@ -106,7 +117,7 @@ async function board(db, me, day, liveDay, owned, now) {
     loic = publication(Cup.witness(saved.state));
   }
   return {
-    now, day, liveDay, edition:Cup.formatFor(day), league, encounters, endsAt: A.cycle(Date.parse(day + 'T12:00:00Z')).endsAt,
+    now, day, liveDay, edition:Cup.formatFor(day), fixedBuddyPowers: fixedBuddyPowersFor(day), league, encounters, endsAt: A.cycle(Date.parse(day + 'T12:00:00Z')).endsAt,
     me: {id: me.id, name: me.name}, owned, rest,
     game: saved && !complete ? A.view(saved.state) : null,
     revision: saved?.revision ?? null, entries, rows, loic, weekly, history
@@ -145,8 +156,12 @@ async function run(db, me, cmd, now = Date.now()) {
     if (!owned.includes(cmd.buddie)) fail(403, 'Choisis un Buddie de ta collection.');
     const rest = await resting(db, me.owner, day, owned);
     if (rest.includes(cmd.buddie)) fail(409, 'Ce Buddie se repose. Choisis-en un autre.');
+    const signature = fixedBuddyPowersFor(day) ? K.signature(cmd.buddie) : null;
+    if (signature !== null && cmd.skill !== signature) {
+      fail(400, 'Ce Buddie a un pouvoir fixe. Actualise la préparation.');
+    }
     const seed = await db.seed(day);
-    state = checkedMove(() => A.init(seed, cmd.deck, cmd.buddie, cmd.skill, Cup.formatFor(day)));
+    state = checkedMove(() => A.init(seed, cmd.deck, cmd.buddie, signature ?? cmd.skill, Cup.formatFor(day)));
     expected = null;
   } else {
     if (!previous || previous.revision !== cmd.revision || previous.entry || previous.state.over) {

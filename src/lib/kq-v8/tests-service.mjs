@@ -261,11 +261,67 @@ async function pulseAndPeriod() {
   checkPublic(archive);
 }
 
+async function signatureCutover() {
+  const effects = new Map(), common = new Set();
+  for (let id=1; id<=52; id++) {
+    const power = K.signature(id);
+    assert.equal(power,K.pool(id)[0]);
+    assert(K.skill[power], K.profile(id).name);
+    effects.set(power, (effects.get(power) ?? 0)+1);
+    if (K.profile(id).rarity === 'common') common.add(power);
+  }
+  assert.equal(effects.size,7);
+  assert.equal(common.size,7);
+  assert.deepEqual([4,6,9].map(K.signature),[6,3,7]);
+  assert.equal(K.signature(0),0);
+
+  const variable = 'KQ_BUDDIE_SIGNATURE_FIRST_DAY';
+  const restore = process.env[variable];
+  const db = memory(), old = '2026-12-22', next = '2026-12-23';
+  const tick = Date.parse(old + 'T20:00:00Z'); // 21 h à Paris en décembre.
+  try {
+    delete process.env[variable];
+    assert.equal((await see(db, alice, old, tick-1)).fixedBuddyPowers, false);
+    assert.equal((await see(db, alice, next, tick)).fixedBuddyPowers, true);
+    process.env[variable] = '2026-02-31'; // Invalide même si Date.parse normalise.
+    assert.equal((await see(db, alice, old)).fixedBuddyPowers, false);
+    process.env[variable] = next;
+    assert.equal((await see(db, alice, old)).fixedBuddyPowers,false);
+    const legacy = await run(db,alice,start(old,1,1),noon(old));
+    assert.equal(legacy.game.skills[0],1); // Pouvoir historique différent de la signature.
+    const reloaded = await see(db,alice,old);
+    assert.equal(reloaded.game.skills[0],1);
+    await finish(db,alice,legacy);
+    await finish(db,bob,await run(db,bob,start(old,2),noon(old)));
+    const before = await see(db,alice,old,tick-1);
+    assert.equal(before.fixedBuddyPowers,false);
+    assert.equal(before.rows.length,2);
+
+    const closed = await see(db,alice,old,tick);
+    assert.deepEqual(closed.rows,before.rows);
+    assert.deepEqual(closed.entries,before.entries);
+    assert.equal(closed.fixedBuddyPowers,false);
+    assert.equal((await see(db,alice,next,tick)).fixedBuddyPowers,true);
+    await rejected(run(db,alice,start(next,1,1),tick),409); // Buddie au repos.
+    await rejected(run(db,charlie,start(next,1,1),tick),400); // Autorisé anciennement; refusé après la bascule.
+    assert.equal(await db.get(charlie.owner,next),null);
+    const started = await run(db,charlie,start(next),tick);
+    assert.equal(started.game.skills[0],K.signature(1));
+    assert.equal((await see(db,charlie,next,tick)).game.skills[0],K.signature(1));
+    await finish(db,charlie,started);
+  } finally {
+    if (restore === undefined) delete process.env[variable];
+    else process.env[variable] = restore;
+  }
+}
+
 (async () => {
   await duel();
   await datesAndRotation();
   await pulseAndPeriod();
+  await signatureCutover();
   console.log('OK · Contrat de service, sessions séparées, confidentialité, reprise, relance, conflits concurrents, duels et archives.');
   console.log('OK · 9 journées, collections de 1 à 4 Buddies, clôture de Paris, semaine et jour sans adversaire.');
   console.log('OK · Actualisation légère, historique groupé, validation sans relecture de collection.');
+  console.log('OK · Les 52 signatures, clôture de Paris et conservation des parties et classements historiques.');
 })().catch(err=>{console.error(err); process.exitCode=1;});

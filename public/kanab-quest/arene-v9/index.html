@@ -1678,26 +1678,52 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
  :is(.table.play7, .table.revealed) > header.stage { min-height:48px; padding-block:4px; }
 }
 
-/* Same printed sheet, portraits and controls as the rest of the table. */
-.prep9{max-width:620px;padding:clamp(14px,4vw,25px);overflow-wrap:anywhere}
+/* La préparation conserve les six étapes et les cartes originales. */
+.prep9{max-width:620px;width:100%;padding:clamp(14px,4vw,25px);overflow-wrap:anywhere}
 .prep9 h1{color:var(--ink);text-shadow:none;font-size:clamp(26px,5.5vw,39px);line-height:1.04}
 .prep9 header p,.prep9-note{font-size:14px;margin:9px 0 12px}
-.prep9-profile{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-block:1px solid #15372e55}
-.prep9-profile .portrait{width:clamp(59px,22%,100px);height:auto;flex:none;border:2px solid var(--ink);border-radius:8px}
-.prep9-fields{flex:1;min-width:0;display:grid;gap:8px}
-.prep9 label,.prep9-card span{display:grid;min-width:0;gap:3px;font-size:14px;font-weight:700}
-.prep9 select{width:100%;margin:1px 0 3px}
-.prep9 :is(summary,select):focus-visible{outline:3px solid #08786d;outline-offset:2px}
-.prep9-effect,.prep9-card small{font-size:14px;font-weight:500;line-height:1.35;margin:0}
+.prep9-profile{padding:9px 0 12px;border-block:1px solid #15372e55}
+.prep9 h2,.prep9 h3{margin:0;color:var(--ink);text-shadow:none;font-size:20px;line-height:1.15}
+.prep9-help{margin:4px 0 7px;font-size:13px;line-height:1.3}
+.prep9-picker{min-width:0}
+.prep9-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0 1px}
+.prep9-nav button{width:44px;min-height:44px;padding:0;font:700 29px/1 system-ui,sans-serif}
+.prep9-nav button[aria-disabled=true]{opacity:.55}
+.prep9-nav span{font-size:13px;font-variant-numeric:tabular-nums}
+.prep9-rail{display:grid;grid-auto-flow:column;grid-auto-columns:min(76%,227px);gap:8px;
+ overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scroll-padding-inline:5px;
+ padding:5px;align-items:stretch;scrollbar-width:thin}
+.prep9-rail .prep9-choice{min-width:0;display:grid;grid-template-columns:clamp(80px,22vw,98px) minmax(0,1fr);
+ gap:7px;align-items:center;padding:8px;scroll-snap-align:start;text-align:left;overflow-wrap:anywhere;white-space:normal;
+ font:600 14px/1.2 S,system-ui,sans-serif}
+.prep9-choice :is(strong,small){display:block;font:800 15px/1.15 B,system-ui,sans-serif}
+.prep9-choice small{font:650 12px/1.25 S,system-ui,sans-serif;margin-block-start:5px}
+.prep9-choice img{display:block;width:100%;aspect-ratio:2/3;height:auto;object-fit:cover;border-radius:4px}
+.prep9-choice .rank{display:inline-block;margin-top:3px;white-space:normal}
+.prep9-choice[aria-disabled=true]{opacity:.68}
+.prep9-choice .prep9-equipped{display:none}
+.prep9-choice[aria-pressed=true] .prep9-equipped{display:block}
+.prep9-bottes .prep9-rail{grid-auto-columns:min(91%,320px)}
+.prep9-bottes .prep9-choice{gap:9px}
+.prep9-card-copy{display:block;min-width:0}
+.prep9-card-effect{display:block;margin-block-start:5px;font:500 14px/1.26 S,system-ui,sans-serif}
+
+.prep9-powers .prep9-choice{display:block;min-height:48px;text-align:center}
+.prep9-power{padding:8px 0 0}
+.prep9-power>span{display:block;font-size:13px;font-weight:650;color:#355448}
+.prep9 :is(summary,button):focus-visible{outline:3px solid #08786d;outline-offset:1px}
+.prep9-effect{font-size:14px;font-weight:500;line-height:1.35;margin:5px 0 0}
 .prep9-cards{border-bottom:1px solid #15372e55;margin:5px 0 12px}
 .prep9-cards summary{cursor:pointer;min-height:44px;padding:12px 2px;font-weight:800}
 .prep9-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;max-width:320px;margin:9px 0 2px}
 .prep9-strip img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:4px}
 .prep9-cards[open] .prep9-strip{display:none}
-.prep9 .prep9-card{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:10px;padding:9px 0;border-top:1px solid #15372e33}
-.prep9-card img{width:42px;border-radius:4px}
+.prep9-step{padding:10px 0 12px;border-top:1px solid #15372e33}
 .prep9-actions{display:grid;gap:8px;margin-top:12px}
 .prep9-actions button{width:100%;white-space:normal;line-height:1.12}
+@media(min-width:650px){.prep9-rail{grid-auto-columns:208px}}
+@media(prefers-reduced-motion:reduce){.prep9-choice{transition:none}}
+
 .loicTurn9{padding:9px 12px;border-left:3px solid var(--honey);font-size:14px;line-height:1.35;color:var(--cream)}
 .loicLoan9{display:flex;align-items:center;text-align:left;gap:12px}
 .loicLoan9 .portrait{width:64px;border-radius:6px;border:1px solid var(--honey)}
@@ -1705,4 +1731,4 @@ dialog:has(.rpWho) h2{overflow-wrap:anywhere}
 .pass .prep9-strip{margin:12px auto}
 </style></head>
 <body><main id="app"></main><dialog id="modal"></dialog><div class="sr" role="status" id="speak"></div><noscript>Ouvre ce fichier dans un navigateur avec JavaScript pour jouer.</noscript>
-<script src="./championnat-a5b650468823.js"></script></body></html>
+<script src="./championnat-a7da69004064.js"></script></body></html>

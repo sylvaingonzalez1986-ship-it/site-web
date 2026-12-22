@@ -175,3 +175,6 @@
   .matchSecondary .matchStamp { width:1.15rem; height:1.15rem; }
 }
 @media (orientation:landscape) and (max-height:450px) { .tableBanner { min-block-size:6.25rem; } }
+
+/* En paysage court le guide reste accessible avant la scène 3D. */
+@media (orientation:landscape) and (max-height:450px) { .arena > .activeGuide { grid-row:2; } }

@@ -3735,5 +3735,19 @@
     "verification": "Sur des parties locales, les six modèles se posent sans nouvelle surface. Le Meaco seul coûte 289,99 € au lieu de 409,99 €. Test de la réserve à 0 €, du rechargement et du bac seul à 320, 390, 844 et 1440 px. Inspection de deux appareils voisins à 320, 667 et 844 px.",
     "reproduction": "node scripts/audit-warehouse-shop-first.mjs --climate-control-only",
     "suite": "Contrôler la sélection de deux appareils voisins dans Safari sur iPhone."
+  },
+  "areneSignaturesCarrousels20261222": {
+    "date": "2026-12-22",
+    "decision": "Pouvoir historique par défaut fixé pour les 52 Buddies ; 7 effets partagés par 7 ou 8 Buddies. Un carrousel illustré par étape plus un pour les Buddies ; effets et conditions intégrés dans chaque carte. Retrait de l’écran historique de l’ancienne Table, données conservées.",
+    "verification": "Moteur fictif : 52 signatures, clôture 21 h Paris, 861 comparaisons de replays et 500 joueurs. Chromium : 320/390 px portrait, 844×390 paysage, 1440×900 ; 44 Buddies, 42 disponibles, flèches, swipe, six rails, sélection 1e et 6e étape, deux joueurs, reprise et un seul départ classé. Menu natif sans ancienne Table, guide Loïc et classement actuel accessibles, zéro appel legacy.",
+    "preuves": [
+      "node src/lib/kq-v8/tests-service.mjs",
+      "node src/lib/kq-v8/tests-arbitre.mjs",
+      "node src/lib/kq-v8/tests-divisions.mjs",
+      "scripts/test-kq-arena-preparation-browser.mjs",
+      "scripts/audit-kq-competition.mjs --no-legacy"
+    ],
+    "activation": "Publication autorisée le 22 décembre. Première clôture à signatures fixes le 23 décembre (ouverture 22 à 21 h Paris) par défaut versionné ; publication effective avant cette heure requise. Aucune migration, reset ou écriture de compte réel.",
+    "limites": "Safari iPhone physique, WebKit et build final GitHub à vérifier avant production. Les sept effets existants ne sont pas recalibrés sur un seul témoin IA."
   }
 }

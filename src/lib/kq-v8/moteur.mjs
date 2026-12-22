@@ -13,13 +13,15 @@ const skill=[null,
  ['Bouclier','Bloque une attaque en floraison ou un vol à la récolte. Une perte bloquée ajoute 3 crans à la case protégée.','Perte bloquée et +3 crans'],
  ['Botte en plus','Joue gratuitement une autre Botte de cette étape si tu remplis sa condition. Tu peux aussi jouer celle de ton deck.','Une autre Botte sans jeton']
 ];
-// La rareté élargit le choix avant le duel. Tous les pouvoirs existent en commune.
+// Les anciens parcours conservent leurs choix possibles. Le premier pouvoir,
+// déjà celui par défaut, devient la signature permanente de chaque Buddie.
 const packs=[
  [0],[4,5,2,1,3,6,7],[5,4,7,6],[2,1,3,4],[6,3,4,7],
  [2,4,6],[3,1,2],[5,7,4],[1,7,5],[7,6,3],
  [5,4],[7,2],[2,1],[1,5],[3,4],[6,5],[5,6],[6,3],[4,7],[7,1],
  ...[2,5,6,4,1,3,7,4,5,2,1,7,3,6,3,7,2,1,3,2,4,1,4,2,6,7,3,5,4,5,7,1,6].map(k=>[k])];
 const pool=id=>packs[id].slice();
+const signature=id=>packs[id]?.[0]??0;
 
 // La relance ne dépend ni du tour, ni du placement, ni du dé choisi.
 // La graine détermine une seule face par joueur. Aucun résultat anticipé dans g.
@@ -213,6 +215,6 @@ function resolve(g,first,second){
  const over=at===5;
  return {...g,spent,saved,targets,at:at+1,over,winner:over?result.winner:null,totals,tokens,log:g.log.concat({a,b,at,...result,tokens})}
 }
-return {profile,pool,skill,shieldBonus,moves,enabled,aim,axes,stages,C,models,unit,game,legal,deckOK,rng,jets,lays,option,options,jury,lock,resolve}
+return {profile,pool,signature,skill,shieldBonus,moves,enabled,aim,axes,stages,C,models,unit,game,legal,deckOK,rng,jets,lays,option,options,jury,lock,resolve}
 })();
 export default KQ;

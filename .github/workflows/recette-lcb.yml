@@ -9,6 +9,10 @@ concurrency:
   group: recette-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    with:
+      checkout_ref: ${{ github.sha }}
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -67,3 +71,29 @@ jobs:
             auxiliaires) KQ_TEST_PBI_DEPOT=1 KQ_TEST_COMPACT_PHONE=1 KQ_TEST_CUTAWAY=1 KQ_TEST_PBI_ONLY=1 node scripts/audit-kq-active-bed-worms.mjs ;;
             *) node scripts/audit-kq-plant-care.mjs "--$SCENARIO" ;;
           esac
+
+  arena-preparation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Vérifier moteur, service et classement
+        run: |
+          node src/lib/kq-v8/tests-service.mjs
+          node src/lib/kq-v8/tests-arbitre.mjs
+          node src/lib/kq-v8/tests-divisions.mjs
+      - name: Jouer la Table sur quatre formats avec comptes fictifs
+        run: |
+          npm install --prefix "$RUNNER_TEMP/arena-playwright" --no-save --ignore-scripts playwright@1.58.2
+          export ARENA_PLAYWRIGHT="$RUNNER_TEMP/arena-playwright/node_modules/playwright/index.mjs"
+          export ARENA_CHROME="$(command -v google-chrome || command -v chromium)"
+          test -x "$ARENA_CHROME"
+          node scripts/test-kq-arena-preparation-browser.mjs
+          node scripts/test-kq-loic-table-browser.mjs
+          CHROME_PATH="$ARENA_CHROME" KQ_COMPETITION_TOUCH=1 node scripts/audit-kq-competition.mjs --no-legacy

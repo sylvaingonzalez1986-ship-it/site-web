@@ -28,14 +28,16 @@ try {
   await server.listen();
   const origin = "http://127.0.0.1:" + server.httpServer.address().port;
   browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
-  for (const [width, height] of (process.argv.includes("--context-cycle") ? [[390,844]] : process.argv.includes("--loic-short") ? [[320,568],[568,320]] : [[320, 640], [390, 844], [844, 390], [1440, 900]])) {
+  for (const [width, height] of (process.argv.includes("--landscape") ? [[844,390]] : process.argv.includes("--context-cycle") ? [[390,844]] : process.argv.includes("--loic-short") ? [[320,568],[568,320]] : [[320, 640], [390, 844], [844, 390], [1440, 900]])) {
     // A new local save profile per viewport, retained across its own reloads.
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setViewport({ width, height, isMobile: width < 1000, hasTouch: width < 1000 });
     if(width===1440) await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
     const faults = [];
-    const tableDa = process.argv.includes("--table-da");
+    const noLegacy = process.argv.includes("--no-legacy");
+    const tableDa = noLegacy || process.argv.includes("--table-da");
+    let legacyCalls = 0;
     let boardReads = 0;
     let boardWrites = 0;
     let requiresLogin = false;
@@ -62,6 +64,7 @@ try {
         })});
       }
       if (!request.url().endsWith("/api/arena/placard/competition")) return request.continue();
+      legacyCalls++;
       const ok = data => request.respond({status:200,contentType:"application/json",body:JSON.stringify(data)});
       if (request.method() === "GET") return ok(board);
       const cmd = JSON.parse(request.postData());
@@ -100,6 +103,41 @@ try {
     const wait = needle => page.waitForFunction(text => document.body.innerText.includes(text), { timeout: loic ? 25_000 : 5_000 }, needle).catch(async () => { throw new Error(JSON.stringify({ needle, body: await page.evaluate(() => document.body.innerText), retries, faults })); });
     const assertFit = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
     await page.goto(origin);
+    if (noLegacy) {
+      const openHall = async () => {
+        await page.goto(origin);
+        await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
+        assert.ok(!await page.evaluate(()=>/Historique de l.ancienne table|Ancienne table de dés/i.test(document.body.innerText)));
+      };
+      await openHall();
+      const guide = await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(el=>el.textContent.trim()==="Entraînement guidé avec Loïc"));
+      await page.waitForFunction(()=>["fallback","live"].includes(document.querySelector("[data-hall-scene]")?.dataset.hallScene));
+      await guide.asElement().evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
+      await page.waitForFunction(()=>{const el=[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="Entraînement guidé avec Loïc"); const r=el?.getBoundingClientRect();return r&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+      await choose("Entraînement guidé avec Loïc");
+      await page.waitForSelector("[data-loic-v9-launch]",{visible:true}).catch(async error => {
+        await page.screenshot({path:resolve(out,`arene-guide-refus-${width}x${height}.png`)});
+        throw new Error(JSON.stringify({message:error.message,width,height,body:await page.evaluate(()=>document.body.innerText),faults}));
+      });
+      assert.ok(await page.evaluate(()=>[...document.querySelectorAll("h1,h2,h3")].some(el=>el.textContent.trim()==="La Table de dés avec Loïc")));
+      await choose("Retour à l’Arène");
+      await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
+      const station = await page.$('[data-arena-station="competition-table"]');
+      if(width<1000) await station.tap(); else { await station.focus(); await page.keyboard.press("Enter"); }
+      await page.waitForSelector("[data-arena-table-art]",{visible:true});
+      assert.deepEqual(await page.$$eval("[data-loic-arena-modes] button", nodes=>nodes.map(n=>n.textContent.trim())),["Partie du jour","Classement des duels","Mes cartes","Duel à deux","Entraînement"]);
+      assert.ok(!await page.evaluate(()=>/Historique de l.ancienne table|Ancienne table de dés/i.test(document.body.innerText)));
+      assert.ok(await assertFit());
+      await page.screenshot({path:resolve(out,`arene-sans-historique-${width}x${height}.png`)});
+      await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Classement des duels")]);
+      assert.equal(new URL(page.url()).pathname,"/kanab-quest/arene-v9/index.html");
+      assert.equal(new URL(page.url()).searchParams.get("vue"),"classement");
+      assert.equal(legacyCalls,0); assert.equal(boardWrites,0);
+      assert.deepEqual(faults,[]);
+      await context.close();
+      console.log(`${width}×${height} · Arène actuelle, Loïc, classement V9 et zéro appel legacy`);
+      continue;
+    }
     if (tableDa) {
       const station = await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
       if (width < 1000) await station.tap();

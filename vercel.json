@@ -3,7 +3,7 @@
   "buildCommand": "KQ_CONSTRAINED_BUILD=1 NODE_OPTIONS=--max-old-space-size=4096 npm run build -- --webpack",
   "git": {
     "deploymentEnabled": {
-      "leon/recette-2026-12-22": false,
+      "leon/recette-*": false,
       "astra/reaudit-kanab-quest-2026-12-18": false,
       "astra/audit-global-corrections-2026-12-18": false,
       "astra/examen-plante-visuel-2026-12-18": false,
