@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Suspense } from "react";
 import Link from "@/components/navigation/NavigationLink";
-import { ArrowDownRight, ArrowRight, Check, Sprout } from "lucide-react";
+import { ArrowDownRight, ArrowRight, Check } from "lucide-react";
 import { ContactEmailButton } from "@/components/ContactEmailButton";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard } from "@/components/ProductCard";
@@ -64,9 +64,6 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
         </div>
         <div className={`retro-container ${styles.heroGrid}`}>
           <div className={styles.heroCopy}>
-            <p className={styles.eyebrow} data-ui-shape="panel">
-              <Sprout size={16} aria-hidden="true" /> Chanvre CBD naturel
-            </p>
             <h1 id="accueil-titre" tabIndex={-1} className={styles.heroTitle}>
               En direct des <span>producteurs.</span>
             </h1>
@@ -87,14 +84,9 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
         <section id="products" className={styles.products} aria-labelledby="produits-title">
           <div className="retro-container">
             <HomeProductShelf count={featuredProducts.length} heading={
-              <>
-                <h2 id="produits-title" tabIndex={-1} className={styles.sectionTitle}>
-                  Sur <span>l’étal.</span>
-                </h2>
-                <Link href="/boutique" className={styles.textLink} data-ui-shape="control">
-                  Tout le marché <ArrowRight aria-hidden="true" />
-                </Link>
-              </>
+              <h2 id="produits-title" tabIndex={-1} className={styles.sectionTitle}>
+                Sur <span>l’étal.</span>
+              </h2>
             }>
               {featuredProducts.length > 0 ? featuredProducts.map((product, index) => (
                 <ProductCard

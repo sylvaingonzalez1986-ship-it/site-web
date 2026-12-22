@@ -53,29 +53,19 @@
 .cover img { object-fit: cover; object-position: center 44%; }
 .heroGrid { display: flex; align-items: center; min-height: clamp(312px, 26.8vw, 445px); }
 .heroCopy { width: 52%; padding-block: 1.4rem; }
-.eyebrow, .kicker {
+.kicker {
   color: var(--poster-green);
   font-size: .75rem;
   font-weight: 850;
   letter-spacing: .13em;
   text-transform: uppercase;
 }
-.eyebrow {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  padding: .48rem .85rem;
-  background: var(--poster-sage);
-  --site-ui-material: url("#site-ui-fill-e8efe4");
-  --site-ui-edge: 9px;
-}
 .heroTitle, .sectionTitle {
   font: 900 clamp(3.35rem, 5.55vw, 5.65rem)/.93 var(--font-display), "Arial Narrow", sans-serif;
   letter-spacing: -.033em;
   text-transform: uppercase;
 }
-.heroTitle { margin: .7rem 0 .95rem; }
+.heroTitle { margin: 0 0 .95rem; }
 .heroTitle span { display: block; color: var(--poster-green); }
 .heroLead { font-size: clamp(.9rem, 1.15vw, 1.13rem); font-weight: 600; }
 .heroActions { display: flex; gap: .35rem 1rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
@@ -118,8 +108,7 @@
 .products { background: #f4f5ec; border-bottom: 1px solid #003f3033; padding-block: clamp(.8rem, 2vw, 2rem) .8rem; }
 .productsHeader { display: flex; align-items: center; gap: .55rem; padding-bottom: .65rem; border-bottom: 2px solid var(--poster-green-dark); }
 .sectionTitle { font-size: clamp(2.2rem, 4vw, 3.8rem); line-height: 1; }
-.productsHeader .textLink { margin-left: auto; }
-.nextPair { display: none; }
+.nextPair { display: none; margin-left: auto; }
 .productGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -182,9 +171,7 @@
   }
   .heroGrid { min-height: clamp(167px, 45vw, 270px); }
   .heroCopy { width: 53%; padding-block: .7rem .3rem; }
-  .heroTitle { margin: .4rem 0 .55rem; font-size: clamp(29px, 8.85vw, 55px); line-height: .96; }
-  .eyebrow { font-size: clamp(.56rem, 2.48vw, .73rem); gap: .3rem; letter-spacing: .08em; padding: .32rem .55rem; }
-  .eyebrow svg { width: 14px; height: 14px; }
+  .heroTitle { margin-bottom: .55rem; font-size: clamp(29px, 8.85vw, 55px); line-height: .96; }
   .heroLead { display: none; }
   .heroActions { margin: 0; display: grid; justify-items: start; gap: 0; }
   .primaryCta { min-height: 44px; padding: .56rem .8rem; font-size: clamp(.68rem, 2.96vw, .8rem); gap: .45rem; }
@@ -201,7 +188,6 @@
   .products { padding-block: .23rem; }
   .productsHeader { padding-bottom: .2rem; gap: .32rem; }
   .productsHeader .sectionTitle { font-size: clamp(1.63rem, 7.65vw, 2.4rem); }
-  .productsHeader .textLink { font-size: clamp(.61rem, 2.6vw, .78rem); padding: .4rem .55rem; gap: .24rem; letter-spacing: .02em; }
   .productGrid { padding-block: .45rem; }
   .farmGrid { grid-template-columns: 1fr; }
   .farmPhoto img { aspect-ratio: 2 / 1; }
