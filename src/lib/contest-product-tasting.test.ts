@@ -51,6 +51,19 @@ describe("selectContestProductTastingEntry", () => {
     expect(selectContestProductTastingEntry([older, newer])?.id).toBe("newer");
   });
 
+  it("excludes the unverified Sour RNA association without hiding another entry", () => {
+    const season = { isActive: true, isArchived: false };
+    const wrong = entry("contest-entry-regular-001-product-1773870065552", "2026-12-01T00:00:00Z", season);
+    wrong.productId = "product-1773870065552";
+    const reviewed = entry("documented-lot", "2026-09-01T00:00:00Z", season);
+    reviewed.productId = wrong.productId;
+
+    expect(selectContestProductTastingEntry([wrong])).toBeNull();
+    expect(selectContestProductTastingEntry([wrong, reviewed])).toBe(reviewed);
+    const otherProduct = { ...reviewed, productId: "another-product" };
+    expect(selectContestProductTastingEntry([otherProduct])).toBe(otherProduct);
+  });
+
   it("returns null when the product has no published tasting lot", () => {
     expect(selectContestProductTastingEntry([])).toBeNull();
   });

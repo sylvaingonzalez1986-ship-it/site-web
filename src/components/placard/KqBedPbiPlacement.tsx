@@ -9,6 +9,7 @@ import {getKqCareSectors,type KqCareSector} from "@/lib/kanab-quest-care-spatial
 import {createClientRequestKey} from "@/lib/client-request-key";
 import {KQ_BED_PBI_SPECIES,type KqBedPbiCode} from "@/lib/kq-bed-pbi-reading";
 import {kqPbiPerCharge} from "@/lib/kq-pbi-population";
+import {formatKqCareDelivery} from "@/lib/kq-care-delivery";
 import {kqPbiMedium,kqPbiPlacementSector,type KqPbiPlacement} from "@/lib/kq-pbi-placement";
 import {useKqTutorialApi} from "./KqTutorialApiContext";
 import css from "./KqBedEcosystem.module.css";
@@ -25,6 +26,8 @@ export function KqBedPbiPlacement({pbiRegister,runId,zoneId,begin,placing,onBusy
  const [attempted,setAttempted]=useState(false),[zoneAllowed,setZoneAllowed]=useState(false);
  const [order,setOrder]=useState<KqBedPbiCode|null>(null);
  const lock=useRef(false);
+ const title=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{if(!placing)title.current?.focus({preventScroll:true});},[placing,order,draft?.code]);
  useEffect(()=>{
   let valid=true;
   const req=createKqScopedRequest("player",api.request);
@@ -77,11 +80,11 @@ export function KqBedPbiPlacement({pbiRegister,runId,zoneId,begin,placing,onBusy
  return <section className={css.note} data-bed-pbi-placement aria-label="Placer un auxiliaire">
   <div className={css.noteBody} key={order??draft?.code??"list"} tabIndex={0}>
    {notice&&<p role="status">{notice}</p>}
-   {!draft&&!ordering&&<strong>Choisir un auxiliaire</strong>}
+   {(!draft||ordering)&&<h3 ref={title} tabIndex={-1} className={css.pbiTitle}>{ordering?"Commander pour ce bac":"Auxiliaires vivants"}</h3>}
    {order&&register?<KqBedPbiOrder register={register} code={order} area={area} stock={orderStock}
     onReturn={()=>setOrder(null)} onPlace={canRelease?()=>draft?setOrder(null):select(order):undefined}/>
    :draft?<div data-bed-pbi-quote>
-    <strong>{KQ_BED_PBI_SPECIES[draft.code].label} · {draft.placement.medium==="soil"?"sol":"feuillage"}</strong>
+    <h3 ref={title} tabIndex={-1} className={css.pbiTitle}>{KQ_BED_PBI_SPECIES[draft.code].label} · {draft.placement.medium==="soil"?"sol":"feuillage"}</h3>
     {area>1&&<label>
      <input type="checkbox" data-bed-pbi-whole checked={draft.coverage>1} disabled={busy||attempted||available<area}
       onChange={e=>setDraft({...draft,coverage:e.currentTarget.checked?area:1})}/>
@@ -91,14 +94,16 @@ export function KqBedPbiPlacement({pbiRegister,runId,zoneId,begin,placing,onBusy
      {draft.coverage} dose{draft.coverage>1?"s":""} sur {available} · 0 € d’achat</p>
     {register&&available<area&&!attempted&&<button type="button" data-bed-pbi-restock onClick={()=>shop(draft.code)}>Compléter le stock</button>}
    </div>:
-    reserve?<><small className={css.pbiHint}>Ces auxiliaires agissent sur les foyers compatibles.</small><div className={css.pbiProducts}>{(Object.keys(KQ_BED_PBI_SPECIES) as KqBedPbiCode[]).sort((a,b)=>getKqCareZoneStock(reserve,b,zoneId)-getKqCareZoneStock(reserve,a,zoneId)).map(code=>{
+    reserve?<><small className={css.pbiHint}>Les doses disponibles se placent dans la coupe. Aucun achat ni lâcher sans confirmation.</small>
+    {!register&&!api.isTutorial&&<p role="status">La commande n’est pas disponible depuis ce suivi. Tu peux utiliser les doses déjà disponibles dans ce bac.</p>}<div className={css.pbiProducts}>{(Object.keys(KQ_BED_PBI_SPECIES) as KqBedPbiCode[]).sort((a,b)=>getKqCareZoneStock(reserve,b,zoneId)-getKqCareZoneStock(reserve,a,zoneId)).map(code=>{
      const stock=getKqCareZoneStock(reserve,code,zoneId);
      const name=KQ_BED_PBI_SPECIES[code].label;
-     const incoming=reserve.deliveries?.[code];
+     const incoming=reserve.deliveries?.[code],medium=kqPbiMedium(code);
      return <div key={code} className={css.pbiProduct}>
       <button type="button" disabled={stock?!canRelease:!register||busy} data-bed-pbi-product={code} onClick={()=>stock?select(code):shop(code)}>
-       <b>{name}</b><small>{KQ_BED_PBI_SPECIES[code].role}</small>
-       <span>{stock?stock+(stock>1?" doses":" dose")+" · Placer":incoming?"En livraison":register?"Commander":"Hors stock"}</span>
+       <b>{name}</b><small>{medium==="soil"?"Sol":"Feuillage"} · {KQ_BED_PBI_SPECIES[code].role}</small>
+       <span>{stock?stock+(stock>1?" doses":" dose")+" · Placer":incoming?"Voir la livraison":register?"Commander":"Hors stock"}</span>
+       {incoming&&<small>Livraison : {formatKqCareDelivery(incoming)}</small>}
       </button>
       {register&&stock>0&&<button type="button" data-bed-pbi-shop={code} disabled={busy} aria-label={"Commander · "+name}
         onClick={()=>shop(code)}><ShoppingBasket size={19} aria-hidden="true"/></button>}

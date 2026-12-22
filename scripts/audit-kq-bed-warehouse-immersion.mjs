@@ -7,6 +7,7 @@ const mineralWitness=process.env.KQ_MINERAL_ACTIVATION_WITNESS
  ? JSON.parse(await readFile(process.env.KQ_MINERAL_ACTIVATION_WITNESS,"utf8")).active : null;
 
 const companionPlacementOnly=process.argv.includes("--companion-placement");
+const soilNoteOnly=process.argv.includes("--soil-note");
 if(companionPlacementOnly&&!process.argv.includes("--placements"))process.argv.push("--placements");
 await mkdir(out,{recursive:true});
 let source=(await readFile("scripts/audit-placard-warehouse-v4.mjs","utf8")).split("if(process.argv.includes('--preview'))")[0];
@@ -173,7 +174,88 @@ await writeFile(temp,source+"\nexport {server,origin,puppeteer,Launcher};\n");
 const {server,origin,puppeteer}=await import(temp);
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||"/usr/bin/chromium",headless:true,args:["--no-sandbox","--disable-gpu"]});
 try{
- if(process.argv.includes("--companions")||process.argv.includes("--basil-receipt")||process.argv.includes("--water-passage")||process.argv.includes("--placements")||process.argv.includes("--photo-all")){
+ if(soilNoteOnly){
+  for(const [width,height,touch] of [[320,568,true],[390,844,true],[844,390,true],[1280,800,false]]){
+   const page=await browser.newPage(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   await page.setViewport({width,height,hasTouch:touch,isMobile:touch});
+   await page.evaluateOnNewDocument(()=>{
+    // Capture the renderer's world-to-canvas matrix, then tap real soil.
+    const fill=CanvasRenderingContext2D.prototype.fillRect,transform=CanvasRenderingContext2D.prototype.setTransform;
+    const painted=new WeakSet();
+    CanvasRenderingContext2D.prototype.fillRect=function(...args){
+     if(this.canvas.matches('dialog[data-bed-ecosystem] canvas[role="img"]')&&this.fillStyle==="#101b15")painted.add(this);
+     return fill.apply(this,args);
+    };
+    CanvasRenderingContext2D.prototype.setTransform=function(...args){
+     if(painted.delete(this))window.__soilMatrix=args;
+     return transform.apply(this,args);
+    };
+   });
+   const dialog='dialog[data-bed-ecosystem][open]',canvas=dialog+' canvas[role="img"]';
+   const note=dialog+' [aria-label="Indices du sol"]',close=note+' button[aria-label="Fermer le relevé du sol"]';
+   const press=async sel=>{
+    const button=await page.waitForSelector(sel,{visible:true});
+    await (touch?button.tap():button.click());
+   };
+   await page.goto(origin+"/?compact",{waitUntil:"domcontentloaded"});
+   await press("[data-plan-access-list] > summary");
+   await press('[data-grow-pick="starter"]');
+   await press('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
+   await press('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+   await page.waitForFunction(()=>window.__soilMatrix?.length===6);
+   const soilPoint=await page.$eval(canvas,c=>{
+    const r=c.getBoundingClientRect(),[a,, ,d,e,f]=window.__soilMatrix;
+    return [700,650,550,450,350].map(x=>[r.left+(a*x+e)*r.width/c.width,r.top+(d*145+f)*r.height/c.height])
+     .find(([x,y])=>document.elementFromPoint(x,y)===c);
+   });
+   assert.ok(soilPoint,"Surface de terre accessible");
+   const openSoil=async()=>{
+    await (touch?page.touchscreen.tap(...soilPoint):page.mouse.click(...soilPoint));
+    await page.waitForSelector(note,{visible:true});
+    assert.match(await page.$eval(note,el=>el.textContent),/Couche : Surface/);
+   };
+   await openSoil();
+   const geometry=await page.$eval(close,el=>{
+    const r=el.getBoundingClientRect();
+    return {hit:r.width>=44&&r.height>=44&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el,
+      inside:r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth};
+   });
+   assert.deepEqual(geometry,{hit:true,inside:true});
+   await page.screenshot({path:resolve(out,`releve-surface-${width}x${height}.png`)});
+   const camera=await page.evaluate(()=>window.__soilMatrix);
+   if(width===320){
+    const scrolled=await page.$eval(note,el=>{
+     const body=el.querySelector("header + div");
+     body.scrollTop=body.scrollHeight;
+     return body.scrollTop>0;
+    });
+    assert.ok(scrolled,"Le relevé compact doit pouvoir défiler avant d’être fermé");
+   }
+   await press(close);
+   await page.waitForSelector(note,{hidden:true});
+   assert.equal(await page.$eval(canvas,c=>c===document.activeElement),true,"Retour du focus à la coupe");
+   assert.deepEqual(await page.evaluate(()=>window.__soilMatrix),camera,"Pas de mouvement de caméra");
+   if(await page.$(dialog+" [data-bed-command-carousel]")){
+    for(let i=0;i<3&&!await page.$(dialog+' [data-bed-command="indices"]');i++)
+     await press(dialog+" [data-bed-command-next]");
+    const indices=dialog+' [data-bed-command="indices"] [data-bed-command-action]';
+    await press(indices);
+    assert.equal(await page.$eval(note+" header strong",el=>el.textContent),"Indices du bac","Aucune ancienne couche conservée");
+    await press(close);
+    assert.equal(await page.$eval(indices,el=>el===document.activeElement),true,"Retour du focus à Indices");
+   }
+   await openSoil();
+   await page.keyboard.press("Escape");
+   await page.waitForSelector(note,{hidden:true});
+   assert.ok(await page.$(dialog),"Échap ne ferme pas la coupe");
+   assert.equal(await page.$eval(canvas,c=>c===document.activeElement),true);
+   assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+   assert.deepEqual(errors,[]);
+   console.log(`${width}×${height} : toucher la couche Surface, fermer, rouvrir, Échap ; coupe conservée et zéro écriture.`);
+   await page.close();
+  }
+ }else if(process.argv.includes("--companions")||process.argv.includes("--basil-receipt")||process.argv.includes("--water-passage")||process.argv.includes("--placements")||process.argv.includes("--photo-all")){
   for(const [width,height,legacy] of [[320,640,false],[390,844,false],[844,390,false],...(process.argv.includes("--water-passage")?[[320,640,true]]:[])]){
    const page=await browser.newPage(),errors=[];
    page.on("pageerror",error=>errors.push(error.message));

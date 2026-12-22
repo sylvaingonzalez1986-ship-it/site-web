@@ -29,6 +29,7 @@ describe("catalogue price discovery", () => {
   it("uses real availability and analyses in a bounded metadata description", () => {
     expect(buildProductMetaDescription(flower({ trackStock: true, stockQuantity: 0 }), "Producteur")).toContain("Actuellement indisponible");
     expect(buildProductMetaDescription(flower(), "Producteur")).not.toContain("Analyse consultable");
+    expect(buildProductMetaDescription(flower({ cultureMode: "greenhouse" }))).toContain("Cultivé sous serre.");
     expect(buildProductMetaDescription(flower({ analysisPdf: "/test.pdf" }), "Producteur")).toContain("Analyse consultable");
     expect(buildProductMetaDescription(flower({ name: "Fleur ".repeat(50) }), "Producteur").length).toBeLessThanOrEqual(160);
   });

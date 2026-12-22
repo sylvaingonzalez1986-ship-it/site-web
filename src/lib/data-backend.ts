@@ -1,5 +1,7 @@
 import "server-only";
 
+import { withPublicBlogEditorialRevision } from "@/lib/blog-editorial-revisions";
+
 import { revalidateTag, unstable_cache } from "next/cache";
 import { readPreviewStore } from "@/lib/storefront-preview-data";
 import { isReadOnlyStorefrontPreview } from "@/lib/storefront-preview-mode";
@@ -48,7 +50,8 @@ export async function readStoreByBackend(includeAdminRevision = false): Promise<
 }
 
 export async function readPublicStoreByBackend(): Promise<PublicStoreResponse> {
-  return isReadOnlyStorefrontPreview() ? readPreviewStore() : readPublicStoreCached();
+  const store = await (isReadOnlyStorefrontPreview() ? readPreviewStore() : readPublicStoreCached());
+  return { ...store, blog: store.blog.map(withPublicBlogEditorialRevision) };
 }
 
 export async function writeStoreByBackend(nextStore: CmsStore, expected: AdminStoreRevision): Promise<CmsStore> {
@@ -56,11 +59,19 @@ export async function writeStoreByBackend(nextStore: CmsStore, expected: AdminSt
 }
 
 export async function getPublishedBlogPostsByBackend(): Promise<BlogPost[]> {
-  return getPublishedBlogPostsCached();
+  if (isReadOnlyStorefrontPreview()) {
+    return (await readPublicStoreByBackend()).blog.filter((post) => post.published);
+  }
+  return (await getPublishedBlogPostsCached()).map(withPublicBlogEditorialRevision);
 }
 
 export async function getBlogPostBySlugByBackend(slug: string): Promise<BlogPost | null> {
-  return getBlogPostBySlugCached(slug);
+  if (isReadOnlyStorefrontPreview()) {
+    const store = await readPublicStoreByBackend();
+    return store.blog.find((post) => post.published && post.slug === slug) ?? null;
+  }
+  const post = await getBlogPostBySlugCached(slug);
+  return post ? withPublicBlogEditorialRevision(post) : null;
 }
 
 export function invalidatePublicStoreCache(): void {

@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import type { Product } from "@/data/products";
 import { BUSINESS_IDENTITY } from "@/lib/business-identity";
 import { getSiteUrl } from "@/lib/site-url";
-import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
+import { getProductAnalysisPublication } from "@/lib/product-analysis-url";
 import { getPublicVariantOptions, isProductInStock, isVariantOptionPurchasable } from "@/lib/product-stock";
 
 type ArticleJsonLdProps = {
@@ -474,7 +474,8 @@ export async function ProductJsonLd({
   const baseUrl = getSiteUrl();
 
   const productUrl = getProductUrl(baseUrl, product);
-  const analysisUrl = normalizeAnalysisUrl(product.analysisPdf);
+  const analysis = getProductAnalysisPublication(product);
+  const analysisUrl = analysis.matchUnverified ? null : analysis.url;
   const brandName = producer?.name ?? (product.producerId ? undefined : BUSINESS_NAME);
   const productImages = (product.images?.length ? product.images : [product.image]).map((image) =>
     absoluteUrl(baseUrl, image),

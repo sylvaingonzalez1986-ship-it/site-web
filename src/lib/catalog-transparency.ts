@@ -9,7 +9,7 @@ import {
   isOwnProduct,
   resolveProductProducer,
 } from "@/lib/own-producer";
-import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
+import { getProductAnalysisPublication } from "@/lib/product-analysis-url";
 import { mostRecentSeoDate } from "@/lib/seo-sitemap";
 import type { Producer } from "@/types/store";
 
@@ -75,7 +75,8 @@ export type CatalogTransparencyDocument = {
 };
 
 function hasPublishedAnalysis(product: Product): boolean {
-  return Boolean(normalizeAnalysisUrl(product.analysisPdf));
+  const analysis = getProductAnalysisPublication(product);
+  return Boolean(analysis.url && !analysis.matchUnverified);
 }
 
 function hasProducerOrigin(producer: Producer | undefined): boolean {
@@ -116,7 +117,8 @@ export function buildCatalogTransparencyObservations(
   return dedupeProducts(products).map((product) => {
     const producer = resolveProductProducer(product, producerById, ownProducer);
     const category = categoryByCode.get(product.category);
-    const analysisUrl = normalizeAnalysisUrl(product.analysisPdf);
+    const analysis = getProductAnalysisPublication(product);
+    const analysisUrl = analysis.matchUnverified ? null : analysis.url;
 
     return {
       productId: product.id,
@@ -222,7 +224,7 @@ export function buildCatalogTransparencyDocument(
       publishedReferences: "Références uniques présentes dans le catalogue public.",
       producerIdentified: "Références reliées à un producteur ou à la production propre identifié.",
       originIdentified: "Références dont la fiche producteur comporte une localisation, un département ou une région.",
-      analysesAvailable: "Références comportant un lien public vers un document d'analyse.",
+      analysesAvailable: "Références avec un lien public vers un document d’analyse, hors associations explicitement signalées comme non confirmées.",
     },
     observationFields: {
       productUrl: "URL canonique de la fiche produit publique.",

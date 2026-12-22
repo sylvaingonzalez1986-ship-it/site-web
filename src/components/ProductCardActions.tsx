@@ -10,6 +10,7 @@ import { QuantitySelector } from "@/components/QuantitySelector";
 import { useCart } from "@/context/CartContext";
 import type { Product } from "@/data/products";
 import { formatRemainingGrams, getUnavailableProductLabel } from "@/lib/product-stock";
+import { getProductAnalysisPublication } from "@/lib/product-analysis-url";
 import { getShopCardPrice } from "@/lib/shop-price-sort";
 import { formatPrice } from "@/lib/utils";
 import styles from "./ProductCardActions.module.css";
@@ -106,9 +107,11 @@ export function ProductCardActions({
       )}
     </>
   );
-  const secondaryControls = (product.analysisPdf || product.videoUrl) && (
+  const analysis = getProductAnalysisPublication(product);
+  const analysisUrl = analysis.matchUnverified ? null : analysis.url;
+  const secondaryControls = (analysisUrl || product.videoUrl) && (
     <div className={`mt-4 flex flex-wrap gap-2 border-t border-[#1a1a1a]/25 pb-4 pt-3${compactMarket ? ` ${styles.compactSecondary}` : ""}`}>
-      {product.analysisPdf && (
+      {analysisUrl && (
         <button data-ui-commerce="analysis-control" data-ui-shape="control"
           type="button"
           onClick={() => setAnalysisOpen(true)}
@@ -205,11 +208,11 @@ export function ProductCardActions({
       {compactMarket && feedback}
       {compactMarket && secondaryControls}
 
-      {product.analysisPdf && (
+      {analysisUrl && (
         <ProductAnalysisModal
           open={analysisOpen}
           productName={product.name}
-          analysisUrl={product.analysisPdf}
+          analysisUrl={analysisUrl}
           onClose={() => setAnalysisOpen(false)}
         />
       )}

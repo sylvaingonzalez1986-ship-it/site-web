@@ -17,7 +17,8 @@ import {
   getCityEditorialContent,
   getCityFaq,
   getNearbyCities,
-  LOCAL_SEO_LAST_REVIEWED,
+  getCityFocus,
+  getCityReviewDate,
 } from "@/lib/local-seo-data";
 import { dedupeProducts } from "@/lib/product-dedup";
 import { getSiteUrl } from "@/lib/site-url";
@@ -44,17 +45,19 @@ export function getLocalCityMetadata(slug: string): Metadata {
 
   const baseUrl = getSiteUrl();
   const canonicalUrl = `${baseUrl}/${cityData.slug}`;
-  const title = `${cityData.keywords.split(",")[0].trim()} : livraison, origine et analyses`;
+  const focus = getCityFocus(slug);
+  const title = focus?.title ?? `${cityData.keywords.split(",")[0].trim()} : livraison, origine et analyses`;
+  const description = focus?.description ?? cityData.description;
 
   return {
     title,
-    description: cityData.description,
+    description,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
       title: `${title} | Les Chanvriers Bretons`,
-      description: cityData.description,
+      description,
       url: canonicalUrl,
       type: "website",
     },
@@ -90,6 +93,10 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
   const variations = {
     intro: `Les commandes destinées à ${cityData.name} sont préparées en Bretagne. Chaque fiche indique le producteur et sa région afin de distinguer notre production des références partenaires.`,
   };
+  const focus = getCityFocus(slug);
+  const reviewedAt = getCityReviewDate(slug);
+  const description = focus?.description ?? cityData.description;
+  const heading = focus?.title ?? `CBD à ${cityData.name} : livraison et traçabilité`;
   const editorialContent = getCityEditorialContent(slug);
   const faqItems = getCityFaq(slug);
   const store = await readPublicStoreByBackend();
@@ -111,14 +118,14 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
         city={cityData.name}
         department={cityData.department}
         url={pageUrl}
-        description={cityData.description}
+        description={description}
       />
       <WebPageJsonLd
-        name={`CBD à ${cityData.name} : livraison, origine et analyses`}
-        description={cityData.description}
+        name={focus?.title ?? `CBD à ${cityData.name} : livraison, origine et analyses`}
+        description={description}
         url={pageUrl}
         about={[`CBD à ${cityData.name}`, `Livraison de CBD à ${cityData.name}`, "Origine du CBD", "Analyse de laboratoire CBD"]}
-        dateModified={LOCAL_SEO_LAST_REVIEWED}
+        dateModified={reviewedAt}
       />
       <FaqJsonLd questions={faqItems} />
       <ProductLinksJsonLd products={featuredProducts} />
@@ -132,10 +139,10 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
             <span className="font-bold text-ink">CBD {cityData.name}</span>
           </nav>
 
-          <h1 className="section-title text-ink">CBD à {cityData.name} : livraison et traçabilité</h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-charcoal">{variations.intro}</p>
+          <h1 className={`section-title text-ink ${focus ? "min-h-[2.4em] sm:min-h-0" : ""}`}>{heading}</h1>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-charcoal">{focus?.intro ?? variations.intro}</p>
           <p className="mt-4 text-sm text-charcoal">
-            Dernière vérification : <time dateTime={LOCAL_SEO_LAST_REVIEWED}>23 août 2026</time>
+            Dernière vérification : <time dateTime={reviewedAt}>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(reviewedAt))}</time>
           </p>
         </div>
 
@@ -143,7 +150,7 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
           <h2 id="verification-cbd-local" className="mb-4 text-2xl font-display text-ink">
             Comment vérifier un CBD livré à {cityData.name} ?
           </h2>
-          <p className="max-w-4xl leading-relaxed text-charcoal">{CBD_NATUREL_CANONICAL_ANSWER}</p>
+          <p className="max-w-4xl leading-relaxed text-charcoal">{focus ? "Le mot « naturel » ne suffit pas : la fiche doit permettre de vérifier le producteur, la composition et, lorsqu’il est publié, le rapport du lot." : CBD_NATUREL_CANONICAL_ANSWER}</p>
           <p className="mt-4 text-sm text-charcoal">
             <Link className="font-bold underline" href="/cbd-naturel">
               Consulter le guide complet et ses sources publiques
@@ -194,6 +201,7 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
               {editorialContent.paragraphs.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
+              {focus && <Link className="font-bold underline" href={focus.href}>{focus.label}</Link>}
             </div>
           </div>
         )}

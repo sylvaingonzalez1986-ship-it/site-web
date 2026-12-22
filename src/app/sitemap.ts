@@ -12,7 +12,7 @@ import {
   CBD_NATUREL_LAST_REVIEWED,
 } from "@/lib/editorial-dates";
 import { getSiteUrl } from "@/lib/site-url";
-import { bretonCities, LOCAL_SEO_LAST_REVIEWED } from "@/lib/local-seo-data";
+import { bretonCities, getCityReviewDate } from "@/lib/local-seo-data";
 import { mostRecentSeoDate, parseSeoDate } from "@/lib/seo-sitemap";
 
 export const revalidate = 0;
@@ -164,7 +164,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const localCityPages: MetadataRoute.Sitemap = bretonCities.map((city) => ({
     url: `${baseUrl}/${city.slug}`,
-    lastModified: new Date(`${LOCAL_SEO_LAST_REVIEWED}T00:00:00.000Z`),
+    lastModified: parseSeoDate(getCityReviewDate(city.slug)),
     changeFrequency: "monthly" as const,
     priority: 0.65,
   }));

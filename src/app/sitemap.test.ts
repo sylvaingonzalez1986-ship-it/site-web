@@ -111,7 +111,10 @@ describe("sitemap metadata", () => {
         url: `${CANONICAL_SITE_URL}/glossaire-cbd`,
         lastModified: new Date("2026-08-23T00:00:00.000Z"),
       }),
-      expect.objectContaining({ url: `${CANONICAL_SITE_URL}/cbd-rennes` }),
+      ...["cbd-rennes", "cbd-quimper", "cbd-brest"].map((slug) => expect.objectContaining({
+        url: `${CANONICAL_SITE_URL}/${slug}`, lastModified: new Date("2026-12-21T00:00:00.000Z"),
+      })),
+      expect.objectContaining({ url: `${CANONICAL_SITE_URL}/cbd-vannes`, lastModified: new Date("2026-08-23T00:00:00.000Z") }),
     ]));
     expect(entries.find(({ url }) => url === `${CANONICAL_SITE_URL}/boutique`)?.lastModified)
       .toBeUndefined();

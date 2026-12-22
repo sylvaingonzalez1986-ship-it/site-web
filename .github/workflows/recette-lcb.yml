@@ -1,0 +1,69 @@
+name: Recette isolée LCB
+on:
+  push:
+    branches:
+      - 'leon/recette-*'
+permissions:
+  contents: read
+concurrency:
+  group: recette-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:3190
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: seo-public-fixture
+      SUPABASE_SERVICE_ROLE_KEY: seo-local-fixture
+      KQ_CONSTRAINED_BUILD: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Webpack et rendu local sur catalogue fictif
+        run: |
+          node scripts/seo-release/catalog-fixture.mjs &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" ${next_pid:-} 2>/dev/null || true' EXIT
+          curl --silent --fail --retry 10 --retry-all-errors --retry-delay 1 --max-time 2 http://127.0.0.1:3190/rest/v1/products --output /dev/null
+          npm run build -- --webpack
+          npm run start -- --hostname 127.0.0.1 --port 3189 >"$RUNNER_TEMP/next.log" 2>&1 &
+          next_pid=$!
+          curl --silent --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:3189/analyse-laboratoire-cbd --output /dev/null
+          node scripts/seo-release/release.mjs local-preview http://127.0.0.1:3189
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [cart, surface, auxiliaires, mobile-conduire, conduire-resilience, conduire-impact, conduire-receipt, canopy-opening]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Rejouer le parcours avec Chrome et données fictives
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_PATH"
+          case "$SCENARIO" in
+            cart) node scripts/audit-cart-theme.mjs ;;
+            surface) node scripts/audit-kq-bed-warehouse-immersion.mjs --soil-note ;;
+            auxiliaires) KQ_TEST_PBI_DEPOT=1 KQ_TEST_COMPACT_PHONE=1 KQ_TEST_CUTAWAY=1 KQ_TEST_PBI_ONLY=1 node scripts/audit-kq-active-bed-worms.mjs ;;
+            *) node scripts/audit-kq-plant-care.mjs "--$SCENARIO" ;;
+          esac

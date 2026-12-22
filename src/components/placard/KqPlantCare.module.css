@@ -2,7 +2,7 @@
 .sheet::backdrop{background:#071d19df}
 .sheet *{box-sizing:border-box;min-width:0}
 .sheet p,.sheet h3{margin:.25rem 0;overflow-wrap:anywhere}
-.head,.foot{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+.headRow,.foot{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
 .head h3{font:900 1.4rem/1.05 var(--font-display,Impact),sans-serif;text-transform:uppercase;letter-spacing:-.015em}
 .foot button,.head button{flex-shrink:0}
 /* The plant dialog lives inside the bed dialog. Keep the bed's pressed
@@ -74,11 +74,11 @@
 .sheet.sheet{padding-left:max(.65rem,env(safe-area-inset-left));padding-right:max(.65rem,env(safe-area-inset-right));padding-bottom:max(.65rem,env(safe-area-inset-bottom))}
 .zoom{position:absolute;top:.2rem;right:.2rem}
 @media(orientation:landscape){
- .body>div:first-child{position:sticky;top:.25rem;align-self:start}
+ .body>.lens{position:sticky;top:3.3rem;align-self:start}
  .lens:has(.reading) canvas{height:clamp(150px,calc(100dvh - 11.5rem),520px)}
 }
-@media(orientation:landscape) and (max-height:360px){
- .body>div:first-child:has(.reading){position:static}
+@media(orientation:landscape) and (max-height:430px){
+ .body>.lens{position:relative;top:auto}
 }
 .warning{border-inline-start:4px solid currentColor;padding-inline-start:.5rem;color:#7f3218;overflow-wrap:anywhere}
 
@@ -89,3 +89,60 @@
 .apical{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.3rem}
 .sheet.sheet .apical button{width:100%;text-transform:none;overflow-wrap:anywhere}
 .panel :is([data-apical-light],[data-plant-opening]){font-weight:750;color:#16543d}
+
+/* Navigation and the loupe are controls, not part of the drawing scale. */
+.sheet.sheet{scroll-padding-block:3.75rem 1rem}
+.sheet.sheet[data-plant-visual-viewport]{
+ inset:auto;top:var(--plant-vp-top);left:var(--plant-vp-left);
+ width:var(--plant-vp-width);max-height:var(--plant-vp-height);margin:0
+}
+.head{position:sticky;top:0;z-index:3;background:#112c27;padding:.3rem 0 .45rem}
+.head h3{text-wrap:balance}
+.sheet.sheet :is(button,select){overflow-wrap:anywhere}
+.sheet.sheet select{font-size:max(16px,1rem)}
+.modes{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem;align-items:stretch}
+.modes .tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sheet.sheet .modes button{min-width:0}
+.inspector{display:grid;gap:.35rem;padding:.45rem 0}
+.inspector label{display:grid;gap:.2rem;font-weight:700}
+.inspector select{width:100%}
+.inspector summary{min-height:44px;padding:.6rem 0;cursor:pointer}
+.nearby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem}
+.nearby p,.nearby small{grid-column:1/-1}
+.nearby:focus-visible{outline:2px solid #ffda76;outline-offset:2px}
+.activeTool{font-weight:750}
+.impact{padding:.45rem 0;border-top:1px solid #88794d}
+.zoom{max-width:50%}
+@media(max-width:670px){
+ .modes{grid-template-columns:minmax(0,1fr)}
+ .modes .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sheet.sheet .modes button{padding-inline:.38rem}
+}
+
+.confirmActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;margin-top:.25rem}
+.confirmActions.leafActions{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media(max-width:670px) and (min-height:500px){
+ .confirmActions{position:sticky;bottom:0;z-index:2;background:#fcf1d3;padding-block:.3rem}
+}
+
+
+.impact dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin:.35rem 0 0;gap:.45rem .6rem}
+.impact dt{font-weight:750}
+.impact dd{margin:0;overflow-wrap:anywhere}
+.impact details>summary{font-size:.9em}
+@media(max-width:350px){
+ .impact dl{grid-template-columns:minmax(0,1fr);row-gap:.14rem}
+ .impact dd:not(:last-child){margin-bottom:.4rem}
+}
+
+.gestureStatus p:empty{margin:0}
+.gestureStatus p{margin:.16rem 0;color:#ffdf8d}
+.gestureStatus [data-plant-last]{color:#fff4d7}
+.gestureStatus button{margin-top:.25rem}
+.sheet.sheet{scroll-padding-top:6.25rem}
+@media (orientation:landscape) and (max-height:430px){
+ .head:has([data-plant-review]){position:relative}
+}
+
+.head{box-shadow:0 -.65rem 0 #112c27}
+.foot{justify-content:flex-end}

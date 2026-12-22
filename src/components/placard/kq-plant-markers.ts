@@ -63,16 +63,34 @@ function drawLightPath(c:CanvasRenderingContext2D,site:LightSite,k:number,ceilin
 
 // Use CSS pixels so both the loupe and high-DPI screens preserve the gap
 // between the two axils, even when their atlas positions nearly coincide.
-export function drawPlantMarkers(c: CanvasRenderingContext2D, e: ReturnType<typeof exposure>, k: number, selected?: string, ceiling=27): LightMarkerHit[] {
+export function drawPlantMarkers(c: CanvasRenderingContext2D, e: ReturnType<typeof exposure>, k: number, selected?: string, ceiling=27, options: { overview?: boolean; showRays?: boolean } = {}): LightMarkerHit[] {
   if (!(k > 0) || !c.canvas.width || !c.canvas.height) return [];
   const view = c.getTransform(), ratio = view.a / k;
   const w = c.canvas.width / ratio, h = c.canvas.height / ratio;
+  if (options.overview === false) {
+    const site = plantLightSites(e).find(entry => entry.id === selected);
+    if (!site || !site.p) return [];
+    const x = site.p[0] * k + view.e / ratio, y = site.p[1] * k + view.f / ratio;
+    if (x < 0 || x > w || y < 0 || y > h) return [];
+    if (options.showRays) drawLightPath(c, site, k, ceiling);
+    c.save();
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.beginPath();
+    c.arc(x, y, 5, 0, Math.PI * 2);
+    c.fillStyle = site.direct > 0 ? "#ffca42" : "#102d26";
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = "#fff8d7";
+    c.stroke();
+    c.restore();
+    return [{ x, y, id: site.id, radius: 5 }];
+  }
   const marks: Marker[] = [];
   for (const site of plantLightSites(e)) {
     const x = site.p[0] * k + view.e / ratio, y = site.p[1] * k + view.f / ratio;
     // The simulation already reserves a zero-length tip while an axil wakes.
     if (x < 0 || x > w || y < 0 || y > h) continue;
-    if(site.id===selected)drawLightPath(c,site,k,ceiling);
+    if(site.id===selected&&options.showRays!==false)drawLightPath(c,site,k,ceiling);
     // Direct light only. The simulation also includes diffuse light in site.light.
     marks.push({ x, y, side: site.side, light: site.direct, id: site.id });
   }

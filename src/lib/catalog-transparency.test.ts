@@ -71,6 +71,16 @@ describe("catalog transparency snapshot", () => {
     ]);
   });
 
+  it("does not advertise a publicly reachable but unreconciled report as a lot analysis", () => {
+    const source = { ...products[0], id: "product-1773870065552",
+      analysisPdf: "https://eyowwwpdmfrulhkpvlnf.supabase.co/storage/v1/object/public/product-analyses/e3a728b0-c5c3-48a5-969c-7b8b3d07c40f.pdf" };
+    const catalogue = [source];
+    expect(buildCatalogTransparencySnapshot(catalogue, [partner]).analysesAvailable).toBe(0);
+    expect(buildCatalogTransparencyObservations(catalogue, [partner], "https://www.leschanvriersbretons.com")[0])
+      .toMatchObject({ analysisAvailable: false, analysisUrl: null });
+    expect(source.analysisPdf).toContain("e3a728b0");
+  });
+
   it("deduplicates identical public references before counting", () => {
     const snapshot = buildCatalogTransparencySnapshot([...products, { ...products[0], id: "duplicate" }], [partner]);
 

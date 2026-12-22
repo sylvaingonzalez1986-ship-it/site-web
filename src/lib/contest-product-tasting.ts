@@ -26,10 +26,19 @@ function timestamp(value: string | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+const SOUR_RNA_PRODUCT_ID = "product-1773870065552";
+const UNVERIFIED_SOUR_RNA_ENTRY_ID = "contest-entry-regular-001-product-1773870065552";
+
+function isVerifiedStorefrontTastingAssociation(entry: ContestEntrySummary): boolean {
+  // The public entry names Platinium Panther 2026, not Sour RNA.
+  // Suppress this specific association in the storefront, not the historical Carnet.
+  return !(entry.productId === SOUR_RNA_PRODUCT_ID && entry.id === UNVERIFIED_SOUR_RNA_ENTRY_ID);
+}
+
 export function selectContestProductTastingEntry(
   entries: ContestEntrySummary[],
 ): ContestEntrySummary | null {
-  return [...entries].sort((left, right) => {
+  return entries.filter(isVerifiedStorefrontTastingAssociation).sort((left, right) => {
     const leftActive = left.season?.isActive && !left.season.isArchived ? 1 : 0;
     const rightActive = right.season?.isActive && !right.season.isArchived ? 1 : 0;
     if (leftActive !== rightActive) {

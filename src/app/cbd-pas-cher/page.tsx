@@ -6,6 +6,7 @@ import { FlowerPriceComparison } from "@/components/seo/FlowerPriceComparison";
 import { formatEuro, getAffordableProducts, getFlowerPriceComparison } from "@/lib/product-discovery";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
 import { getOwnProducer, resolveProductProducer } from "@/lib/own-producer";
+import { CBD_PRICE_ARTICLE_HREF, CBD_PRICE_ARTICLE_SLUG } from "@/lib/blog-editorial-revisions";
 import { getSiteUrl } from "@/lib/site-url";
 import type { Producer } from "@/types/store";
 
@@ -98,6 +99,12 @@ export default async function CbdPasCherPage() {
           <h2 className="mb-4 text-3xl font-display text-ink">Bien comparer les prix du CBD</h2>
           <div className="space-y-4 leading-relaxed text-charcoal"><p>Le prix affiché ne suffit pas toujours pour comparer deux produits. Regardez le poids ou le volume, le type de produit, son origine et son mode de culture. Pour les fleurs et résines, le prix au gramme est souvent l&apos;indicateur le plus utile.</p><p>Méfiez-vous des offres anormalement basses sans origine, composition ou analyse identifiable. Un <strong>CBD naturel pas cher</strong> reste un produit dont la provenance et la conformité doivent pouvoir être vérifiées.</p><p>Selon votre usage, un petit format permet de découvrir un produit à faible coût, tandis qu&apos;un conditionnement plus grand peut réduire le prix par gramme. Consultez chaque fiche produit pour comparer les variantes disponibles.</p></div>
         </div>
+
+        {store.blog.some((post) => post.published && post.slug === CBD_PRICE_ARTICLE_SLUG) && (
+          <p className="px-2 pt-5 text-sm text-charcoal">
+            <Link href={CBD_PRICE_ARTICLE_HREF} className="font-bold underline">Voir un exemple de comparaison et savoir quoi vérifier sur le lot</Link>
+          </p>
+        )}
 
         <div className="cartoon-border mt-8 bg-cream p-8"><h2 className="mb-6 text-3xl font-display text-ink">Questions fréquentes sur le CBD pas cher</h2><div className="space-y-5">{FAQ_ITEMS.map((item) => <div key={item.question}><h3 className="mb-2 font-bold text-ink">{item.question}</h3><p className="text-sm leading-relaxed text-charcoal">{item.answer}</p></div>)}</div></div>
         <div className="cartoon-border mt-8 bg-yellow p-6 text-center"><h2 className="text-2xl font-display text-ink">Tous nos produits CBD au même endroit</h2><p className="mx-auto mt-2 max-w-2xl text-charcoal">Comparez les catégories, les formats et les producteurs pour trouver le meilleur rapport entre votre budget et vos préférences.</p><Link href="/boutique" className="btn-cartoon btn-primary mt-5 inline-flex px-6 py-3 text-sm uppercase tracking-[0.08em]">Découvrir la boutique CBD</Link></div>

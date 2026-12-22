@@ -9,7 +9,7 @@ import { NotebookQuantityBonusPreview } from "@/components/contest/NotebookQuant
 import { QuantitySelector } from "@/components/QuantitySelector";
 import { useCart } from "@/context/CartContext";
 import { formatPrice } from "@/lib/utils";
-import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
+import { getProductAnalysisPublication } from "@/lib/product-analysis-url";
 import { reportShopCartAddition } from "@/lib/shop-measurement";
 import { computeShippingFee, type DeliveryMethod, type ShippingPricingConfig } from "@/lib/shipping";
 import type { Product } from "@/data/products";
@@ -121,7 +121,7 @@ export function ProductDetailActions({
   const stockInfo = getStockDisplayInfo(product, lowStockThresholdGrams, selectedVariant?.id);
   const inStock = hasVariants ? Boolean(selectedVariant) : !stockInfo.isOutOfStock;
   const selection = inStock ? describeProductSelection(product, qty, selectedVariant) : null;
-  const analysisUrl = normalizeAnalysisUrl(product.analysisPdf);
+  const { url: analysisUrl, matchUnverified } = getProductAnalysisPublication(product);
 
   useEffect(() => {
     if (!addButtonRef.current) return;
@@ -234,6 +234,11 @@ export function ProductDetailActions({
 
       {analysisUrl ? (
         <>
+          {matchUnverified && (
+            <p className="text-sm text-charcoal">
+              Rapport publié : échantillon RNA, septembre 2025. Sa correspondance avec le lot en vente n’est pas confirmée.
+            </p>
+          )}
           <a data-ui-commerce="secondary" data-ui-shape="control"
             href={analysisUrl}
             target="_blank"
@@ -245,7 +250,7 @@ export function ProductDetailActions({
             }}
             className={`btn-cartoon btn-secondary inline-flex min-h-11 items-center gap-2 px-4 text-xs ${styles.analysis}`}
           >
-            📄 Voir l&apos;analyse laboratoire
+            📄 {matchUnverified ? "Voir le rapport publié" : "Voir l’analyse laboratoire"}
           </a>
           <Link
             href="/analyse-laboratoire-cbd"

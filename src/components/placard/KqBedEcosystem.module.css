@@ -599,3 +599,25 @@
  .menuPanel[data-cutaway-panel=companions]>header{padding-inline:10px 5px}
  .menuPanel[data-cutaway-panel=companions]>header button svg{display:none}
 }
+
+
+.top .canopyLoading{pointer-events:none;position:absolute;inset:auto .6rem;top:24%;width:max-content;max-width:calc(100% - 1.2rem);margin-inline:auto;padding:.45rem .65rem;background:#17352f;color:#fff4d7;border:1px solid #ad9470;border-radius:.45rem;text-align:center;z-index:1}
+.top .canopyLoading button{pointer-events:auto}
+/* Keep the dismissal control above the scrollable soil readings. */
+.note.soilNote{grid-template-rows:auto minmax(0,1fr) auto;gap:.22rem}
+.soilNote>header{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
+.dialog .soilNote>header button{
+ --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ flex:none;margin:0 3px 0 0;padding-inline:.65rem;min-height:44px;
+ border:1px solid transparent;border-radius:0;background:transparent;box-shadow:none;
+ border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+}
+@media (forced-colors:active){
+ .dialog .soilNote>header button{border-image:none;border-color:ButtonText;color:ButtonText;background:ButtonFace}
+}
+.pbiTitle{margin:.05rem 0 .4rem;color:#fff4da;font:750 1.08rem/1.16 var(--font-body,system-ui)}
+.pbiTitle:focus-visible{outline:2px solid #e8c67b;outline-offset:2px}
+.pbiHelp{margin:.36rem 0;color:#435944;font-size:.88em}
+.menuPanel [data-bed-pbi-residents] header span{color:#435944}
+.menuPanel [data-bed-pbi-prevention]{color:#fff4da}
+.menuPanel [data-bed-pbi-prevention] small{color:#f5dc9c}

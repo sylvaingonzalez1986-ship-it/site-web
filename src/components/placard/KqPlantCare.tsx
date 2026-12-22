@@ -42,6 +42,10 @@ function loadArt(live:boolean){
 type Snapshot={cycle:KqCultureCycle;stageIndex:number;zoneId:string;plantCare:Care|null;serverNow:string;generation?:string;powerOutage?:boolean};
 type Tool=KqPlantCommand["kind"];
 const tools={orient:"Palisser",section:"Tailler",defoliate:"Effeuiller",thin:"Gourmands"};
+function savedGesture(command:KqPlantCommand) {
+ if(command.kind==="section")return command.level?"Coupe haute":"Coupe basse";
+ return {orient:"Palissage",defoliate:"Effeuillage",thin:"Retrait d’un rameau"}[command.kind];
+}
 type Target={id:string;label:string;p:Point};
 const plantUrl=(runId:string)=>"/api/arena/placard/runs/"+encodeURIComponent(runId)+"/plant";
 async function readPlant(runId:string,zoneId:string,signal?:AbortSignal):Promise<Snapshot>{
@@ -56,6 +60,10 @@ async function readPlant(runId:string,zoneId:string,signal?:AbortSignal):Promise
 export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boolean,pattern:KqLeafPattern,observedAt?:number){
  const [saved,setSaved]=useState<{runId:string;data:Snapshot}>();
  const [drawing,setDrawing]=useState<{runId:string;trained:KqEcosystemScene["trained"]}>();
+ const [failedFor,setFailedFor]=useState<string>();
+ const [attempt,setAttempt]=useState(0);
+ const retry=()=>{setFailedFor(undefined);setAttempt(n=>n+1);};
+ const source=runId&&zoneId+":"+runId;
  const onSaved=useCallback((data:Snapshot)=>{
   if(!runId)return;
   setSaved(old=>{
@@ -70,9 +78,13 @@ export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boole
  useEffect(()=>{
   if(!runId||!active)return;
   const abort=new AbortController();
-  void readPlant(runId,zoneId,abort.signal).then(onSaved).catch(()=>{/* Manual refresh in the dialog reports the error. */});
-  return ()=>abort.abort();
- },[runId,zoneId,active,onSaved,minute]);
+  let disposed=false;
+  const timer=setTimeout(()=>abort.abort(),10000);
+  void readPlant(runId,zoneId,abort.signal).then(onSaved).catch(()=>{
+   if(!disposed)setFailedFor(source);
+  }).finally(()=>clearTimeout(timer));
+  return ()=>{disposed=true;clearTimeout(timer);abort.abort();};
+ },[runId,zoneId,active,onSaved,minute,source,attempt]);
  useEffect(()=>{
   if(!runId||saved?.runId!==runId)return;
   const {cycle,serverNow,plantCare}=saved.data;
@@ -80,11 +92,12 @@ export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boole
   if(!(now>=Date.parse(cycle.events[1].opensAt)))return;
   const {study,tick,revision}=getKqPlantView(cycle,now,plantCare??undefined,saved.data.powerOutage);
   let stale=false;
+  const timer=setTimeout(()=>{if(!stale)setFailedFor(source);},10000);
   void loadArt(natural(study)).then(art=>{
    if(stale)return;
    const image=document.createElement("canvas");
    image.width=1080;image.height=720;
-   const ctx=image.getContext("2d");if(!ctx)return;
+   const ctx=image.getContext("2d");if(!ctx)throw Error("Dessin de la plante indisponible.");
    const list=branches(study);
    const points=list.flatMap(b=>[b.j,b.tip,b.extent,...b.leaves.flatMap(l=>l.pose?.mask??[l.p])]);
    const k=Math.min(1.3,...points.flatMap(([x,y])=>[530/(Math.abs(x-360)+74),710/Math.max(1,579-y+74)]));
@@ -99,39 +112,50 @@ export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boole
    const perches=kqBotanicalPerches(ctx.getImageData(0,0,1080,720).data,1080,720);
    if(marked){ctx.clearRect(0,0,1080,720);render(pattern);}
    setDrawing({runId,trained:{image,perches,revision,tick}});
-  }).catch(()=>{/* Keep the normal botanical view until the image is available. */});
-  return ()=>{stale=true;};
- },[saved,runId,pattern]);
- return {onSaved,trained:drawing&&drawing.runId===runId?drawing.trained:undefined};
+   setFailedFor(undefined);
+  }).catch(()=>{if(!stale)setFailedFor(source);}).finally(()=>clearTimeout(timer));
+  return ()=>{stale=true;clearTimeout(timer);};
+ },[saved,runId,pattern,source,attempt]);
+ return {onSaved,retry,failed:!!source&&failedFor===source,trained:drawing&&drawing.runId===runId?drawing.trained:undefined};
 }
 
 export function KqPlantCare({runId,zoneId,disabled,onSaved,pattern,foliageLabel}:{foliageLabel:string|null;pattern:KqLeafPattern;runId:string;zoneId:string;disabled:boolean;onSaved:(s:Snapshot)=>void}){
  const ref=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
  const [snapshot,setSnapshot]=useState<Snapshot>(),[message,setMessage]=useState("");
+ const [needsReview,setNeedsReview]=useState(false),[review,setReview]=useState(0);
  const url=plantUrl(runId);
  const working=useRef(false);
  async function reload(after=""){
   const data=await readPlant(runId,zoneId);
   onSaved(data);
-  setSnapshot(data);setMessage(after);
+  setSnapshot(data);setMessage(after);setNeedsReview(false);
  }
  async function act(command?:KqPlantCommand,expectedTick?:number){
-  if(working.current)return;
+  if(working.current||command&&needsReview)return;
   working.current=true;setBusy(true);setMessage(command?"Enregistrement…":"Lecture du bac…");
   try{
-   if(!command||!snapshot){await reload();return;}
+   if(!command||!snapshot){await reload(needsReview?"Relevé relu. Consulte le dernier geste du bac.":"");setReview(n=>n+1);return;}
    const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     expectedZoneId:zoneId,expectedTick,expectedRevision:snapshot.plantCare?.revision??0,expectedStageIndex:snapshot.stageIndex,
     expectedGeneration:snapshot.generation??"beta-initial",command
    })});
    const data=await response.json();
-   if(response.status===409){if(typeof data.error==="string"&&data.error.includes("génération")){setMessage(data.error);return;}await reload("La culture a changé. Vérifie le nouveau relevé avant de choisir un geste.");return;}
-   if(!response.ok||data.plantCare?.zoneId!==zoneId)throw Error(data.error||"Enregistrement non confirmé. Actualise le relevé.");
+   if(response.status===409){if(typeof data.error==="string"&&data.error.includes("génération")){setMessage(data.error);return true;}await reload("La culture a changé. Choisis à nouveau ton geste sur le dernier relevé.");return true;}
+   if(!response.ok&&response.status<500){
+    setMessage(typeof data?.error==="string"?data.error:"Geste refusé.");
+    return;
+   }
+   if(!response.ok||data.plantCare?.zoneId!==zoneId)throw Error("Enregistrement non confirmé.");
    const updated={...snapshot,plantCare:data.plantCare,serverNow:data.serverNow,powerOutage:data.powerOutage??snapshot.powerOutage};
    onSaved(updated);setSnapshot(updated);
-   setMessage(data.replayed?"Geste déjà enregistré.":"Geste enregistré. La pousse suit le temps de la culture.");
-  }catch(e){setMessage(e instanceof Error&&!(e instanceof TypeError)?e.message:"Connexion interrompue. Actualise pour vérifier le dernier geste.");}
+   setMessage(data.replayed?"Geste déjà enregistré.":"Geste enregistré.");
+   return true;
+  }catch(e){
+   if(command||needsReview){
+    setNeedsReview(true);setMessage("Enregistrement non confirmé. Vérifie le dernier geste avant de recommencer.");
+   }else setMessage(e instanceof Error&&!(e instanceof TypeError)?e.message:"Relevé indisponible. Réessaie.");
+  }
   finally{setBusy(false);working.current=false;}
  }
  return <>
@@ -140,22 +164,50 @@ export function KqPlantCare({runId,zoneId,disabled,onSaved,pattern,foliageLabel}
   }}>Conduire</button>
   <dialog ref={ref} className={css.sheet} aria-label="Conduite de la plante" data-loic-plant-zone={zoneId} onCancel={e=>{e.stopPropagation();if(busy)e.preventDefault();}}
    onClose={e=>{e.stopPropagation();setOpen(false);trigger.current?.focus();}}>
-   <div className={css.head}><h3>Conduite de la plante</h3><button type="button" disabled={busy} onClick={()=>ref.current?.close()}>Fermer</button></div>
-   {open&&snapshot&&Date.parse(snapshot.serverNow)<Date.parse(snapshot.cycle.events[1].opensAt)?<p>Avant la croissance. Les gestes s’ouvriront le {new Date(snapshot.cycle.events[1].opensAt).toLocaleString("fr-FR")}.</p>:open&&snapshot&&<Plant pattern={pattern} foliageLabel={foliageLabel} key={runId} snapshot={snapshot} busy={busy||disabled} send={act}/>}
-   <div data-farm-guide-host/><div className={css.foot}><p role="status">{message}</p><button type="button" disabled={busy} onClick={()=>void act()}>Actualiser</button></div>
+   <div className={css.head}>
+    <div className={css.headRow}><h3>Conduite de la plante</h3><button type="button" disabled={busy} onClick={()=>ref.current?.close()}>Fermer</button></div>
+    <div className={css.gestureStatus}>
+     <p role="status">{message}</p>
+     {!needsReview&&snapshot?.plantCare?.last&&<p data-plant-last>Dernier geste du bac : <strong>{savedGesture(snapshot.plantCare.last.command)}</strong> · relevé {snapshot.plantCare.last.tick}</p>}
+     {needsReview&&<button type="button" data-plant-review disabled={busy} onClick={()=>void act()}>Vérifier le dernier geste</button>}
+    </div>
+   </div>
+   {open&&snapshot&&Date.parse(snapshot.serverNow)<Date.parse(snapshot.cycle.events[1].opensAt)?<p>Avant la croissance. Les gestes s’ouvriront le {new Date(snapshot.cycle.events[1].opensAt).toLocaleString("fr-FR")}.</p>:open&&snapshot&&<Plant pattern={pattern} foliageLabel={foliageLabel} key={runId+":"+review} snapshot={snapshot} busy={busy||disabled||needsReview} send={act}/>}
+   <div data-farm-guide-host/><div className={css.foot}><button type="button" disabled={busy||needsReview} onClick={()=>void act()}>Actualiser</button></div>
   </dialog>
  </>;
 }
 
-function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|null;pattern:KqLeafPattern;snapshot:Snapshot;busy:boolean;send:(c:KqPlantCommand,tick:number)=>void}){
+function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|null;pattern:KqLeafPattern;snapshot:Snapshot;busy:boolean;send:(c:KqPlantCommand,tick:number)=>Promise<true|undefined>}){
  const {study:s,revision,tick,canAct}=useMemo(()=>getKqPlantView(snapshot.cycle,Date.parse(snapshot.serverNow),snapshot.plantCare??undefined,snapshot.powerOutage),[snapshot]);
  const [tool,setTool]=useState<Tool>("orient"),[id,setId]=useState(""),[degree,setDegree]=useState(0);
  const [cutHeight,setCutHeight]=useState<0|1>(1);
  const [zoom,setZoom]=useState(false);
  const [map,setMap]=useState(false),[close,setClose]=useState<string[]>([]);
+ const [allMarkers,setAllMarkers]=useState(false),[rayDetails,setRayDetails]=useState(false);
+ const [lightClose,setLightClose]=useState<string[]>([]);
  const [lightId,setLightId]=useState("");
  const [art,setArt]=useState<ReturnType<typeof createPlantArt>>(),[failed,setFailed]=useState(false);
  const canvas=useRef<HTMLCanvasElement>(null),menu=useRef<HTMLSelectElement>(null);
+ const lightChoice=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  const dialog=canvas.current?.closest("dialog"), viewport=window.visualViewport;
+  if(!dialog||!viewport)return;
+  const sync=()=>{
+   const zoomed=viewport.scale>1.01;
+   if(!zoomed){delete dialog.dataset.plantVisualViewport;return;}
+   dialog.style.setProperty("--plant-vp-width",viewport.width+"px");
+   dialog.style.setProperty("--plant-vp-height",viewport.height+"px");
+   dialog.style.setProperty("--plant-vp-left",viewport.offsetLeft+"px");
+   dialog.style.setProperty("--plant-vp-top",viewport.offsetTop+"px");
+   dialog.dataset.plantVisualViewport="";
+  };
+  sync();viewport.addEventListener("resize",sync);viewport.addEventListener("scroll",sync);
+  return ()=>{viewport.removeEventListener("resize",sync);viewport.removeEventListener("scroll",sync);delete dialog.dataset.plantVisualViewport;};
+ },[]);
+ useEffect(()=>{
+  if(lightClose.length>1)lightChoice.current?.focus({preventScroll:true});
+ },[lightClose]);
  const camera=useRef([0,0,1]);
  const hitMarkers=useRef<LightMarkerHit[]>([]);
  const drag=useRef<{pointer:number; x:number; angle:number; moved:boolean} | null>(null);
@@ -232,8 +284,8 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
   const [stem,index]=id.split("@");
   const axis=stem==="base"?"pied":"tige "+branchCode(stem);
   if(index===undefined)return axis;
-  const leaf=(stem==="base"?baseLeaves(s):list.find(b=>b.key===stem)?.leaves)?.find(l=>l.id===id);
-  return "feuille "+(leaf?.name.toLowerCase()??"")+" · "+axis;
+  const leaf=(stem==="base"?baseLeaves(visualState):shown.find(b=>b.key===stem)?.leaves)?.find(l=>l.id===id);
+  return (leaf?"feuille "+leaf.name.toLowerCase():"feuille")+" · "+axis;
  }
  const surface=(reading:typeof before)=>reading.leaves.reduce((n,leaf)=>n+leaf.surface,0);
  const lostSurface=Math.max(0,surface(before)-surface(after)), wound=Math.max(0,candidate.wound-s.wound);
@@ -244,6 +296,15 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
  // In exposure mode show the very same geometry the rays are hitting.
  const visualState=map||tool==="orient"?candidate:s;
  const shown=visualState===s?list:branches(visualState);
+ const visibleObstacle=obstacles[0];
+ function pickLight(next:string){setLightId(next);setLightClose([]);}
+ function toggleLight(){
+  setMap(!map);setLightClose([]);setAllMarkers(false);setRayDetails(false);
+ }
+ function chooseTool(next:Tool){
+  pick("");setTool(next);setMap(false);setLightClose([]);
+  if(next==="section")setCutHeight(1);
+ }
  const locked=!canAct||busy||snapshot.stageIndex>=4;
  const basal=live&&tool==="defoliate"?openBase(s,list):null;
  const nextBasal=basal!==null&&preview?openBase(candidate,branches(candidate)):basal;
@@ -251,7 +312,7 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
   .reduce((a,n)=>({sum:a.sum+n.mask.filter(Boolean).length,total:a.total+n.mask.length}),{sum:0,total:0});
  const lit=retainedLight(before),future=retainedLight(after);
  function pick(id:string){
-  setZoom(false);setId(id);setDegree(Math.round((s.angles[id]??0)*180/Math.PI));setClose([]);
+  setId(id);setDegree(Math.round((s.angles[id]??0)*180/Math.PI));setClose([]);
  }
  useEffect(()=>{
   let stale=false;
@@ -270,13 +331,13 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
    const half=Math.max(356,...points.map(p=>Math.abs(p[0]-360)+70));
    const top=Math.min(24,...points.map(p=>p[1]-72)),bottom=Math.max(580,...points.map(p=>p[1]+50));
    const chosen=(map?selected?.p:undefined)??(tool==="orient"?shown.find(b=>b.key===id)?.tip:target?.p);
-   const focus=zoom?chosen:undefined;
+   const focus=zoom?(chosen??[360,top+(bottom-top)*.43]):undefined;
    const k=focus?Math.min(w,h)/148:Math.min(w/(2*half),h/(bottom-top));
    const x=w/2-(focus?.[0]??360)*k,y=focus?h*.65-focus[1]*k:h-bottom*k;
    camera.current=[x,y,k];c.setTransform(k*ratio,0,0,k*ratio,x*ratio,y*ratio);
    art.draw(c,visualState,shown,map?canopyObstacle??"":tool==="section"||tool==="defoliate"?id:"",!map&&tool==="thin"?id:"",pattern);
    const ceiling=((zoom?0:7)-y)/k;
-   if(map&&!zoom){
+   if(map&&allMarkers&&!zoom){
     const left=(10-x)/k,right=(w-10-x)/k;
     c.save();c.lineCap="round";c.lineWidth=7/k;c.strokeStyle="#173e34";
     c.beginPath();c.moveTo(left,ceiling);c.lineTo(right,ceiling);c.stroke();
@@ -292,14 +353,14 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
     c.restore();
    }
    const tie=tool==="orient"&&id&&shown.find(b=>b.key===id);
-   if(tie){
+   if(tie&&!map){
     const [tx,ty]=tie.tip, anchor=tx<360?55:665;
     c.beginPath();c.moveTo(tx,ty);c.lineTo(anchor,578);c.strokeStyle="#66e6ca";c.lineWidth=2/k;c.stroke();
     c.beginPath();c.arc(tx,ty,13/k,0,2*Math.PI);c.fillStyle="#147664";c.fill();
     c.strokeStyle="#b6ffe8";c.lineWidth=2/k;c.stroke();
     c.fillStyle="#e1fff5";c.font=`bold ${15/k}px system-ui`;c.textAlign="center";c.textBaseline="middle";c.fillText("↔",tx,ty);
    }
-   hitMarkers.current=map?drawPlantMarkers(c,after,k,lightId,ceiling):[];
+   hitMarkers.current=map?drawPlantMarkers(c,after,k,lightId,ceiling,{overview:allMarkers,showRays:rayDetails}):[];
    if(!locked&&!zoom&&!map)for(const item of options){
     const active=item.id===id;
     const p=active&&tool==="orient"?shown.find(b=>b.key===id)!.tip:item.p;
@@ -309,11 +370,17 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
    }
   };
   const observer=new ResizeObserver(draw);observer.observe(el);draw();return ()=>observer.disconnect();
- },[art,s,visualState,shown,tool,id,locked,map,after,options,zoom,target,pattern,selected,lightId,canopyObstacle]);
+ },[art,s,visualState,shown,tool,id,locked,map,after,options,zoom,target,pattern,selected,lightId,canopyObstacle,allMarkers,rayDetails]);
  return <section className={css.body} data-plant-revision={revision} data-loic-plant-preview={map || !!target && candidate !== s || undefined}>
-  <div className={css.lens}><canvas ref={canvas} role="img" data-plant-drag={!locked&&tool==="orient"&&!!target&&!zoom||undefined} aria-label="Plante en coupe. Les repères se choisissent aussi dans la liste."
+  <div className={css.modes}>
+   {!locked&&<div className={css.tools} role="group" aria-label="Choisir le geste">
+    {(Object.keys(tools) as Tool[]).map(t=><button type="button" key={t} data-plant-tool={t} aria-pressed={!map&&tool===t} onClick={()=>chooseTool(t)}>{tools[t]}</button>)}
+   </div>}
+   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={toggleLight}>Exposition</button>
+  </div>
+  <div className={css.lens}><canvas ref={canvas} role="img" data-plant-drag={!locked&&!map&&tool==="orient"&&!!target&&!zoom||undefined} aria-label="Plante en coupe. Les repères se choisissent aussi dans la liste."
    onPointerDown={e=>{
-    if(locked||tool!=="orient"||!target||zoom||e.button!==0)return;
+    if(locked||map||tool!=="orient"||!target||zoom||e.button!==0)return;
     const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
     const b=shown.find(item=>item.key===id);if(!b)return;
     if(Math.hypot(e.clientX-rect.left-x-b.tip[0]*k,e.clientY-rect.top-y-b.tip[1]*k)>22)return;
@@ -329,42 +396,72 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
    const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
    if(map){
     const px=e.clientX-rect.left,py=e.clientY-rect.top;
-    const hit=hitMarkers.current.map(m=>({m,d:Math.hypot(px-m.x,py-m.y)}))
-      .filter(({m,d})=>d<=Math.max(m.radius,11)).sort((a,b)=>a.d-b.d)[0];
-    if(hit){setLightId(hit.m.id);return;}
+    const marks=allMarkers?hitMarkers.current:sites.map(site=>({id:site.id,x:x+site.p[0]*k,y:y+site.p[1]*k,radius:0}));
+    const nearby=marks.map(m=>({m,d:Math.hypot(px-m.x,py-m.y)}))
+      .filter(({m,d})=>d<=Math.max(m.radius,allMarkers?11:22)).sort((a,b)=>a.d-b.d);
+    if(nearby.length===1){pickLight(nearby[0].m.id);return;}
+    if(nearby.length>1){setLightClose(nearby.map(({m})=>m.id));return;}
+    setLightClose([]);
+    return;
    }
-   if(locked||zoom||map)return;
+   if(locked)return;
    const near=options.map(o=>({id:o.id,d:Math.hypot(e.clientX-rect.left-x-o.p[0]*k,e.clientY-rect.top-y-o.p[1]*k)})).filter(o=>o.d<22).sort((a,b)=>a.d-b.d);
    if(!near.length)return;
-   const group=tool==="section"&&live?near:near.filter(o=>o.d-near[0].d<3);
+   const group=("pointerType" in e.nativeEvent&&e.nativeEvent.pointerType==="touch")||tool==="section"&&live?near:near.filter(o=>o.d-near[0].d<3);
    if(group.length===1)pick(group[0].id);
-   else{pick("");setClose(group.map(o=>o.id));menu.current?.focus();}
+   else{pick("");setClose(group.map(o=>o.id));menu.current?.focus({preventScroll:true});}
   }}/>
-  {(target||map&&selected||zoom)&&<button type="button" className={css.zoom} aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?"Plante entière":"Loupe"}</button>}
+  <button type="button" data-plant-loupe className={css.zoom} aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?"Plante entière":"Loupe"}</button>
   {failed&&<p role="alert">Dessin indisponible. Utilise la liste des organes.</p>}
-  {map&&selected?<div className={css.reading}>
+  {!map&&close.length>1&&<div className={css.nearby} role="group" aria-label="Cibles proches">
+   <p>Plusieurs organes sont proches. Lequel choisis-tu ?</p>
+   {close.slice(0,4).map(candidate=>{const option=options.find(o=>o.id===candidate);return option?<button key={candidate} type="button" onClick={()=>pick(candidate)}>{option.label}</button>:null;})}
+   {close.length>4&&<small>Les autres cibles sont dans la liste du geste.</small>}
+  </div>}
+  {map&&<div className={css.inspector}>
+   <label>Point à observer
+    <select value={selected?.id??""} onChange={e=>pickLight(e.target.value)} aria-label="Nœud à observer" data-plant-light-select>
+     <option value="">Choisir un point</option>
+     {sites.map(site=><option key={site.id} value={site.id}>{site.label}</option>)}
+    </select>
+   </label>
+   {lightClose.length>1&&<div ref={lightChoice} tabIndex={-1} role="group" aria-label="Points proches" className={css.nearby}>
+    <p>Plusieurs points sont proches. Lequel veux-tu observer ?</p>
+    {lightClose.slice(0,4).map(candidate=>{const site=sites.find(m=>m.id===candidate);return site?<button key={candidate} type="button" onClick={()=>pickLight(candidate)}>{site.label}</button>:null;})}
+    {lightClose.length>4&&<small>La liste ci-dessus contient aussi les autres points.</small>}
+   </div>}
+   {selected?<div className={css.reading}>
     <div role="status" data-plant-light-reading>
-     <p><strong>{selected.label} · {preview&&observed&&observed.direct!==selected.direct?percent(observed.direct)+" → ":""}{percent(selected.direct)} de direct</strong>
+     <p><strong>{selected.label} · {s.lamp==="off"?"Lampe éteinte":(preview&&observed&&observed.direct!==selected.direct?percent(observed.direct)+" → ":"")+percent(selected.direct)+" de direct"}</strong>
       {preview&&(observed?.direct===selected.direct?" · aperçu inchangé":" · aperçu")}</p>
-     {s.lamp==="off"?<p>Lampe éteinte</p>:<>
-      <p>{selected.mask.filter(Boolean).length}/{selected.mask.length} rayons reçus{selected.phase?" · "+selected.phase:""}</p>
-      {obstacles.map(o=><p key={o.id}>{o.count} {o.count===1?"bloqué":"bloqués"} par la {obstacleName(o.id)}</p>)}
+     {s.lamp!=="off"&&<>
+      {selected.direct===0&&<p>Pas de lumière directe ici. Le jeu compte encore la lumière indirecte.</p>}
+      {visibleObstacle&&<p>Ombre principale : {obstacleName(visibleObstacle.id)}.</p>}
      </>}
     </div>
+    {s.lamp!=="off"&&<details onToggle={e=>setRayDetails(e.currentTarget.open)}>
+     <summary>Détail des rayons</summary>
+     <p>{selected.mask.filter(Boolean).length}/{selected.mask.length} rayons reçus{selected.phase?" · "+selected.phase:""}</p>
+     {obstacles.map(o=><p key={o.id}>{o.count} {o.count===1?"bloqué":"bloqués"} par {obstacleName(o.id)}</p>)}
+    </details>}
     {preview&&<button type="button" disabled={busy} onClick={()=>pick("")}>Annuler l’aperçu</button>}
-   </div>:map&&observed?<p role="status" data-plant-light-reading>{observed.label} serait retiré par ce geste.</p>:
-   <p>{s.flowering?"Floraison":"Croissance"} · {s.lamp==="off"?"lampe éteinte":"lumière verticale"} · relevé {tick}{map?" · Touche un rond.":""}</p>}</div>
-  <div className={css.panel}>
+   </div>:observed?<p role="status" data-plant-light-reading>{observed.label} serait retiré par ce geste.</p>:
+     <p>Touche la plante ou choisis un point dans la liste.</p>}
+   <button type="button" data-plant-map-depth aria-pressed={allMarkers} onClick={()=>setAllMarkers(!allMarkers)}>{allMarkers?"Masquer la carte complète":"Afficher la carte complète"}</button>
+   {!target&&<button type="button" onClick={toggleLight}>Revenir aux gestes</button>}
+  </div>}
+  {!map&&<p>{s.flowering?"Floraison":"Croissance"} · {s.lamp==="off"?"lampe éteinte":"lumière verticale"} · relevé {tick}</p>}</div>
+  {(!map||target)&&<div className={css.panel}>
    {foliageLabel&&<p data-plant-nutrition="">{foliageLabel}</p>}
    <p>{env.observed?(env.rootVigor<1?"Relevé racinaire · croissance freinée":"Relevé racinaire · pas d’alerte mesurée"):"Relevé racinaire indisponible"}</p>
    {env.vitality!==undefined&&env.vitality<75&&<p>Vitalité au relevé : {env.vitality}/100</p>}
    {canAct&&snapshot.stageIndex<4?<fieldset disabled={busy}>
-    <div className={css.tools}>{(Object.keys(tools) as Tool[]).map(t=><button type="button" key={t} data-plant-tool={t} aria-pressed={tool===t} onClick={()=>{pick("");setTool(t);if(t==="section"){setMap(false);setCutHeight(1);}}}>{tools[t]}</button>)}</div>
+    <p className={css.activeTool}>{map?"Aperçu du geste":"Geste"} : {tools[tool]}</p>
     {live&&tool==="section"&&<div className={css.tools} role="group" aria-label="Hauteur de coupe">
      {([0,1] as const).map(h=><button type="button" key={h} data-plant-height={h}
       disabled={!available(h)} aria-pressed={height===h} onClick={()=>changeHeight(h)}>{h?"Coupe haute":"Coupe basse"}</button>)}
     </div>}
-    {(tool==="orient"||tool==="section"&&height===1)&&!target&&<>
+    {tool==="section"&&height===1&&!target&&<>
      {apices.size>0&&<div className={css.apical}>{Array.from(apices,([choice,label])=>
       <button type="button" key={choice} data-plant-apical={choice}
        onClick={()=>{setTool("section");setCutHeight(1);setMap(false);pick(choice);}}>{label}</button>)}</div>}
@@ -379,28 +476,33 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
      {[...options].sort((a,b)=>Number(close.includes(b.id))-Number(close.includes(a.id))).map(o=><option value={o.id} key={o.id}>{close.includes(o.id)?"• ":""}{o.label}</option>)}
     </select>:<p>{tool==="thin"?"Aucun rameau latéral à retirer.":basal!==null?"Le pied est déjà dégagé.":"Aucune cible disponible à ce stade."}</p>}
     {tool==="orient"&&id&&<label>Angle {degree}°<input type="range" min={-60} max={60} value={degree} onChange={e=>setDegree(Number(e.target.value))}/></label>}
-    <p role="status">{target&&live&&tool==="section"?<><b>{target.label} · {level?"coupe haute":"coupe basse"}</b><br/><span>{map?"Aperçu de la plante après la coupe.":"La partie dorée sera retirée. Les bourgeons juste en dessous peuvent repartir."}</span>{" "}<span>{"Coupe prévue · "+loss(s,key,level)+"."}</span></>:target?target.label+" · "+(tool==="orient"?"L’attache reste fixe. Les ramifications suivent.":"Retrait définitif de "+(tool==="defoliate"?"1 feuille":tool==="thin"?loss(s,id):loss(s,key,level))+"."):tool==="thin"?"Les rameaux faibles sont des gourmands possibles. Compare leur lumière et les feuilles perdues.":basal!==null&&options.length?"Choisis une feuille basse pour dégager le pied.":live&&tool==="section"?"Choisis la hauteur puis touche une tige ou sélectionne-la dans la liste.":"Choisis un repère ou utilise la liste."}</p>
-    {changes&&<p data-plant-light-change>{!changes.brighter&&!changes.darker?"Exposition inchangée sur les repères conservés":
-      [changes.brighter?changes.brighter+" repère"+(changes.brighter===1?" mieux éclairé":"s mieux éclairés"):"",changes.darker?changes.darker+" repère"+(changes.darker===1?"":"s")+" plus à l’ombre":""].filter(Boolean).join(" · ")}
-      {changes.removed>0?" · "+changes.removed+" repère"+(changes.removed===1?" retiré":"s retirés"):""}</p>}
-    {target&&live&&tool==="section"&&lit.total>0?<p data-apical-light><span>Rayons sous la coupe</span> {lit.sum}/{lit.total} → {future.sum}/{future.total}</p>:
-     <p>{summary(before,after,focusSummary)}</p>}
-    {target&&candidate!==s&&<p data-plant-impact>Feuillage {lostSurface>0?"−"+units(lostSurface)+" u.":"conservé"} · {wound>0?"stress +"+units(wound)+" pt":"pas de blessure"}</p>}
-    {target&&<><small>0 € · sans travail ni stock. La plante réagit au fil des relevés.</small>
+    <p role="status">{target?<strong>{target.label}{live&&tool==="section"?" · "+(level?"coupe haute":"coupe basse"):""}</strong>:tool==="thin"?"Examine le rameau et ses feuilles avant de décider.":basal!==null&&options.length?"Choisis une feuille basse pour dégager le pied.":live&&tool==="section"?"Choisis la hauteur puis touche une tige ou sélectionne-la dans la liste.":"Choisis un repère ou utilise la liste."}</p>
+    {target&&candidate!==s&&<div className={css.impact} data-plant-impact>
+     <strong>Avant de confirmer</strong>
+     <dl>
+      <dt>Tout de suite</dt>
+      <dd>{tool==="orient"?"La tige change d’angle. Rien n’est retiré.":<>Retrait définitif : {tool==="defoliate"?"1 feuille":tool==="section"?loss(s,key,level):loss(s,id)}.</>}</dd>
+      <dt>Lumière directe</dt>
+      <dd data-plant-light-change>{s.lamp==="off"?"Lampe éteinte : aucun rayon direct.":!changes?.brighter&&!changes?.darker?"Pas de changement sur les points conservés.":[changes.brighter?changes.brighter+(changes.brighter===1?" point mieux éclairé":" points mieux éclairés"):"",changes.darker?changes.darker+(changes.darker===1?" point plus à l’ombre":" points plus à l’ombre"):""].filter(Boolean).join(" · ")}</dd>
+      <dt>Aux prochains relevés</dt>
+      <dd>{lastLeaf?"Sans feuille fonctionnelle au relevé actuel, la récolte est en danger.":s.lamp==="off"?"Pas de reprise prévue tant que la lampe est éteinte.":env.vigor<1?"La plante est déjà freinée. Un gain de lumière ne suffit pas à garantir une reprise.":s.flowering?"Floraison en cours : aucun nouveau gain de fleurs ni de récolte garanti.":env.observed?"Les bourgeons conservés peuvent évoluer. La repousse n’est pas garantie.":"Relevé du bac incomplet : la reprise reste incertaine."}
+        {wound>0?" Le geste ajoute une blessure temporaire.":""}</dd>
+     </dl>
+     <details>
+      <summary>Détails du calcul</summary>
+      <p>{summary(before,after,focusSummary)}</p>
+      {target&&live&&tool==="section"&&lit.total>0&&<p data-apical-light>Rayons sous la coupe : {lit.sum}/{lit.total} → {future.sum}/{future.total}</p>}
+      {lostSurface>0&&<p>Surface de feuillage retirée : {units(lostSurface)} unités de jeu.</p>}
+      {wound>0&&<p>Blessure supplémentaire : +{units(wound)} unités de jeu.</p>}
+     </details>
+    </div>}
+    {target&&<><small>0 € · sans travail ni stock.</small>
      {lastLeaf&&<strong id={warningId} role="alert" className={css.warning}>Dernière feuille fonctionnelle. Après ce retrait définitif, la plante ne captera plus de lumière pour le moment. Tu risques de perdre la récolte.</strong>}
      {!lastLeaf&&flowersLost>0&&<strong id={warningId} role="alert" className={css.warning}>Ce geste retire {flowersLost} site{flowersLost===1?"":"s"} en fleurs. Ce qui tombe ne rejoindra pas la récolte.</strong>}
-     <div className={lastLeaf?css.leafActions:undefined}>
-     <button type="button" data-plant-confirm aria-describedby={lastLeaf||flowersLost>0?warningId:undefined} disabled={candidate===s} onClick={()=>send(command,tick)}>{apexSelected&&!lastLeaf?"Confirmer la taille apicale":live&&tool==="section"&&!lastLeaf?(level?"Confirmer la coupe haute":"Confirmer la coupe basse"):<>{lastLeaf?"Confirmer la perte de la dernière feuille":"Confirmer"} · {tools[tool]}</>}</button>
+     <div className={`${css.confirmActions} ${lastLeaf?css.leafActions:""}`}>
+     <button type="button" data-plant-confirm aria-describedby={lastLeaf||flowersLost>0?warningId:undefined} disabled={candidate===s} onClick={async()=>{if(await send(command,tick))pick("");}}>{apexSelected&&!lastLeaf?"Confirmer la taille apicale":live&&tool==="section"&&!lastLeaf?(level?"Confirmer la coupe haute":"Confirmer la coupe basse"):<>{lastLeaf?"Confirmer la perte de la dernière feuille":"Confirmer"} · {tools[tool]}</>}</button>
      <button type="button" data-plant-cancel onClick={()=>{pick("");menu.current?.focus();}}>Annuler le geste</button></div></>}
    </fieldset>:<p>Gestes disponibles de la croissance à l’ouverture de la récolte.</p>}
-   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={()=>{setMap(!map);setZoom(false);}}>Exposition</button>
-   {map&&<>
-    <select value={selected?.id??""} onChange={e=>setLightId(e.target.value)} aria-label="Nœud à observer" data-plant-light-select>
-     <option value="">Observer un nœud</option>
-     {sites.map(site=><option key={site.id} value={site.id}>{site.label}</option>)}
-    </select>
-    <p>Chaque rond montre la lumière directe. Le trait doré relie le rond au point mesuré. La plante reçoit aussi de la lumière diffuse quand la lampe est allumée.</p>
-   </>}
    <p>{indicators(after)}</p>
    <details><summary>Exposition et fleurs par pointe</summary>
    {live?<p>La tige 3 prolonge le tronc. G et D indiquent les pousses de gauche et de droite. Le signe ² marque le niveau haut et l’astérisque un rameau faible.</p>:<p>Les tiges sont numérotées de gauche à droite. G et D désignent les départs latéraux, ² le niveau haut. * indique un rameau faible. L’induction (Ind.) précède le gonflement des fleurs. La structure florale et l’homogénéité sont des indices de qualité du jeu. La plante évolue avec le temps de la culture. Actualise pour revoir sa croissance.</p>}
@@ -412,6 +514,6 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
    <table><thead><tr><th>Repère</th><th>Nœud</th><th>Direct</th><th>État</th></tr></thead><tbody>
     {nodeRows(before,after).map(row=><tr key={row[0]}>{row.map((v,i)=><td key={i}>{v}</td>)}</tr>)}
    </tbody></table></details>
-  </div>
+  </div>}
  </section>;
 }

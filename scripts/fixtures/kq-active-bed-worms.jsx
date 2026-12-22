@@ -259,6 +259,12 @@ window.fetch=async (url,options={})=>{
  }
  if(new URLSearchParams(location.search).has("depot")){
   if(path.includes("/runs?"))return Response.json({activeRun:{runId:"run-example",zoneId:"bac",state:careState}});
+  // Le placement foliaire utilise le dessin du relevé de cette culture.
+  // Une session d’essai sans ce GET n’a, à juste titre, aucune feuille ciblable.
+  if(path==="/api/arena/placard/runs/run-example/plant"&&(!options.method||options.method==="GET")){
+   bench.pbiPlantReads=(bench.pbiPlantReads??0)+1;
+   return Response.json({zoneId:"bac",cycle:specimen,stageIndex:3,serverNow:new Date(Date.parse(specimen.events[3].opensAt)+2*KQ_GAME_DAY_MS).toISOString(),plantCare:null,powerOutage:false});
+  }
   if(path.includes("/placard/care?"))return Response.json({cashCents:20000,catalog:[],inventory:pbiInventory()});
   if(path.includes("/runs/run-example/care")&&options.method==="POST"){
    const body=JSON.parse(options.body),replayed=bench.carePosts.some(p=>p.requestKey===body.requestKey);

@@ -722,8 +722,19 @@ try{
   if(process.env.KQ_TEST_PBI_DEPOT==="1"){
    if(width===390||width===320){
     await page.goto(`http://127.0.0.1:${port}/?canopy=full&depot&commande-pbi`);
-    await act('[data-bed-quick="release"]');
+    await act("[data-bed-ecosystem-open]");
+    await openLife("auxiliaries");
+    const entry="[data-life-view=auxiliaries] [data-bed-pbi-place]";
+    await wait(entry);
+    assert.match(await page.$eval(entry,e=>e.textContent),/Commander ou placer/);
+    await page.focus(entry);
+    await page.keyboard.press("Enter");
     await wait('dialog[open] [data-bed-pbi-placement]');
+    await page.waitForFunction(()=>document.activeElement?.textContent==="Auxiliaires vivants");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(s=>document.activeElement?.matches(s),{},entry);
+    assert.deepEqual(await page.evaluate(()=>[window.kqActiveBed.pbiOrders,window.kqActiveBed.carePosts]),[[],[]]);
+    await act(entry);
     await act('[data-bed-pbi-product="CARE-STRATIOLAELAPS"]');
     assert.equal(await page.$eval("[data-bed-pbi-order] input",e=>e.value),"2");
     assert.match(await page.$eval("[data-bed-pbi-order]",e=>e.innerText),/48 h de jeu/);
@@ -737,6 +748,8 @@ try{
     await page.screenshot({path:resolve(output,`${width}-pbi-achat.png`)});
     await act('[data-bed-pbi-buy="CARE-COCCINELLA"]');
     await act('[data-bed-pbi-use-stock]');
+    await wait('dialog[open] canvas[data-plant-display="saved"]');
+    assert(await page.evaluate(()=>window.kqActiveBed.pbiPlantReads>0));
     await act(button("Choisir un point près du centre"));
     await act('[data-bed-pbi-whole]');
     assert.match(await page.$eval("[data-bed-pbi-quote]",e=>e.innerText),/10 doses sur 10/);

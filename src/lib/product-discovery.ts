@@ -1,6 +1,6 @@
 import { PRODUCT_CULTURE_LABELS, type Product } from "@/data/products";
 import { dedupeProducts } from "@/lib/product-dedup";
-import { normalizeAnalysisUrl } from "@/lib/product-analysis-url";
+import { getProductAnalysisPublication } from "@/lib/product-analysis-url";
 import { getSelectableVariantOptions, isProductInStock } from "@/lib/product-stock";
 
 export type PurchasableFormat = {
@@ -94,8 +94,14 @@ export function withProductDetailDescription(product: Product, producerName?: st
 export function buildProductMetaDescription(product: Product, producer?: string): string {
   const format = getPurchasableFormats(product)[0];
   const price = format ? `Dès ${formatEuro(format.price)}${format.weightGrams ? ` les ${format.label}` : ""}.` : "Actuellement indisponible.";
-  const culture = product.cultureMode ? ` Culture ${product.cultureMode}.` : "";
-  const analysis = normalizeAnalysisUrl(product.analysisPdf) ? " Analyse consultable." : "";
+  const cultureDescription = product.cultureMode && {
+    indoor: "Cultivé en intérieur.",
+    greenhouse: "Cultivé sous serre.",
+    outdoor: "Cultivé en extérieur.",
+  }[product.cultureMode];
+  const culture = cultureDescription ? ` ${cultureDescription}` : "";
+  const publication = getProductAnalysisPublication(product);
+  const analysis = publication.url && !publication.matchUnverified ? " Analyse consultable." : "";
   const attribution = producer ? ` ${producer}.` : "";
   const text = `${product.name}. ${price}${attribution}${culture}${analysis} Origine et formats sur la fiche.`;
   return text.length <= 160 ? text : `${text.slice(0, 157).replace(/\s+\S*$/, "")}…`;

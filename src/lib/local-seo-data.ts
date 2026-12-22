@@ -75,6 +75,43 @@ export const bretonCities = [
 
 export const LOCAL_SEO_LAST_REVIEWED = "2026-08-23";
 
+const cityFocus: Record<string, {
+  title: string; intro: string; description: string; href: string; label: string; check: string;
+}> = {
+  "cbd-rennes": {
+    title: "CBD à Rennes : livraison et origine des fleurs",
+    intro: "Les commandes vers Rennes sont préparées en Bretagne. Repérez quelles fleurs viennent de notre ferme et lesquelles proviennent d’un producteur partenaire.",
+    description: "CBD livré à Rennes : distinguez notre production bretonne des fleurs de producteurs partenaires et vérifiez l’origine sur la fiche.",
+    href: "/cbd-breton",
+    label: "Comprendre l’origine du CBD breton",
+    check: "Cherchez le lieu de culture ou la région du producteur : le lieu d’expédition ne renseigne pas sur l’origine de la fleur.",
+  },
+  "cbd-quimper": {
+    title: "CBD à Quimper : livraison et analyse du lot",
+    intro: "Pour choisir une référence livrée à Quimper, vérifiez que le certificat publié correspond bien au lot et pas seulement au nom de la variété.",
+    description: "CBD livré à Quimper : vérifiez la correspondance entre le produit, son lot et le rapport publié avant de choisir.",
+    href: "/analyse-laboratoire-cbd",
+    label: "Apprendre à lire le rapport d’un lot",
+    check: "Comparez l’identifiant de l’échantillon du rapport à celui du lot. Si le rapprochement n’est pas possible, l’analyse reste non vérifiée pour le produit choisi.",
+  },
+  "cbd-brest": {
+    title: "CBD à Brest : comparer les formats et le prix livré",
+    intro: "Comparez le prix au gramme et le format des fleurs en stock avant une commande vers Brest. Vérifiez le total avec livraison au panier.",
+    description: "CBD livré à Brest : comparez les formats en stock, le prix au gramme et le total avec livraison avant votre commande.",
+    href: "/cbd-pas-cher",
+    label: "Comparer les formats et prix en stock",
+    check: "Comparez format et prix au gramme, puis vérifiez l’origine et le lot : un prix au gramme équivalent ne renseigne pas sur la composition.",
+  },
+};
+
+export function getCityFocus(slug: string) {
+  return cityFocus[slug] ?? null;
+}
+
+export function getCityReviewDate(slug: string) {
+  return getCityFocus(slug) ? "2026-12-21" : LOCAL_SEO_LAST_REVIEWED;
+}
+
 export function getCityData(slug: string) {
   return bretonCities.find((city) => city.slug === slug);
 }
@@ -87,24 +124,24 @@ const cityEditorialMap: Record<
   }
 > = {
   "cbd-rennes": {
-    title: "Commander du CBD à Rennes depuis la Bretagne",
+    title: "Distinguer le chanvre cultivé en Bretagne du chanvre expédié de Bretagne",
     paragraphs: [
-      "Les commandes destinées à Rennes peuvent être livrées à domicile ou dans un point relais disponible au moment du choix du transport. Les produits en stock, leur prix et leur producteur sont affichés avant l'ajout au panier.",
-      "Avant de choisir une référence, vérifiez l'origine indiquée sur la fiche. Notre production bretonne y est distinguée des produits sélectionnés auprès de producteurs partenaires.",
+      "Pour un achat à Rennes ou dans le reste de l’Ille-et-Vilaine, regardez la ligne Producteur. La livraison part de Bretagne, mais la fleur peut venir de notre ferme ou d’un partenaire d’une autre région : ce sont deux informations différentes.",
+      "Cette page présente la livraison à Rennes, pas une adresse de magasin ni une possibilité de retrait. Pour connaître les modes de réception proposés à votre adresse, consultez les options affichées lors de la commande.",
     ],
   },
   "cbd-quimper": {
-    title: "CBD livré à Quimper et dans le sud Finistère",
+    title: "Vérifier le lot, pas seulement la variété",
     paragraphs: [
-      "Depuis Quimper, vous pouvez consulter les produits réellement disponibles puis choisir une livraison à domicile ou en point relais. Les délais et options sont présentés pendant la commande selon l'adresse saisie.",
-      "Chaque fiche doit permettre d'identifier la catégorie, la provenance et le producteur. Lorsqu'une analyse de laboratoire est disponible, elle est accessible depuis le produit concerné.",
+      "Pour une commande livrée à Quimper, ouvrez le rapport depuis la fiche lorsqu’il est disponible. Un nom de variété peut être repris d’une récolte à l’autre : seul l’identifiant du lot permet de rapprocher le produit et le rapport.",
+      "Si cet identifiant n’est pas visible ou si le document concerne une autre référence, ne prenez pas le résultat pour une mesure du produit affiché. L’absence de lien signifie que l’analyse n’est pas consultable ici, pas qu’aucune analyse n’a été faite.",
     ],
   },
   "cbd-brest": {
-    title: "Choisir et faire livrer du CBD à Brest",
+    title: "Comparer prix au gramme, poids du sachet et livraison",
     paragraphs: [
-      "Pour une livraison à Brest, commencez par comparer les catégories réellement en stock. Le prix, le format et le producteur sont affichés sur chaque carte.",
-      "Le nom Les Chanvriers Bretons ne signifie pas que toutes les références sont cultivées en Bretagne. Les produits partenaires affichent leur producteur et leur région afin de rendre cette distinction explicite.",
+      "Pour une commande à Brest, comparez deux formats à catégorie égale : le prix au gramme aide à lire le prix de la fleur, tandis que le total avec livraison indique ce que vous payez vraiment.",
+      "Vous hésitez entre un petit format et un sachet plus lourd ? Comparez d’abord le coût total et la quantité voulue, puis vérifiez le producteur et l’analyse associée s’il y en a une. Les options de livraison dépendent de l’adresse renseignée au panier.",
     ],
   },
   "cbd-vannes": {
@@ -198,7 +235,7 @@ export function getCityFaq(slug: string): CityFaqItem[] {
     },
     {
       question: `Comment vérifier qu'un produit CBD livré à ${city.name} est naturel ?`,
-      answer: CBD_NATUREL_CANONICAL_ANSWER,
+      answer: getCityFocus(slug)?.check ?? CBD_NATUREL_CANONICAL_ANSWER,
     },
     {
       question: `Les Chanvriers Bretons ont-ils une boutique physique à ${city.name} ?`,

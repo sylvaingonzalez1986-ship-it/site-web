@@ -1,4 +1,10 @@
 {
+  "auxiliairesAcces20261221": {
+    "livraison": "Dans Mon bac → Habitants → Auxiliaires, l’entrée distingue la commande et le placement des auxiliaires vivants du matériel de prévention. Le catalogue indique le stock, le milieu de placement et une livraison confirmée lorsqu’elle est connue. Le focus revient à l’entrée après fermeture.",
+    "integration": "Le catalogue, les commandes, les reçus et les règles de lâcher étaient déjà intégrés à la base d3b23ff. Interfaces et états seulement : aucun nouveau prix, aucune migration, aucun changement de sauvegarde.",
+    "recette": "KQ_TEST_PBI_DEPOT=1 KQ_TEST_COMPACT_PHONE=1 KQ_TEST_CUTAWAY=1 node scripts/audit-kq-active-bed-worms.mjs. Comptes fictifs, aucun achat ni lâcher en production.",
+    "suite": "Avant de publier, vérifier le changement sur un parcours joueur de recette relié à sa base. Safari iPhone physique à vérifier."
+  },
   "tailleApicale20261220": {
     "livraison": "Mon bac et Conduire. Cime intacte sans geste. Taille apicale facultative. Coupe basse ou haute sur la tige choisie, y compris les latérales. Aperçu doré, loupe et recoupes indépendantes. Feuillage courbé et cadrage d’ouverture adapté à la hauteur. Les deux bourgeons sous chaque coupe reprennent progressivement. Effeuillage limité au bas dans le menu. Âge et progression du cycle dans Mon bac uniquement.",
     "verification": "105 tests ciblés, 12 contrôles du titre de Mon bac et contrôle TypeScript des modules touchés. 60 états sur trois formats Chromium, puis 108 états dans la démo hors ligne sur quatre formats. Une à quatre pointes contrôlées sans effeuillage sur parties fictives. Coupe basse latérale vérifiée dans Mon bac sur quatre formats. Essai hors ligne au toucher et au clavier.",

@@ -8,6 +8,7 @@ import { BlogRelatedPosts } from "@/components/blog/BlogRelatedPosts";
 import { BlogShareButtons } from "@/components/blog/BlogShareButtons";
 import { BlogStarRating } from "@/components/blog/BlogStarRating";
 import { ArticleJsonLd, BreadcrumbJsonLd } from "@/components/JsonLd";
+import { cbdPriceArticleSections, cbdPriceArticleSources, hasCbdPriceEditorialRevision } from "@/lib/blog-editorial-revisions";
 import { BLOG_CATEGORY_LABELS, BLOG_CATEGORY_SHOP_LINKS } from "@/lib/blog-categories";
 import { getActiveCatalogCategories } from "@/lib/catalog-categories";
 import { getBlogRatingStats } from "@/lib/blog-interactions-backend";
@@ -113,6 +114,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         dateModified={post.updatedAt}
         category={BLOG_CATEGORY_LABELS[post.category]}
         wordCount={wordCount}
+        citations={hasCbdPriceEditorialRevision(post) ? cbdPriceArticleSources.map(({ href, label }) => ({ url: href, name: label })) : undefined}
         ratingValue={ratingStats.averageRating}
         ratingCount={ratingStats.totalRatings}
       />
@@ -138,6 +140,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           <p className={styles.articleMeta}>
             {blogContent.postPublishedPrefix} <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleDateString("fr-FR")}</time> ·{" "}
             {readingMinutes} min de lecture
+            {hasCbdPriceEditorialRevision(post) && <> · Mis à jour le <time dateTime={post.updatedAt}>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(post.updatedAt))}</time></>}
           </p>
           <p className={styles.articleExcerpt}>{post.excerpt}</p>
           <div className="mt-6">
@@ -161,7 +164,22 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             <BlogShareButtons url={canonicalUrl} title={post.title} excerpt={post.excerpt} />
 
             <div className={styles.prose}>
-              {paragraphs.length > 0 ? (
+              {hasCbdPriceEditorialRevision(post) ? (
+                <>
+                  {cbdPriceArticleSections.map((section) => (
+                    <section key={section.title} className="mb-6">
+                      <h2 className={styles.panelTitle}>{section.title}</h2>
+                      <p>{section.body} <Link className="underline" href={section.href}>{section.label}</Link></p>
+                    </section>
+                  ))}
+                  <h2 className={styles.panelTitle}>Sources publiques</h2>
+                  <ul>
+                    {cbdPriceArticleSources.map((source) => (
+                      <li key={source.href}><a className="underline" href={source.href}>{source.label}</a></li>
+                    ))}
+                  </ul>
+                </>
+              ) : paragraphs.length > 0 ? (
                 paragraphs.map((paragraph, index) => <p key={`${post.id}-paragraph-${index}`}>{paragraph}</p>)
               ) : (
                 <p>{post.excerpt}</p>

@@ -8,8 +8,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CartBenefitSummaryModal } from "@/components/cart/CartBenefitSummaryModal";
-import { OrderCashRewardPreview } from "@/components/checkout/OrderCashReward";
-import { ContestBundleRewardPreview } from "@/components/checkout/ContestBundleReward";
 import { useCart } from "@/context/CartContext";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useCmsStore } from "@/hooks/useCmsStore";
@@ -17,14 +15,12 @@ import { getCheckoutDeliveryErrors, type CheckoutDeliveryField } from "@/lib/che
 import { getCustomerCheckoutEligibility } from "@/lib/customer-checkout-eligibility";
 import {
   getBadgeDiscountPercent,
-  getBadgeExtraBoosterPacksPerOrder,
   getBadgeBenefitsText,
   getBadgeHomeDeliveryFeeEur,
   getBadgeRelayFreeShippingThreshold,
   parseBadgeBenefitsLines,
 } from "@/lib/loyalty-tier-benefits";
-import { computeLotteryTicketBreakdown } from "@/lib/lottery-ticket-calculations";
-import { formatCartRewardBenefit, formatCartRewardOption } from "@/lib/cart-reward-label";
+import { formatCartRewardBenefit } from "@/lib/cart-reward-label";
 import { getAvailableQuantity } from "@/lib/product-stock";
 import { hasActiveProductPromo } from "@/lib/product-promo";
 import {
@@ -92,7 +88,6 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
     orders,
     loyalty,
     lotteryInventory,
-    lotteryConfig,
     refreshSession,
     addToCart,
     decreaseQuantity,
@@ -128,7 +123,7 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
   const [cartError, setCartError] = useState<string | null>(null);
   const [removalNotice, setRemovalNotice] = useState("");
   const [deliveryErrorFocus, setDeliveryErrorFocus] = useState<{ field: CheckoutDeliveryField } | null>(null);
-  const [summaryModal, setSummaryModal] = useState<"loyalty" | "packs" | null>(null);
+  const [summaryModal, setSummaryModal] = useState<"loyalty" | null>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const emptyActionRef = useRef<HTMLButtonElement>(null);
   const checkoutAreaRef = useRef<HTMLDivElement>(null);
@@ -381,25 +376,13 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
     () => earnedBaseLoyaltyPoints + earnedProductBonusPoints,
     [earnedBaseLoyaltyPoints, earnedProductBonusPoints],
   );
-  const ticketBreakdown = useMemo(() => computeLotteryTicketBreakdown({
-    orderAmount: finalAmountToPay,
-    config: lotteryConfig,
-    badgeId: loyalty.currentBadge.id,
-    badgeUnlocked: isAuthenticated && loyalty.currentBadge.unlocked,
-  }), [
-    finalAmountToPay,
-    isAuthenticated,
-    loyalty.currentBadge.id,
-    loyalty.currentBadge.unlocked,
-    lotteryConfig,
-  ]);
-  const estimatedEarnedTickets = ticketBreakdown.totalTickets;
   const displayedBadgeDiscountPercent =
     lotteryPreview?.badgeDiscountPercent ?? promoPreview?.badgeDiscountPercent ?? badgeDiscountPercent;
   const displayedBadgeDiscountAmount =
     lotteryPreview?.badgeDiscountAmount ?? promoPreview?.badgeDiscountAmount ?? badgeDiscountAmount;
   const loyaltyBenefitLines = useMemo(() => {
-    const lines = parseBadgeBenefitsLines(getBadgeBenefitsText(cmsStore.content.profile, loyalty.currentBadge.id));
+    const lines = parseBadgeBenefitsLines(getBadgeBenefitsText(cmsStore.content.profile, loyalty.currentBadge.id))
+      .filter((line) => !/\bpacks?\s+boosters?\b/i.test(line));
     return [
       `Badge actif : ${loyalty.currentBadge.label}`,
       `Reduction automatique : ${displayedBadgeDiscountPercent}%`,
@@ -426,27 +409,6 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
     loyalty.currentBadge.label,
     homeShippingFee,
     relayFreeShippingThreshold,
-  ]);
-  const packsBenefitLines = useMemo(() => {
-    const badgeExtraPacks = loyalty.currentBadge.unlocked
-      ? getBadgeExtraBoosterPacksPerOrder(loyalty.currentBadge.id)
-      : 0;
-
-    return [
-      `Base commande : ${ticketBreakdown.baseTickets} pack${ticketBreakdown.baseTickets > 1 ? "s" : ""}`,
-      `Bonus badge ${loyalty.currentBadge.label} : ${badgeExtraPacks} pack${badgeExtraPacks > 1 ? "s" : ""}`,
-      `Total sur cette commande : ${ticketBreakdown.totalTickets} pack${ticketBreakdown.totalTickets > 1 ? "s" : ""}`,
-      `Regle de base : 1 pack tous les ${ticketBreakdown.thresholdEur.toFixed(2)} EUR TTC`,
-      `Plafond packs de base : ${ticketBreakdown.maxBaseTicketsPerOrder} par commande`,
-    ];
-  }, [
-    loyalty.currentBadge.id,
-    loyalty.currentBadge.label,
-    loyalty.currentBadge.unlocked,
-    ticketBreakdown.baseTickets,
-    ticketBreakdown.maxBaseTicketsPerOrder,
-    ticketBreakdown.thresholdEur,
-    ticketBreakdown.totalTickets,
   ]);
   const checkoutEligibility = useMemo(
     () => (user ? getCustomerCheckoutEligibility(user) : { allowed: false }),
@@ -1017,7 +979,7 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
                     <option value="">Choisir une récompense</option>
                     {availableRewardClaims.map((claim) => (
                       <option key={claim.id} value={claim.id}>
-                        {formatCartRewardOption({
+                        {formatCartRewardBenefit({
                           title: claim.reward.title,
                           discountPercent: claim.reward.kind === "discount_percent" ? claim.discountPercent : undefined,
                           giftWeightGrams: claim.giftWeightGrams ?? claim.reward.giftWeightGrams,
@@ -1096,38 +1058,22 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
             <span>{isAuthenticated ? "À payer" : "Total estimé"}</span>
             <span>{formatPrice(finalAmountToPay)} TTC</span>
           </div>
-          <details className={styles.gains}>
+          {isAuthenticated && <details className={styles.gains}>
             <summary className={styles.gainsToggle}>
-              <span>Tes gains</span>
+              <span>Avantages fidélité</span>
               <ChevronDown size={18} aria-hidden="true" />
             </summary>
             <div className={styles.gainsContent}>
-              {isAuthenticated && <div className="mt-2 grid grid-cols-2 gap-2">
-                <button data-ui-commerce="cart-benefit" data-ui-shape="control"
-                  type="button"
-                  onClick={() => setSummaryModal("loyalty")}
-                  className={styles.benefit}
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-charcoal">Fidélité</p>
-                  <p className="text-xs font-semibold text-ink">+{earnedTotalLoyaltyPoints} pt{earnedTotalLoyaltyPoints > 1 ? "s" : ""}</p>
-                </button>
-                <button data-ui-commerce="cart-benefit" data-ui-shape="control"
-                  type="button"
-                  onClick={() => setSummaryModal("packs")}
-                  className={styles.benefit}
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-charcoal">Packs</p>
-                  {!isAuthenticated || !lotteryConfig?.isActive ? (
-                    <p className="text-xs text-charcoal">—</p>
-                  ) : (
-                    <p className="text-xs font-semibold text-ink">+{estimatedEarnedTickets} pack{estimatedEarnedTickets > 1 ? "s" : ""}</p>
-                  )}
-                </button>
-              </div>}
-              <OrderCashRewardPreview productsAmount={checkoutAmount} active={open} />
-              <ContestBundleRewardPreview items={items} active={open} />
+              <button data-ui-commerce="cart-benefit" data-ui-shape="control"
+                type="button"
+                onClick={() => setSummaryModal("loyalty")}
+                className={styles.benefit}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-charcoal">Fidélité</p>
+                <p className="text-xs font-semibold text-ink">+{earnedTotalLoyaltyPoints} pt{earnedTotalLoyaltyPoints > 1 ? "s" : ""}</p>
+              </button>
             </div>
-          </details>
+          </details>}
           <div ref={checkoutAreaRef} tabIndex={-1} className={styles.checkoutArea}>
             {isAuthenticated && <>
             <ol className={styles.steps} aria-label="Étapes de la commande">
@@ -1228,14 +1174,6 @@ export function CartDrawer({ open, onClose }: CartDrawerProps) {
         title={loyalty.currentBadge.label}
         hint="Le recapitulatif applique automatiquement les avantages de ton badge sur cette commande."
         lines={loyaltyBenefitLines}
-      />
-      <CartBenefitSummaryModal
-        open={open && summaryModal === "packs"}
-        onClose={() => setSummaryModal(null)}
-        eyebrow="Packs booster"
-        title="Recap packs"
-        hint="Les packs bonus badge s'ajoutent aux packs de base generes par le montant de la commande."
-        lines={packsBenefitLines}
       />
     </>
   );

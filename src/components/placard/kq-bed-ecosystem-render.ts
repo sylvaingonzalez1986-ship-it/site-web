@@ -52,6 +52,7 @@ export type KqEcosystemScene = {
   uptake?:ReturnType<typeof kqBedUptake>;
   companionUptake?:ReturnType<typeof kqBedCompanionUptake>;
   ollaX?:number;
+  suppressPlantFallback?:boolean;
   trained?:{image:HTMLCanvasElement;perches:KqBotanicalSprite["perches"];revision:number;tick:number};
   visualTraining?:KqBedTraining;
   visualFreeCut?:{state:PlantCutState;preview:PlantCut|null;loss:readonly string[];gains:readonly string[];retained:readonly string[];strip?:{line:number;after:PlantCutState};guides?:{selected:string|null;before:PlantCutState}};
@@ -1017,6 +1018,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
   let currentBotany:BotanyFrame|undefined;
   let foliagePaint:HTMLCanvasElement|undefined;
   let paintedFoliage:KqFoliageTone|undefined, paintedPlant:KqBotanicalSprite|undefined, lastTone:KqFoliageTone|undefined;
+  let lastSuppressFallback:boolean|undefined;
   let lastTraining:KqBedTraining|undefined;
   let canopyKey='',atlasRevision=0,paintedAtlas=-1,disposed=false;
   let lastPlant:KqBedCanopy|undefined,lastShoot:number|undefined;
@@ -1093,7 +1095,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
     }
     const growingKey=Array.from(tips.keys()).join("/");
     // Pulse is transient; do not invalidate two large rasters on each frame.
-    const next=scene===last?key:JSON.stringify({...scene, uptake:undefined, feeding:undefined, trained:undefined,foliageTone:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorWater:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
+    const next=scene===last?key:JSON.stringify({...scene, uptake:undefined, feeding:undefined, trained:undefined,foliageTone:undefined,suppressPlantFallback:undefined,rootPulse:undefined,wetPulse:undefined,wetBands:undefined,actorMotion:undefined,actorWater:undefined,actorScale:undefined,actorOrigins:undefined,depositMarkers:undefined,plant:undefined,visualTraining:undefined,visualLightTrial:undefined,visualFreeCut:undefined,
       shoot:Math.round((scene.shoot??0)*500),roots:Math.round((scene.roots??0)*500),
       branches:Math.round((scene.branches??0)*500)});
     last=scene;
@@ -1131,14 +1133,14 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
       trialArt.src=trainingArtPath;
     }
     const useTrialArt=Boolean(scene.visualLightTrial&&scene.visualTraining&&trialArt?.naturalWidth);
-    const botanical=scene.visualTraining?undefined:botany.read(kqBotanicalStage(scene.plant,scene.shoot));
+    const botanical=scene.visualTraining||scene.suppressPlantFallback?undefined:botany.read(kqBotanicalStage(scene.plant,scene.shoot));
     const tone=scene.foliageTone??"neutral";
-    const nextCanopy=scene.plant===lastPlant&&scene.shoot===lastShoot&&tone===lastTone&&scene.visualTraining===lastTraining?canopyKey:JSON.stringify([scene.plant??scene.shoot??0,tone,scene.visualTraining]);
-    lastPlant=scene.plant;lastShoot=scene.shoot;lastTone=tone;lastTraining=scene.visualTraining;
+    const nextCanopy=scene.plant===lastPlant&&scene.shoot===lastShoot&&tone===lastTone&&scene.visualTraining===lastTraining&&scene.suppressPlantFallback===lastSuppressFallback?canopyKey:JSON.stringify([scene.plant??scene.shoot??0,tone,scene.visualTraining,scene.suppressPlantFallback]);
+    lastPlant=scene.plant;lastShoot=scene.shoot;lastTone=tone;lastTraining=scene.visualTraining;lastSuppressFallback=scene.suppressPlantFallback;
     if(canopyKey!==nextCanopy||paintedAtlas!==atlasRevision){
       canopyKey=nextCanopy;paintedAtlas=atlasRevision;
       canopy=kqBedCanopyLayout(scene.plant,scene.shoot,scene.visualTraining);
-      if(canopy&&!botanical){
+      if(canopy&&!botanical&&!scene.suppressPlantFallback){
        canopyPaint??=document.createElement('canvas');
        const ratio=2;
        canopyPaint.width=590*ratio;canopyPaint.height=(141-KQ_BED_SKY)*ratio;
@@ -1181,7 +1183,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
       drawKqBotanicalSprite(ctx,frame.sprite,frame.layout,canopy?.late??0,
         tone!=="neutral"&&paintedPlant===frame.sprite&&paintedFoliage===tone?foliagePaint:undefined);
     }
-    else if(canopy&&canopyPaint?.width)ctx.drawImage(canopyPaint,205,KQ_BED_SKY,590,141-KQ_BED_SKY);
+    else if(!scene.suppressPlantFallback&&canopy&&canopyPaint?.width)ctx.drawImage(canopyPaint,205,KQ_BED_SKY,590,141-KQ_BED_SKY);
     wetFront(ctx,scene.wetPulse??0,scene.wetBands);
     if(scene.rootPulse!==undefined&&roots.threads.length){
       for(const [i,{from,to}] of roots.threads.entries()){
