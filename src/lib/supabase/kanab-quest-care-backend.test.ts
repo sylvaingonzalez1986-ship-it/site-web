@@ -123,7 +123,16 @@ describe("server-authoritative care transitions", () => {
     await expect(applyKqPlayerCare(command)).resolves.toMatchObject({ replayed: false });
     await expect(applyKqPlayerCare(command)).resolves.toMatchObject({ replayed: true });
     expect(mocks.rpc.mock.calls.filter(([name]) => name === "rpc_kq_apply_incident_care")).toHaveLength(1);
-    expect(mocks.rpc).toHaveBeenCalledWith("rpc_kq_apply_incident_care", expect.objectContaining({ p_user_id: userId, p_target: target, p_request_key: requestKey }));
+    expect(mocks.rpc).toHaveBeenCalledWith("rpc_kq_care_intervention_receipt", expect.objectContaining({
+      p_user_id: userId, p_run_id: runId, p_target: target, p_request_key: requestKey,
+    }));
+    expect(mocks.rpc).toHaveBeenCalledWith("rpc_kq_apply_incident_care", expect.objectContaining({
+      p_user_id: userId, p_run_id: runId, p_product_code: command.productCode, p_request_key: requestKey,
+      p_next_state: applyKqCareProduct(state, command.productCode, target),
+      p_simulation: expect.objectContaining({ unfocusedInterventions: [
+        expect.objectContaining({ id: requestKey + ":sector", action: command.productCode, target, effect: "pending" }),
+      ] }),
+    }));
   });
   it("returns a matching receipt committed between the initial lookup and run read", async () => {
     const target = { zoneId: "starter", x: 0, y: 0 };
