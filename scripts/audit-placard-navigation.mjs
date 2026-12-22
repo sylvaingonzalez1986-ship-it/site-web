@@ -36,10 +36,11 @@ const buildingRoomsNight=process.argv.includes('--building-rooms-night');
 const exportNightPosters=buildingRoomsNight&&process.argv.includes('--export-night-posters');
 const exportDayPosters=buildingRoomsNight&&process.argv.includes('--export-day-posters');
 const buildingRooms=buildingRoomsNight||bankOfficeOnly||process.argv.includes('--building-rooms');
+const hudClearance=process.argv.includes('--hud-clearance');
 const warehousePlayer=process.argv.includes('--warehouse-player');
 const quarterMenu=process.argv.includes('--quarter-menu');
 const competitionRoute=process.argv.includes('--competition-route');
-const world3d=resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||competitionRoute||process.argv.includes('--world-3d');
+const world3d=hudClearance||resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||competitionRoute||process.argv.includes('--world-3d');
 const motionOnly=process.argv.includes('--motion-only');
 const focusOnly=process.argv.includes('--focus-only');
 const cardsOnly=process.argv.includes('--cards-only');
@@ -183,6 +184,11 @@ if(world3d){
    // Keep the actual shell, HUD and team panel, without software WebGL in this layout test.
    modules['resume-canvas']=`import React from 'react';export default function Scene({onReady}){React.useEffect(()=>onReady(),[onReady]);return <canvas aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%"}}/>}`;
  }
+ if(hudClearance) {
+   destinations['./KqWarehouseEntry']=stub('KqWarehouseEntry','<h1>Entrepôt</h1><section style={{height:350,background:"#16443d"}} aria-label="Plan fictif de l’entrepôt"/><ol>{Array.from({length:18},(_,i)=><li key={i} style={{padding:14}}>Zone fictive {i+1}</li>)}</ol>');
+   modules['destination:./KqWarehouseEntry']=destinations['./KqWarehouseEntry'];
+ }
+ if(hudClearance) modules['resume-canvas']=`import React from 'react';export default function Scene({onReady}){React.useEffect(()=>onReady(),[onReady]);return <canvas aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%"}}/>}`;
  if(warehousePlayer) modules['warehouse-assets']=`export default ${await readFile(resolve(root,'public/placard/warehouse-v2/manifest.json'),'utf8')};`;
  if(warehousePlayer) modules['entry']=`import { _roots } from '@react-three/fiber'; window.villagePlayerScene=()=>_roots.get(document.querySelector('canvas[data-village-ready]'))?.store.getState().scene;${modules['entry']}`;
 }
@@ -200,7 +206,7 @@ modules['navigation-consent']='export const useCookieConsent=()=>({showBanner:fa
 const fonts=`@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#003f30}button{cursor:pointer}`;
 // This isolated navigation fixture has no hosting environment or payment destination.
 modules['entry'] = `window.process={env:{NEXT_PUBLIC_KQ_FINANCIAL_SUPPORT_URL:''}};${modules['entry']}`;
-const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,schoolStatus?'vite-cache-school-status':resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...((resumeOnce||schoolStatus)&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(warehousePlayer?['@vercel/analytics/react']:[]),...(resumeOnce||schoolStatus||competitionRoute||warehousePlayer?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(warehousePlayer&&id.endsWith('/public/placard/warehouse-v2/manifest.json'))return '\0warehouse-assets';if(resumeOnce&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
+const server=await createServer({root,configFile:false,envDir:false,cacheDir:resolve(output,schoolStatus?'vite-cache-school-status':resumeOnce?'vite-cache-resume-once':world3d?'vite-cache-world-3d':'vite-cache'),publicDir:resolve(root,'public'),optimizeDeps:{...((resumeOnce||schoolStatus)&&{noDiscovery:true}),include:['react','react-dom','react-dom/client','lucide-react',...(warehousePlayer?['@vercel/analytics/react']:[]),...(resumeOnce||schoolStatus||competitionRoute||warehousePlayer?['react/jsx-dev-runtime']:[]),...(world3d||schoolReal?['react/jsx-runtime','three','@react-three/fiber','three/addons/controls/OrbitControls.js','three/addons/utils/BufferGeometryUtils.js','three/addons/geometries/RoundedBoxGeometry.js']:[])]},resolve:{alias:{'@':resolve(root,'src')},dedupe:['react','react-dom',...(world3d?['three']:[])]},css:{postcss:{plugins:[tailwindcss({base:root})]}},plugins:[{name:'placard-clarity',enforce:'pre',resolveId(id,importer){if(warehousePlayer&&id.endsWith('/public/placard/warehouse-v2/manifest.json'))return '\0warehouse-assets';if((resumeOnce||hudClearance)&&id==='./VillageCanvas'&&importer?.endsWith('/VillagePrototype.tsx'))return '\0resume-canvas';if(id.replaceAll('\\','/').endsWith('/CookieConsentProvider'))return '\0navigation-consent';if(importer?.replaceAll('\\','/').endsWith('/PlacardPlayerShell.tsx')&&id in destinations)return '\0destination:'+id;if(id in modules)return '\0'+id;},async load(id){if(id.startsWith('\0')&&modules[id.slice(1)])return(await transformWithOxc(modules[id.slice(1)],id+'.tsx',{lang:'tsx',jsx:{runtime:'automatic'}})).code;},configureServer(vite){vite.middlewares.use((req,res,next)=>{
  const url=new URL(req.url||'/',origin);
  const path=decodeURIComponent(url.pathname).replaceAll('\\','/');
  const privateOutput=/\/output(?:\/|$)/i.test(path)&&!/\/output\/placard-navigation\/vite-cache(?:-world-3d|-resume-once|-school-status)?\//i.test(path);
@@ -318,7 +324,7 @@ else try {
    });
    return;
   }
-  if(resumeOnce||warehousePlayer){await page.goto(url,{waitUntil:'domcontentloaded'});return;}
+  if(hudClearance||resumeOnce||warehousePlayer){await page.goto(url,{waitUntil:'domcontentloaded'});return;}
   await page.goto(url,{waitUntil:'networkidle0'});await page.evaluate(()=>document.fonts.ready);
  };
  const view=async destination=>{await page.waitForSelector(`[data-placard-view="${destination}"]`);if(destination!=='hub')await page.waitForSelector('[data-destination], [data-placard-collections], [data-school]');else{await page.waitForSelector('[data-map-zoom-toggle]');assert.equal(await page.$('[data-placard-map] [aria-label="Aide du quartier"], [data-placard-map] [data-help-facts], [data-map-motion-toggle]'),null,'The map help panel and manual animation control are absent');}};
@@ -679,6 +685,50 @@ else try {
     await visit('starter','view=school&section=home&from=hub');
     await page.waitForSelector(librarySearch,{visible:true});
     results.push({scenario:'competition-route',width:w,height:h,board:true,preparation:true,returnToVillage:true,librarySearch:true,libraryDirect:true,libraryArticleBack:true,libraryArticleResume:true,libraryHistoryReopen:true,legacyLibraryUrl:true});
+   }
+  }else if(hudClearance){
+   const menu='button[aria-label="Ouvrir le menu du quartier"]';
+   const panel='[data-village-activity-panel]';
+   const header='[data-village-prototype] > header';
+   const gap=()=>page.evaluate(({header,panel})=>{
+     const h=document.querySelector(header),p=document.querySelector(panel);
+     const controls=[...h.querySelectorAll(':scope > nav > :is(button,a)')].filter(e=>e.getBoundingClientRect().width>0);
+     return {gap:p.getBoundingClientRect().top-Math.max(...controls.map(e=>e.getBoundingClientRect().bottom)),panelTop:p.getBoundingClientRect().top,controls:controls.map(e=>({label:e.textContent.trim(),width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height}))};
+   },{header,panel});
+   const assertGap=async phase=>{
+     await page.evaluate(()=>document.fonts.ready);
+     const check=await gap();
+     assert(check.gap>=7,phase+' : menu must not overlap the activity panel '+JSON.stringify(check));
+     assert(check.controls.length>=4&&check.controls.every(c=>c.width>=44&&c.height>=44),phase+' : all four tap targets remain usable');
+     return check;
+   };
+   for(const [w,h] of [[390,844],[320,640],[844,390],[1440,900]]){
+     await page.setViewport({width:w,height:h,isMobile:w<=390,hasTouch:w<=844,deviceScaleFactor:1});
+     await visit('starter','view=workshop&entryGate=1');
+     await page.waitForSelector('[data-village-stable-hud][data-activity-open] [data-warehouse-activity-panel] [data-destination]',{visible:true,timeout:60000});
+     await page.waitForSelector('[data-kq-rank-trigger]',{visible:true});
+     await page.evaluate(()=>document.fonts.ready);
+     await new Promise(resolve=>setTimeout(resolve,300));
+     await screenshot('hud-clearance-'+(process.env.HUD_BASELINE?'avant':'apres')+'-'+w);
+     const entry=await assertGap('warehouse '+w);
+     await page.$eval(panel,node=>{node.scrollTop=node.scrollHeight;});
+     await assertGap('scrolled warehouse '+w);
+     await click(menu);await page.waitForSelector('dialog[aria-label="Menu de Kanab Quest"][open]',{visible:true});
+     await page.keyboard.press('Escape');await page.waitForSelector('dialog[aria-label="Menu de Kanab Quest"][open]',{hidden:true});
+     await assertGap('closed menu '+w);
+     const rank='[data-kq-rank-trigger]';
+     // Simulate a longer translated or enlarged label; reflow must reserve space rather than clipping.
+     await page.$eval(rank,node=>{node.style.minHeight='82px';});
+     await page.waitForFunction(()=>document.querySelector('[data-village-activity-panel]').getBoundingClientRect().top-document.querySelector('[data-kq-rank-trigger]').getBoundingClientRect().bottom>=7,{timeout:5000});
+     await assertGap('enlarged label '+w);
+     await page.$eval(rank,node=>{node.style.minHeight='';});
+     await page.waitForFunction(()=>document.querySelector('[data-village-activity-panel]').getBoundingClientRect().top-document.querySelector('[data-kq-rank-trigger]').getBoundingClientRect().bottom>=7);
+     await click('button[data-village-toolbar-return]');await page.waitForFunction(()=>document.querySelector('#placard-content')?.hidden);
+     await click(menu);await page.waitForSelector('dialog[aria-label="Menu de Kanab Quest"][open]');
+     await click('dialog[aria-label="Menu de Kanab Quest"][open] [data-placard-nav="missions"]');
+     await page.waitForSelector('[data-village-activity-panel]:not([hidden]) [data-placard-stage="missions"]');
+     await assertGap('missions '+w);
+     results.push({scenario:'hud-clearance',width:w,height:h,entry,scroll:true,menu:true,resized:true,otherActivity:true});
    }
  }else if(quarterMenu){
    await auditQuarterMenu({page,visit,setScenario:next=>{scenario=next;},results,assertNoOverflow,origin,output});
@@ -1170,9 +1220,9 @@ else try {
  results.push({scenario:'buddies-shop-album',initialSection:'buddies'});
  }
  assert.deepEqual(errors,[]);assert(requests.every(request=>request.method==='GET'||schoolReal&&request.path.startsWith('/api/arena/placard/school')||quarterTeam&&request.path==='/api/arena/placard/staff'),'Only isolated fixtures receive mutations');
- await writeFile(resolve(output,warehousePlayer?'warehouse-player-report.json':coast?coastReport:quarterTeam?'quarter-team-report.json':reportName),JSON.stringify({results,errors,requests},null,2));
+ await writeFile(resolve(output,hudClearance?'hud-clearance-report.json':warehousePlayer?'warehouse-player-report.json':coast?coastReport:quarterTeam?'quarter-team-report.json':reportName),JSON.stringify({results,errors,requests},null,2));
  console.log(JSON.stringify({success:true,output,widths:results.filter(result=>result.width).map(result=>result.width),scenarios:results.filter(result=>result.scenario).length,errors:errors.length},null,2));
 }catch(error){
  if(browser){const pages=await browser.pages();await pages.at(-1)?.screenshot({path:resolve(output,buildingRooms?'building-rooms-failure.png':quarterTeam?'quarter-team-failure.png':world3d?'world-3d-failure.png':motionOnly?'motion-failure.png':'failure.png'),fullPage:true}).catch(()=>{});}
- await writeFile(resolve(output,warehousePlayer?'warehouse-player-report.json':coast?coastReport:quarterTeam?'quarter-team-report.json':reportName),JSON.stringify({results,errors,requests,failure:error.stack},null,2));throw error;
+ await writeFile(resolve(output,hudClearance?'hud-clearance-report.json':warehousePlayer?'warehouse-player-report.json':coast?coastReport:quarterTeam?'quarter-team-report.json':reportName),JSON.stringify({results,errors,requests,failure:error.stack},null,2));throw error;
 }finally{if(!preview){await browser?.close();await server.close();}}

@@ -6,7 +6,7 @@ import { KqGameLoading } from "../KqGameLoading";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Component, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings } from "lucide-react";
 import { QuarterAppearanceEditorContext, QuarterCharacterContext } from "../../contest/QuarterCharacterContext";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
@@ -213,6 +213,32 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     previous.forEach(({ node }) => { node.inert = true; });
     return () => previous.forEach(({ node, inert }) => { node.inert = inert; });
   }, []);
+
+  // Activity panels are absolute inside the village. Reserve the actual HUD
+  // height, not a fixed desktop value: mobile labels can occupy three lines.
+  // Updating the inherited property keeps the canvas and activity mounted.
+  useLayoutEffect(() => {
+    const header = headerNode.current;
+    const root = header?.parentElement;
+    if (!activityOpen || !header || !root) return;
+    const sync = () => {
+      const bottom = header.getBoundingClientRect().bottom - root.getBoundingClientRect().top;
+      const top = `${Math.ceil(bottom + 10)}px`;
+      if (root.style.getPropertyValue("--kq-activity-top") !== top) root.style.setProperty("--kq-activity-top", top);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(header);
+    observer.observe(root);
+    window.addEventListener("resize", sync);
+    window.visualViewport?.addEventListener("resize", sync);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+      window.visualViewport?.removeEventListener("resize", sync);
+      root.style.removeProperty("--kq-activity-top");
+    };
+  }, [activityOpen]);
 
   const stableHud = !!(unifiedWarehouse && onObjectiveHost && onOpenOverview);
   return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-kq-skin="estran" data-village-integrated={!!navigateGame || undefined} data-village-stable-hud={stableHud || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
