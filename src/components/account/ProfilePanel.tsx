@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
-import { ArrowDown, ArrowUpRight, Award, BookOpen, ChevronDown, Copy, Download, Gift, LogOut, ShoppingBag, Star, Swords, Tag, User as UserIcon, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Copy, Download, Gift, LogOut, ShoppingBag, Star, Tag, Users } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
@@ -25,6 +25,8 @@ import type { PublicCustomer } from "@/types/customer";
 import type { ReferralSummary } from "@/types/referral";
 import type { CmsOrder, OrderStatus } from "@/types/store";
 import styles from "./ProfilePanel.module.css";
+import { ClubHome, ClubGame, ClubNavArt, ClubArt, ClubPassport, ClubOrderProgress } from "./ClubSections";
+import { clubLoginReturn, clubTab, type ClubGameSnapshot } from "@/lib/account-club";
 
 const orderStatusLabels: Record<OrderStatus, string> = {
   new: "Nouvelle",
@@ -71,40 +73,22 @@ function getPaymentStateColorClass(paymentState: CmsOrder["paymentState"]): stri
   }
 }
 
-type ProfileTab = "fidelite" | "missions" | "commandes" | "infos" | "promos";
+type ProfileTab = NonNullable<ReturnType<typeof clubTab>>;
 
 type ProfileTabDefinition = {
   key: ProfileTab;
   label: string;
   description: string;
-  icon: LucideIcon;
 };
 
 const profileTabs: ProfileTabDefinition[] = [
-  { key: "fidelite", label: "Progression", description: "Chaque point te rapproche du prochain palier.", icon: Award },
-  { key: "missions", label: "Quêtes", description: "De petites missions, de nouvelles récompenses.", icon: Star },
-  { key: "commandes", label: "Commandes", description: "Retrouve tes achats et suis leur préparation.", icon: ShoppingBag },
-  { key: "infos", label: "Mes infos", description: "Tes coordonnées, toujours à jour pour la prochaine commande.", icon: UserIcon },
-  { key: "promos", label: "Mes offres", description: "Tes codes et tes petits coups de pouce pour la boutique.", icon: Tag },
+  { key: "accueil", label: "Accueil", description: "Ton compte, tes découvertes et ton aventure." },
+  { key: "fidelite", label: "Club", description: "Mes points et mes avantages." },
+  { key: "commandes", label: "Commandes", description: "Retrouve tes achats et suis leur préparation." },
+  { key: "jeu", label: "Jeu", description: "Les trois univers de Kanab Quest." },
+  { key: "infos", label: "Compte", description: "Tes coordonnées et ta confidentialité." },
 ];
-
-function parseProfileTab(value: string | null): ProfileTab | null {
-  if (!value) {
-    return null;
-  }
-
-  if (
-    value === "fidelite" ||
-    value === "missions" ||
-    value === "commandes" ||
-    value === "infos" ||
-    value === "promos"
-  ) {
-    return value;
-  }
-
-  return null;
-}
+const clubParent = (tab: ProfileTab) => tab === "missions" || tab === "promos" ? "fidelite" : tab;
 
 function formatNotificationBadge(value: number): string {
   if (value > 99) {
@@ -152,7 +136,7 @@ export function ProfilePanel() {
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const selectedOrder = orders.find((order) => order.id === selectedOrderId) ?? null;
-  const [activeTab, setActiveTab] = useState<ProfileTab>("fidelite");
+  const [activeTab, setActiveTab] = useState<ProfileTab>("accueil");
   const [referralSummary, setReferralSummary] = useState<ReferralSummary | null>(null);
   const [referralLoading, setReferralLoading] = useState(false);
   const [referralCodeInput, setReferralCodeInput] = useState("");
@@ -166,6 +150,18 @@ export function ProfilePanel() {
     [orders],
   );
   const customerId = user?.id;
+  const [gameSnapshot, setGameSnapshot] = useState<{ owner: string; data: ClubGameSnapshot | null } | null>(null);
+  const game = gameSnapshot?.owner === customerId ? gameSnapshot?.data ?? null : null;
+  const gameLoading = Boolean(customerId && gameSnapshot?.owner !== customerId);
+  useEffect(() => {
+    if (!customerId) return;
+    const controller = new AbortController();
+    void fetch("/api/account/club", { cache: "no-store", signal: controller.signal, headers: { "X-LCB-Club-Owner": customerId } })
+      .then(async response => response.ok ? await response.json() as ClubGameSnapshot : null)
+      .then(data => { if (!controller.signal.aborted) setGameSnapshot({ owner: customerId, data }); })
+      .catch(() => { if (!controller.signal.aborted) setGameSnapshot({ owner: customerId, data: null }); });
+    return () => controller.abort();
+  }, [customerId]);
   const hasPendingBitcoin = orders.some((order) => order.paymentProvider === "swiss_bitcoin_pay" &&
     order.paymentState === "pending" && !order.archivedAt && order.status !== "cancelled");
 
@@ -202,12 +198,13 @@ export function ProfilePanel() {
 
     const syncTabFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
-      const requestedTab = parseProfileTab(params.get("tab"));
+      const requestedTab = window.location.hash === "#tirage-mensuel" ? "fidelite" : clubTab(params.get("tab"));
       if (requestedTab) {
         setActiveTab((current) => (current === requestedTab ? current : requestedTab));
         return;
       }
 
+      setActiveTab("accueil");
       if (params.has("tab")) {
         params.delete("tab");
         const query = params.toString();
@@ -306,6 +303,12 @@ export function ProfilePanel() {
     };
   }, [activeTab]);
 
+  useEffect(() => {
+    if (!customerId || activeTab !== "fidelite" || window.location.hash !== "#tirage-mensuel") return;
+    const frame = requestAnimationFrame(() => document.getElementById("tirage-mensuel")?.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [customerId, activeTab]);
+
   if (loading) {
     return (
       <section data-ui-account="profile" className={styles.page}>
@@ -317,7 +320,7 @@ export function ProfilePanel() {
   }
 
   if (!user) {
-    const nextUrl = "/profil?tab=fidelite";
+    const nextUrl = typeof window === "undefined" ? "/profil" : clubLoginReturn(window.location.search, window.location.hash);
     const loginHref = `/compte/connexion?next=${encodeURIComponent(nextUrl)}`;
 
     return (
@@ -535,6 +538,7 @@ export function ProfilePanel() {
     nextParams.set("tab", tab);
     const query = nextParams.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    if (tab !== "missions") window.scrollTo({ top: 0, behavior: "instant" });
   };
 
   const getTabNotification = (tab: ProfileTab): string | null => {
@@ -542,7 +546,7 @@ export function ProfilePanel() {
       return "!";
     }
 
-    if (tab === "promos") {
+    if (tab === "fidelite") {
       const activePromos = user.promoCodes.filter((promo) => !promo.used).length;
       if (activePromos > 0) {
         return formatNotificationBadge(activePromos);
@@ -557,39 +561,19 @@ export function ProfilePanel() {
   const popupTitle = profileContent.badgeBenefitsModalTitle.trim() || "Avantages du palier";
   const popupHint =
     profileContent.badgeBenefitsModalHint.trim() || "Chaque ligne correspond a un avantage.";
-  const activeTabDefinition = profileTabs.find((tab) => tab.key === activeTab) ?? profileTabs[0];
-  const ActiveTabIcon = activeTabDefinition.icon;
+  const activeTabDefinition = profileTabs.find((tab) => tab.key === clubParent(activeTab)) ?? profileTabs[0];
 
   return (
     <section data-ui-account="profile" className={styles.page}>
-      <header data-ui-account="dark" data-ui-shape="panel" className={styles.hero}>
-        <div className={styles.heroCopy}>
-          <p className={styles.eyebrow}>Le club des bons vivants</p>
-          <h1 className={styles.heroTitle}>Ton coin.<br /><span>Ta progression.</span></h1>
-          <p className={styles.heroLead}>Salut {user.firstName || "à toi"} ! Tes points, tes trouvailles et la suite de l’aventure, c’est ici.</p>
-          <div className={styles.heroActions}>
-            <Link data-ui-account="gold" data-ui-shape="control" href="/arene" className={styles.secondaryAction}><Swords size={18} /> Rejoindre l’arène <ArrowUpRight size={17} /></Link>
-            <Link href="/profil/collection" className={styles.heroLink}><BookOpen size={18} /> Mon album <ArrowUpRight size={16} /></Link>
-          </div>
-        </div>
-        <div className={styles.heroArt} aria-hidden="true">
-          <Image src="/contest/mascot/profile-sylvain-member-v2.png" alt="" width={1254} height={1254} sizes="(max-width: 680px) 110px, (max-width: 960px) 220px, 290px" preload />
-        </div>
-      </header>
-
-      <div className={styles.shell}>
-        <div data-ui-account="paper" data-ui-shape="panel" className={styles.overview} aria-label="Tes points fidélité">
-          <div><span>Points cumulés</span><strong>{loyalty.points}<small> pts</small></strong></div>
-          <div><span>Points disponibles</span><strong>{loyalty.spendablePoints}<small> pts</small></strong></div>
-          <div><span>Commandes éligibles</span><strong>{loyalty.eligibleOrdersCount}</strong></div>
-          <div><span>Achats comptabilisés</span><strong>{formatPrice(loyalty.totalEligibleSpend)}</strong></div>
-        </div>
-        <MonthlyReviewDraw account />
-        <div className={styles.sectionLabel}><span>Ton espace personnel</span><span>À toi de jouer <ArrowDown size={13} /></span></div>
+      <div className={styles.shell + " " + styles.clubShell}>
+        <div className={styles.clubTop}><p>LES CHANVRIERS BRETONS</p><span>Mon espace privé</span></div>
+        {activeTab === "accueil" && <header data-ui-account="gold" data-ui-shape="panel" className={styles.clubHero}>
+          <div><p className={styles.clubEyebrow}>Mon Club</p><h1>Salut {user.firstName || "à toi"} !</h1><p>Ton compte, tes découvertes et ton aventure.</p><strong>{loyalty.currentBadge.unlocked ? "Membre " + loyalty.currentBadge.label : "Bienvenue au Club"}</strong>{game?.title && <p>{game.title}</p>}</div>
+          <Image src="/account/mon-club/profile-welcome-v2.webp" alt="" width={300} height={300} priority />
+        </header>}
         <div className={styles.tabs} role="tablist" aria-label="Sections du profil">
           {profileTabs.map((tab) => {
-            const isActive = activeTab === tab.key;
-            const Icon = tab.icon;
+            const isActive = clubParent(activeTab) === tab.key;
             const notification = getTabNotification(tab.key);
 
             return (
@@ -613,19 +597,18 @@ export function ProfilePanel() {
                   document.getElementById(`profile-tab-${nextTab}`)?.focus({ preventScroll: true });
                 }}
                 onClick={() => setActiveTabAndSync(tab.key)}
-                data-tutorial={tab.key === "missions" ? "profile-missions-shortcut" : undefined}
+
               >
-                <Icon aria-hidden="true" />
-                <span className={tab.key === "fidelite" ? styles.tabLabelLong : undefined}>{tab.label}</span>
-                {tab.key === "fidelite" && <span className={styles.tabLabelShort} aria-hidden="true">Progrès</span>}
+                <ClubNavArt tab={tab.key} />
+                <span>{tab.label}</span>
                 {notification ? <strong>{notification}</strong> : null}
               </button>
             );
           })}
         </div>
 
-        <div className={styles.profileGrid}>
-          <aside className={styles.summaryPanel} aria-label="Résumé du profil">
+        <div className={styles.profileGrid + " " + (activeTab === "infos" ? "" : styles.clubSingle)}>
+          {activeTab === "infos" && <aside className={styles.summaryPanel} aria-label="Résumé du profil">
             <div data-ui-account="paper" data-ui-shape="panel" className={styles.memberCard}>
               <div className={styles.memberTop}><span>Carte de membre</span><Star size={16} aria-hidden="true" /></div>
               <div className={styles.memberIdentity}>
@@ -639,27 +622,32 @@ export function ProfilePanel() {
               </div>
               <button type="button" className={styles.memberEdit} onClick={() => setActiveTabAndSync("infos")}>Modifier mes infos <ArrowUpRight size={16} /></button>
             </div>
-            <Link data-ui-account="dark" data-ui-shape="control" href="/arene" className={styles.arenaCard}>
-              <Swords size={22} aria-hidden="true" /><div><strong>L’aventure continue</strong><p>Un tour dans l’arène ?</p></div><ArrowUpRight size={18} aria-hidden="true" />
-            </Link>
             <button type="button" onClick={logout} className={styles.logout}><LogOut size={16} /> Se déconnecter</button>
-          </aside>
+          </aside>}
 
           <div data-ui-account="profile-panel" data-ui-shape="panel"
             ref={activePanelRef}
-            id={`profile-tabpanel-${activeTab}`}
+            id={`profile-tabpanel-${clubParent(activeTab)}`}
             role="tabpanel"
             tabIndex={0}
-            aria-labelledby={`profile-tab-${activeTab}`}
+            aria-labelledby={`profile-tab-${clubParent(activeTab)}`}
             className={styles.activePanel}
           >
-            <div className={styles.panelHeading}>
-              <span><ActiveTabIcon aria-hidden="true" /></span>
-              <div>
-                <h2>{activeTabDefinition.label}</h2>
-                <p>{activeTabDefinition.description}</p>
-              </div>
-            </div>
+            {activeTab !== "accueil" && <div className={styles.panelHeading}>
+              <div><h2>{activeTabDefinition.label}</h2><p>{activeTabDefinition.description}</p></div>
+            </div>}
+            {activeTab === "accueil" && <ClubHome loyalty={loyalty} latestOrder={sortedOrders[0]} orders={sortedOrders} game={game} loading={gameLoading} onTab={setActiveTabAndSync} onOrder={setSelectedOrderId} />}
+            {activeTab === "jeu" && <ClubGame game={game} loading={gameLoading} />}
+            {clubParent(activeTab) === "fidelite" && <nav className={styles.clubSubnav} aria-label="Rubriques du Club">
+              {([["fidelite","Mes paliers"],["missions","Mes quêtes"],["promos","Mes offres"]] as const).map(([key,label]) => <button key={key} type="button" data-ui-shape="control" data-ui-account={activeTab===key ? "green" : "paper"} aria-pressed={activeTab===key} data-tutorial={key==="missions" ? "profile-missions-shortcut" : undefined} onClick={() => setActiveTabAndSync(key)}><ClubArt name={key==="missions"?"quests":key==="promos"?"offers":"draw"}/>{label}</button>)}
+            </nav>}
+            {activeTab === "fidelite" && <div data-ui-account="paper" data-ui-shape="panel" className={styles.overview} aria-label="Tes points fidélité">
+              <div><span>Points cumulés</span><strong>{loyalty.points}<small> pts</small></strong></div>
+              <div><span>Points disponibles</span><strong>{loyalty.spendablePoints}<small> pts</small></strong></div>
+              <div><span>Commandes éligibles</span><strong>{loyalty.eligibleOrdersCount}</strong></div>
+              <div><span>Achats comptabilisés</span><strong>{formatPrice(loyalty.totalEligibleSpend)}</strong></div>
+            </div>}
+            {activeTab === "fidelite" && <MonthlyReviewDraw account />}
 
           {activeTab === "fidelite" && (
             <>
@@ -845,6 +833,11 @@ export function ProfilePanel() {
           {activeTab === "commandes" && (
             <>
               <h2 className="font-display text-3xl">Mes commandes ({sortedOrders.length})</h2>
+              {sortedOrders[0] && <section data-ui-account="gold" data-ui-shape="panel" className={styles.clubPanel}>
+                <div className={styles.clubRow}><ClubArt name="parcel"/><div><h3>La plus récente</h3><strong>{orderStatusLabels[sortedOrders[0].status]}</strong><p>{new Date(sortedOrders[0].createdAt).toLocaleDateString("fr-FR")}</p></div></div>
+                <ClubOrderProgress order={sortedOrders[0]}/>
+                <button data-ui-account="green" data-ui-shape="control" type="button" className={styles.primaryAction} onClick={()=>setSelectedOrderId(sortedOrders[0].id)}>Voir le détail et le suivi →</button>
+              </section>}
               {sortedOrders.length === 0 && (
                 <div className={styles.emptyState}><ShoppingBag size={32} aria-hidden="true" /><h3>Ta première trouvaille t’attend.</h3><p>Tes commandes et leur suivi apparaîtront ici.</p><Link data-ui-account="green" data-ui-shape="control" href="/boutique" className={styles.primaryAction}>Explorer la boutique <ArrowUpRight size={16} /></Link></div>
               )}
@@ -889,7 +882,7 @@ export function ProfilePanel() {
 
           {activeTab === "infos" && (
             <>
-              <p className={styles.sectionHint}>Renseigne tes informations personnelles et ton adresse de livraison.</p>
+              <ClubPassport game={game}/><div className={styles.clubRow}><ClubArt name="identity"/><p className={styles.sectionHint}>Renseigne tes informations personnelles et ton adresse de livraison.</p></div>
               {!user.dateOfBirth && (
                 <div data-ui-account="fill-fef2f2" data-ui-shape="panel"
                   className="mt-4 border-2 border-red-700 bg-red-50 p-4 text-sm text-red-900"

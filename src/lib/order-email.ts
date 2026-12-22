@@ -8,6 +8,7 @@ import {
 } from "@/lib/email-smtp";
 import { calculateOrderSubtotal } from "@/lib/invoice-utils";
 import { CANONICAL_SITE_URL } from "@/lib/site-url";
+import { getTrackingUrl } from "@/lib/order-tracking";
 import type { CmsOrder } from "@/types/store";
 
 const CUSTOMER_ORDERS_URL = `${CANONICAL_SITE_URL}/profil?tab=commandes`;
@@ -68,19 +69,6 @@ function formatAddressBlock(lines: Array<string | undefined>): string {
   return filtered.length > 0
     ? filtered.map((line) => formatMultiline(line)).join("<br />")
     : "-";
-}
-
-function getTrackingUrl(order: CmsOrder): string | null {
-  const trackingNumber = order.trackingNumber?.trim();
-  if (!trackingNumber) {
-    return null;
-  }
-
-  if (order.deliveryMethod === "relay") {
-    return `https://www.mondialrelay.fr/suivi-de-colis?numColis=${encodeURIComponent(trackingNumber)}`;
-  }
-
-  return null;
 }
 
 function buildItemsHtml(order: CmsOrder): string {

@@ -5,6 +5,7 @@ import { OrderCashRewardReceipt } from "@/components/checkout/OrderCashReward";
 import { ContestBundleRewardReceipt } from "@/components/checkout/ContestBundleReward";
 import { AppDialog } from "@/components/ui/AppDialog";
 import { formatPrice } from "@/lib/utils";
+import { getTrackingUrl } from "@/lib/order-tracking";
 import { isInvoiceEligibleOrder } from "@/lib/invoice-utils";
 import type { CmsOrder, OrderStatus } from "@/types/store";
 
@@ -160,6 +161,10 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
         <OrderCashRewardReceipt orderId={order.id} paymentState={order.paymentState} />
         <ContestBundleRewardReceipt orderId={order.id} paymentState={order.paymentState} />
 
+        {order.status === "shipped" && <div data-ui-account="fill-ffffff" data-ui-shape="panel" className="mt-4 card-cartoon bg-white p-4">
+          <h3 className="font-bold">Suivi de mon colis</h3>
+          {order.trackingNumber?.trim() ? <><p className="break-all text-sm">Numéro : {order.trackingNumber.trim()}</p>{getTrackingUrl(order) && <a className="btn-cartoon btn-primary mt-2 inline-flex" target="_blank" rel="noopener noreferrer" href={getTrackingUrl(order)!}>Suivre mon colis</a>}</> : <p className="text-sm">Aucun numéro de suivi confirmé pour le moment.</p>}
+        </div>}
         {hasShippingInfo && (
           <div data-ui-account="fill-ffffff" data-ui-shape="panel" className="mt-6 card-cartoon bg-white p-4">
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-charcoal">
