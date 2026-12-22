@@ -27,6 +27,7 @@ import type { CmsOrder, OrderStatus } from "@/types/store";
 import styles from "./ProfilePanel.module.css";
 import { ClubHome, ClubGame, ClubNavArt, ClubArt, ClubPassport, ClubOrderProgress } from "./ClubSections";
 import { clubLoginReturn, clubTab, type ClubGameSnapshot } from "@/lib/account-club";
+import { ACHIEVEMENTS, type ChanvrierShowcase } from "@/lib/chanvrier-progress";
 
 const orderStatusLabels: Record<OrderStatus, string> = {
   new: "Nouvelle",
@@ -153,6 +154,9 @@ export function ProfilePanel() {
   const [gameSnapshot, setGameSnapshot] = useState<{ owner: string; data: ClubGameSnapshot | null } | null>(null);
   const game = gameSnapshot?.owner === customerId ? gameSnapshot?.data ?? null : null;
   const gameLoading = Boolean(customerId && gameSnapshot?.owner !== customerId);
+  const onShowcaseSaved = (showcase: ChanvrierShowcase) => setGameSnapshot(current => current && current.owner === customerId && current.data ? {
+    ...current, data: { ...current.data, pinned: showcase.badges, title: ACHIEVEMENTS.find(a=>a.code===showcase.title)?.title ?? null }
+  } : current);
   useEffect(() => {
     if (!customerId) return;
     const controller = new AbortController();
@@ -636,8 +640,8 @@ export function ProfilePanel() {
             {activeTab !== "accueil" && <div className={styles.panelHeading}>
               <div><h2>{activeTabDefinition.label}</h2><p>{activeTabDefinition.description}</p></div>
             </div>}
-            {activeTab === "accueil" && <ClubHome loyalty={loyalty} latestOrder={sortedOrders[0]} orders={sortedOrders} game={game} loading={gameLoading} onTab={setActiveTabAndSync} onOrder={setSelectedOrderId} />}
-            {activeTab === "jeu" && <ClubGame game={game} loading={gameLoading} />}
+            {activeTab === "accueil" && <ClubHome loyalty={loyalty} latestOrder={sortedOrders[0]} orders={sortedOrders} game={game} loading={gameLoading} onTab={setActiveTabAndSync} onOrder={setSelectedOrderId} onShowcaseSaved={onShowcaseSaved} />}
+            {activeTab === "jeu" && <ClubGame game={game} loading={gameLoading} onShowcaseSaved={onShowcaseSaved} />}
             {clubParent(activeTab) === "fidelite" && <nav className={styles.clubSubnav} aria-label="Rubriques du Club">
               {([["fidelite","Mes paliers"],["missions","Mes quêtes"],["promos","Mes offres"]] as const).map(([key,label]) => <button key={key} type="button" data-ui-shape="control" data-ui-account={activeTab===key ? "green" : "paper"} aria-pressed={activeTab===key} data-tutorial={key==="missions" ? "profile-missions-shortcut" : undefined} onClick={() => setActiveTabAndSync(key)}><ClubArt name={key==="missions"?"quests":key==="promos"?"offers":"draw"}/>{label}</button>)}
             </nav>}
@@ -882,7 +886,7 @@ export function ProfilePanel() {
 
           {activeTab === "infos" && (
             <>
-              <ClubPassport game={game}/><div className={styles.clubRow}><ClubArt name="identity"/><p className={styles.sectionHint}>Renseigne tes informations personnelles et ton adresse de livraison.</p></div>
+              <ClubPassport game={game} onShowcaseSaved={onShowcaseSaved}/><div className={styles.clubRow}><ClubArt name="identity"/><p className={styles.sectionHint}>Renseigne tes informations personnelles et ton adresse de livraison.</p></div>
               {!user.dateOfBirth && (
                 <div data-ui-account="fill-fef2f2" data-ui-shape="panel"
                   className="mt-4 border-2 border-red-700 bg-red-50 p-4 text-sm text-red-900"

@@ -16,11 +16,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie" };
 const empty: ClubGameSnapshot = { player: false, culture: null, album: null, title: null, badges: [], notes: null };
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   try {
     const session = await getCurrentCustomerSessionByBackend("identity");
     if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401, headers });
-    const expectedOwner = request?.headers.get("X-LCB-Club-Owner");
+    const expectedOwner = request.headers.get("X-LCB-Club-Owner");
     if (expectedOwner != null && expectedOwner !== session.customerId) return NextResponse.json({ error: "Le compte connecté a changé." }, {status:409, headers});
     if (!await isKqPlayerIdentityEnabled(session)) return NextResponse.json(empty, { headers });
     const owner = session.customerId;

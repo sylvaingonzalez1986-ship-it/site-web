@@ -26,12 +26,13 @@ function BadgeMedal({ badge }: { badge: Pick<ChanvrierBadge, "code" | "awardedAt
   return <span className={styles.medal} data-tier={tier} data-locked={!badge.awardedAt} aria-hidden="true"><Icon size={27} /></span>;
 }
 
-export function ChanvrierPlayerCard({ profile, onEdit, inline = false, showTrigger = true, launcherRef }: {
+export function ChanvrierPlayerCard({ profile, onEdit, inline = false, showTrigger = true, launcherRef, onShowcaseSaved }: {
   profile: ChanvrierProfile;
   onEdit: (origin?: HTMLElement) => void;
   inline?: boolean;
   showTrigger?: boolean;
   launcherRef?: Ref<ArenaProfileLauncherHandle>;
+  onShowcaseSaved?: (showcase: ChanvrierShowcase) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"journey" | "achievements" | "badges">("journey");
@@ -109,6 +110,7 @@ export function ChanvrierPlayerCard({ profile, onEdit, inline = false, showTrigg
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Vitrine indisponible.");
       setData(current => current ? { ...current, showcase } : current);
+      onShowcaseSaved?.(showcase);
       fetchedAt.current = 0;
     } catch (cause) { setSaveError(cause instanceof Error ? cause.message : "Impossible d’enregistrer ce choix."); }
     finally { setSaving(false); }
