@@ -3,7 +3,8 @@ import { KqGameLoading } from "./KqGameLoading";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { applyKqRemoteCare, createKqScopedRequest, getKqRemoteActiveRun, getKqRemoteCareShop, type KqRemoteActiveRun, purchaseKqRemoteCareProduct, readKqResponse } from "@/lib/kanab-quest-api";
 import { getKqCareSectorLabel, parseKqCareReserveSnapshot, type KqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
-import type { KqCareSector } from "@/lib/kanab-quest-care-spatial";
+import { isKqRunSector, type KqCareSector } from "@/lib/kanab-quest-care-spatial";
+import { canApplyKqCareProduct, getKqCareProduct } from "@/lib/kanab-quest-care";
 import { getKqCultureFollowup, getKqCultureHealthGauge, getKqCultureVisibleClue } from "@/lib/kanab-quest-culture-followup";
 import type { KqGameState } from "@/lib/kanab-quest-game";
 import { KqLivingIncidentPanel, type KqCareObservationSelection, type KqObservationActions } from "./KqLivingIncidentPanel";
@@ -65,9 +66,13 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
       setReserveError(error instanceof Error ? error.message : "Réserve indisponible.");
     } finally { setReserveLoading(false); }
   };
-  const submit = async (observationId: string, productCode: string, target: KqCareSector, requestKey: string) => {
-    if (!run?.state.incidentView?.observations.some(o => o.id === observationId && o.stage !== "controlled" && o.sector?.zoneId === zoneId
-      && o.sector.x === target.x && o.sector.y === target.y) || target.zoneId !== zoneId) throw new Error("Cette observation n’est plus active sur ce bac.");
+  const submit = async (observationId: string | null, productCode: string, target: KqCareSector, requestKey: string) => {
+    if (!run || run.runId !== runId || run.zoneId !== zoneId || target.zoneId !== zoneId || !isKqRunSector(run.state, target)) throw new Error("Cette case n’est plus disponible dans ce bac.");
+    if (observationId !== null && !run.state.incidentView?.observations.some(o => o.id === observationId && o.stage !== "controlled" && o.sector?.zoneId === zoneId
+      && o.sector.x === target.x && o.sector.y === target.y)) throw new Error("Cette observation n’est plus active sur ce bac.");
+    if (observationId === null && getKqCareProduct(productCode)?.kind !== "input") throw new Error("Utilise le suivi des auxiliaires pour effectuer un lâcher.");
+    const permission = canApplyKqCareProduct(run.state, productCode, target);
+    if (!permission.allowed) throw new Error(permission.reason);
     const result = await applyKqRemoteCare(runId, { productCode, target, requestKey }, createKqScopedRequest("player", api.request));
     // A replay can contain a newer receipt than the current screen; reload also reconciles older receipts.
     setRun(current => current && { ...current, state: result.state, updatedAt: result.updatedAt });
@@ -132,7 +137,8 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
     <details className={styles.basicCareDetails}>
       <summary>Intrants et auxiliaires en réserve</summary>
       <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
-        reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }} onOrder={order} onPendingChange={setPending} />
+        reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }} onOrder={order} onPendingChange={setPending}
+        onApplyReserve={(code, sector, key) => submit(null, code, sector, key)} />
     </details>
   </div>;
   const mineralAlerts = inBed && run ? <KqSimulationAlerts state={run.state} mineralsOnly /> : null;
@@ -167,7 +173,8 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
     {openPbi && !view.observations.some(o => o.stage !== "controlled") &&
       <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
         reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }}
-        onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending} />}
+        onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending}
+        onApplyReserve={(code, sector, key) => submit(null, code, sector, key)} />}
     {!view.observations.length && <KqCareFieldGuide />}
     {!after && view.observations.some(observation => observation.awaitingEffect) && <button type="button" className={styles.qualityLink}
       disabled={loading} onClick={() => void reload()}>{loading ? "Actualisation…" : "Actualiser le bilan"}</button>}
