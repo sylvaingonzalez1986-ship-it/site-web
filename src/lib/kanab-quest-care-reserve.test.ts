@@ -18,6 +18,13 @@ describe("care products for observed problems", () => {
     expect(canApplyKqCareProduct(withProblems(), "CARE-SEAWEED").allowed).toBe(true);
   });
 
+  it("permits a preventive release in a healthy living culture, without a confirmed incident", () => {
+    const state:KqGameState={...withProblems(),incidentVersion:1,care:{...createKqCareState(),investigationVersion:1}};
+    expect(getKqCareReserveProducts(state)).toEqual([]);
+    expect(canApplyKqCareProduct(state,"CARE-STRATIOLAELAPS").allowed).toBe(true);
+    expect(canApplyKqCareProduct({...state,stageIndex:5},"CARE-STRATIOLAELAPS").allowed).toBe(false);
+  });
+
   it("retains a matching product even when heat prevents its use", () => {
     const state = withProblems("MITES", "HEAT");
     expect(canApplyKqCareProduct(state, "CARE-PHYTOSEIULUS").allowed).toBe(false);
@@ -113,6 +120,22 @@ describe("verified care reserve snapshots", () => {
 
   it("rejects ambiguous duplicate inventory rows instead of summing or overwriting", () => {
     expect(parseKqCareReserveSnapshot({ ...snapshot(), inventory: [{ productCode: "CARE-SEAWEED", quantity: 2 }, { productCode: "CARE-SEAWEED", quantity: 3 }] })).toBeNull();
+  });
+
+  it("ignores the removed RI1 reference without invalidating the active stock or mutating old balances", () => {
+    const input={...snapshot(),inventory:[
+      {productCode:"CARE-TERRALBA-RI1",quantity:2,legacyQuantity:0,areaQuantity:2,zoneQuantities:{starter:2}},
+      {productCode:"CARE-STRATIOLAELAPS",quantity:3,zoneQuantities:{starter:1,second:2}}
+    ]};
+    const before=structuredClone(input);
+    const parsed=parseKqCareReserveSnapshot(input);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.inventory).toEqual({"CARE-STRATIOLAELAPS":3});
+    expect(getKqCareZoneStock(parsed!,"CARE-STRATIOLAELAPS","starter")).toBe(1);
+    expect(getKqCareZoneStock(parsed!,"CARE-STRATIOLAELAPS","second")).toBe(2);
+    expect(input).toEqual(before);
+    expect(parseKqCareReserveSnapshot({...input,inventory:[...input.inventory,{productCode:"UNKNOWN",quantity:2}]})).toBeNull();
+    expect(parseKqCareReserveSnapshot({...input,inventory:[...input.inventory,input.inventory[0]]})).toBeNull();
   });
 
   it("rejects unknown inventory or catalogue product codes", () => {

@@ -33,14 +33,17 @@ export function KqBedPbiPlacement({pbiRegister,runId,zoneId,begin,placing,onBusy
   const req=createKqScopedRequest("player",api.request);
   Promise.all([getKqRemoteActiveRun(req,{runId}),getKqRemoteCareShop(req,runId,"availability")]).then(([r,s])=>{
    const run=r.activeRun,stock=parseKqCareReserveSnapshot(s);
-   if(!run||run.runId!==runId||run.zoneId!==zoneId||run.state.incidentVersion!==1||!stock)
-    throw new Error("Stock ou culture non confirmé. Aucun lâcher possible.");
+   if(!run||run.runId!==runId||run.zoneId!==zoneId)
+    throw new Error("La culture de ce bac n’est pas confirmée. Actualise le suivi.");
+   if(run.state.incidentVersion!==1)
+    throw new Error("Cette culture utilise un ancien suivi. Le lâcher vivant ne peut pas être enregistré.");
+   if(!stock)throw new Error("Le stock des soins n’a pas pu être vérifié. Relis la réserve.");
    if(valid){
     setReserve(stock);setSectors(getKqCareSectors(run.state));
     setZoneAllowed(!!run.state.warehousePreparations?.[zoneId]&&!run.state.campaign);
    }
   }).catch((e:unknown)=>{if(valid){
-   setReserve(null);setNotice(e instanceof Error?e.message:"Réserve indisponible.");
+   setReserve(null);setSectors([]);setZoneAllowed(false);setNotice(e instanceof Error?e.message:"Réserve indisponible.");
   }});
   return ()=>{valid=false;};
  },[api.request,runId,zoneId,revision,pbiRegister?.state]);
@@ -57,7 +60,7 @@ export function KqBedPbiPlacement({pbiRegister,runId,zoneId,begin,placing,onBusy
  const available=reserve&&draft?getKqCareZoneStock(reserve,draft.code,zoneId):0;
  const orderStock=reserve&&order?getKqCareZoneStock(reserve,order,zoneId):0;
  const ordering=!!order&&!!register;
- const canRelease=!busy&&!register?.busy&&!register?.uncertain&&sectors.length>0;
+ const canRelease=!!reserve&&!busy&&!register?.busy&&!register?.uncertain&&sectors.length>0;
  function shop(code:KqBedPbiCode){
   setNotice("");setOrder(code);
  }

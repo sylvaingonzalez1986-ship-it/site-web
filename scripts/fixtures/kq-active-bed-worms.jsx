@@ -48,9 +48,10 @@ function snapshot(habitat=false){
   }
   b.pbi=projectKqBedPbi("run-example","bac",sim,parameters.has("retrait-pbi"));
  }
- if(parameters.has("depot")&&habitat)b.incidentNotices=projectKqBedIncidentNotices("bac",seedKqIncident(
+ if(parameters.has("depot")&&habitat&&!parameters.has("pbi-retired-stock"))b.incidentNotices=projectKqBedIncidentNotices("bac",seedKqIncident(
   createKqIncidentState(10),{id:"n1",zoneId:"bac",day:10,cause:"SCIARIDS"}));
- if(parameters.has("depot")&&habitat)b.pbi=projectKqBedPbi("run-example","bac",careState.incidentSimulation,false,careState.warehouse.activeAreaM2);
+ if(parameters.has("depot")&&habitat&&!parameters.has("pbi-retired-stock"))b.pbi=projectKqBedPbi("run-example","bac",careState.incidentSimulation,false,careState.warehouse.activeAreaM2);
+ if(parameters.has("pbi-unavailable")&&habitat)b.pbi={status:"unavailable"};
  if(parameters.has("population")&&habitat){
   let sim=createKqIncidentState(0);
   const releases=parameters.has("chrysope")?[["CHRYSOPERLA","APHIDS"]]:
@@ -257,7 +258,10 @@ if(buyPbi){
  Object.assign(careState.warehouse.zones[0],{width:5,height:2});
  bench.pbiOrders=[];
 }
-const pbiInventory=()=>Object.entries(pbiStock).map(([productCode,quantity])=>({productCode,quantity}));
+const pbiInventory=()=>[
+ ...Object.entries(pbiStock).map(([productCode,quantity])=>({productCode,quantity})),
+ ...(new URLSearchParams(location.search).has("pbi-retired-stock")?[{productCode:"CARE-TERRALBA-RI1",quantity:2,legacyQuantity:0,areaQuantity:2,zoneQuantities:{bac:2}}]:[])
+];
 const original=window.fetch.bind(window);
 window.fetch=async (url,options={})=>{
  const path=String(url);

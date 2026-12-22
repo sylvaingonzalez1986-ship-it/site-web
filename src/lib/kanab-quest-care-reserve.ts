@@ -139,9 +139,17 @@ export function parseKqCareReserveSnapshot(value: unknown): KqCareReserveSnapsho
   const deliveries: Record<string, string> = {};
   const zoneQuantities: Record<string, Record<string, number>> = {};
   const legacyInventory: Record<string, number> = {}, areaInventory: Record<string, number> = {};
+  const inventoryCodes = new Set<string>();
   for (const item of value.inventory) {
-    if (!isRecord(item) || typeof item.productCode !== "string" || !getKqCareProduct(item.productCode)
-      || !isAmount(item.quantity) || Object.hasOwn(inventory, item.productCode)) return null;
+    if (!isRecord(item) || typeof item.productCode !== "string"
+      || !isAmount(item.quantity) || inventoryCodes.has(item.productCode)) return null;
+    inventoryCodes.add(item.productCode);
+    // RI1 was removed from the playable catalogue, but older saves and the
+    // warehouse stock projection still contain its historical balance.
+    // Ignore this one retired reference; do not zero or resell it, and do
+    // not accept arbitrary unknown references as verified stock.
+    if (item.productCode === "CARE-TERRALBA-RI1") continue;
+    if (!getKqCareProduct(item.productCode)) return null;
     inventory[item.productCode] = item.quantity;
     if (item.deliveryAt !== undefined) {
       if (typeof item.deliveryAt !== "string" || !Number.isFinite(Date.parse(item.deliveryAt))) return null;

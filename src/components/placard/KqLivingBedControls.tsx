@@ -776,7 +776,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
     <div className={mixStyles.bedQuick} role="group" aria-label="Actions de la zone">
      <button type="button" data-bed-quick="shop" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("shop")}>Aménager</button>
      {renderCare&&zone.running&&<button type="button" data-bed-quick="health" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("health")}>Soins</button>}
-     {pbiRunId&&zone.running&&bed.pbi?.status!=="unavailable"&&<button type="button" data-bed-quick="release" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("release")}>Auxiliaires</button>}
+     {pbiRunId&&zone.running&&<button type="button" data-bed-quick="release" disabled={disabled||busy||!!offer} aria-haspopup="dialog" onClick={()=>setRequestedPanel("release")}>Auxiliaires</button>}
     </div>
     <KqBedEcosystem onCutawayExit={onCutawayExit} renderCare={renderCare} pbiRegister={preparations} key={zoneId} olla={view.zoneOllas?.[zoneId]?.installed}
      plantRunId={zone.running&&cultureCycle&&!cultureCycle.migratedAt&&!cultureCycle.legacyStartedAt&&!cultureCycle.harvestedAt?pbiRunId:undefined} canVacateFauna={living.canVacateFauna} relocationWorkAvailable={(living.mulchWorkMinutes??0)>=30}

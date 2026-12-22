@@ -908,7 +908,7 @@ export function KqBedEcosystem(props:BedProps){
          {uncounted.length>0&&<ul>{uncounted.map(p=><li key={p.id}><button type="button" data-sylvain-target="living-inhabitant" data-bed-pbi-follow={p.code} data-bed-pbi-release={p.id} disabled={actionLocked} onClick={()=>observe(p.id)}>
           <span><b>{KQ_BED_PBI_SPECIES[p.code].label}</b><small>{p.life?KQ_PBI_STAGES[p.life.stage]:KQ_BED_PBI_STATUS[p.effect]}{props.onWithdrawPbi?` · Lâcher J${p.day}`:""}{p.life?.foodLimited?" · Nourriture limitée":""}</small></span><span aria-hidden="true">›</span>
          </button></li>)}</ul>}
-         {population&&pbiRunId&&running&&bed.pbi?.status!=="unavailable"&&<button type="button" data-bed-pbi-place disabled={actionLocked} onClick={()=>{setPbiOpen(true);setPin(null);}}>Lâcher un auxiliaire</button>}
+         {populationOpen&&pbiRunId&&running&&<button type="button" data-bed-pbi-place disabled={actionLocked} onClick={()=>{setPbiOpen(true);setPin(null);}}>Lâcher un auxiliaire</button>}
          {props.pbiPrevention}
          {bed.pbi?.status==="current"&&bed.pbi.releases.some(p=>!p.visible)&&<details><summary>Lâchers terminés</summary>
           <ul>{bed.pbi.releases.filter(p=>!p.visible).map(p=><li key={p.id} data-bed-pbi-ended={p.life?.endReason}>{KQ_BED_PBI_SPECIES[p.code].label} · Lâcher J{p.day} · {describeKqBedPbiEnd(p)}</li>)}</ul>
@@ -1315,8 +1315,8 @@ export function KqBedEcosystem(props:BedProps){
        {populationOpen?pbiResidents:actionPanel==="life"?<KqBedLifeMenu bed={bed} locked={!!actionLocked} initialTab={fromAuxiliaries?"auxiliaries":"fauna"}
         onObserve={firstWorm?()=>observe(firstWorm.key):undefined}
         auxiliaries={<>
-       {pbiRunId&&running&&bed.pbi?.status!=="unavailable"&&<button className={css.releaseLink} type="button" data-bed-pbi-place disabled={actionLocked} onClick={e=>openAuxiliaries(e.currentTarget)}>Commander ou placer <span aria-hidden="true">›</span></button>}
-       {pbiRunId&&running&&bed.pbi?.status!=="unavailable"&&<p className={css.pbiHelp}>Auxiliaires vivants : consulte le stock, commande des doses ou place-les dans ce bac.</p>}
+       {pbiRunId&&running&&<button className={css.releaseLink} type="button" data-bed-pbi-place disabled={actionLocked} onClick={e=>openAuxiliaries(e.currentTarget)}>Commander ou placer <span aria-hidden="true">›</span></button>}
+       {pbiRunId&&running&&<p className={css.pbiHelp}>Auxiliaires vivants : consulte le stock, commande des doses ou place-les dans ce bac.</p>}
        {population&&<button type="button" data-pbi-open className={css.pbiOverview} disabled={actionLocked} onClick={()=>switchPopulation(true)}>
         <span>Auxiliaires{population.partial&&<small> · relevé partiel</small>}</span>
         <strong>{population.total} · {perSquareMetre(population.total,population.area)} <span aria-hidden="true">›</span></strong>
@@ -1396,7 +1396,7 @@ export function KqBedEcosystem(props:BedProps){
       <div className={css.noteActions}>
        {(onPanel||renderActions)&&<><button type="button" data-bed-surface-deposit onClick={()=>direct("mulch")}>Déposer en surface</button><button type="button" onClick={()=>direct("reserve")}>Produits du sol</button><button type="button" onClick={()=>direct("life")}>Habitants</button>{companionActions&&<button type="button" onClick={()=>direct("companions")}>Plantes compagnes</button>}{renderActions&&<button type="button" onClick={()=>direct("mix")}>Entretien</button>}</>}
        {onWater&&running&&<button type="button" onClick={()=>{openWater();}}>Arroser</button>}{!running&&renderActions&&<button type="button" onClick={()=>direct("life")}>Arrosage au repos</button>}
-       {pbiRunId&&running&&bed.pbi?.status!=="unavailable"&&<button type="button" data-bed-pbi-place onClick={()=>{setPbiOpen(true);setPin(null);}}>Lâcher un auxiliaire</button>}
+       {pbiRunId&&running&&<button type="button" data-bed-pbi-place onClick={()=>{setPbiOpen(true);setPin(null);}}>Lâcher un auxiliaire</button>}
        {onNutrition&&running&&<button type="button" onClick={()=>{openLiquid();}}>Apports liquides</button>}
        {onHealth&&running&&<button type="button" data-cutaway-examine data-sylvain-target="cutaway-examine" onClick={()=>{openHealth();}}>{onNutrition?"Examiner la plante":"Soins"}</button>}
       </div>
@@ -1453,7 +1453,7 @@ export function KqBedEcosystem(props:BedProps){
      <div key={care.view.page} className={css.careContent} data-bed-care-content>
       {props.renderCare?props.renderCare({
        page:care.view.page,target:care.view.target,inspect:care.inspect,back:care.back,onBusy:care.setBusy,
-       release:pbiRunId&&running&&bed.pbi?.status!=="unavailable"?()=>{if(!care.busy){setPin(null);setPbiOpen(true);}}:undefined,
+       release:pbiRunId&&running?()=>{if(!care.busy){setPin(null);setPbiOpen(true);}}:undefined,
       }):<p role="status">Suivi indisponible pour cette culture.</p>}
      </div>
     </section>}

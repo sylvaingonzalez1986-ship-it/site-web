@@ -756,6 +756,29 @@ try{
    await page.close();
    continue;
   }
+  if(process.env.KQ_TEST_PBI_LEGACY_STOCK==="1"){
+   // No population readout or prior release; the old inventory row is still present.
+   await page.goto(`http://127.0.0.1:${port}/?canopy=full&depot&pbi-retired-stock${width===390?"&pbi-unavailable":""}`);
+   await act("[data-bed-ecosystem-open]");await openLife("auxiliaries");
+   await act('[data-life-view=auxiliaries] [data-bed-pbi-place]');
+   const item='[data-bed-pbi-product="CARE-STRATIOLAELAPS"]';
+   await wait(item);
+   assert.match(await page.$eval(item,e=>e.innerText),/2 doses.*Placer/s);
+   assert.ok(!(await page.$eval('[data-bed-pbi-placement]',e=>e.innerText)).includes("RI1"));
+   await act(item);await act(button("Choisir un point près du centre"));
+   await wait('[data-bed-pbi-quote]');
+   assert.match(await page.$eval('[data-bed-pbi-quote]',e=>e.innerText),/1 dose sur 2/);
+   await act('[data-bed-pbi-confirm]');
+   await wait(button("Vérifier le même lâcher"));await act(button("Vérifier le même lâcher"));
+   await page.waitForFunction(()=>window.kqActiveBed.carePosts.length===2&&!document.querySelector("[data-bed-pbi-confirm]"));
+   const result=await page.evaluate(()=>({p:window.kqActiveBed.carePosts,used:window.kqActiveBed.careUsed}));
+   assert.equal(result.used,1);assert.deepEqual(result.p[0],result.p[1]);
+   await wait(item);assert.match(await page.$eval(item,e=>e.innerText),/1 dose.*Placer/s);
+   await page.screenshot({path:resolve(output,`${width}-pbi-stock-ancien.png`)});
+   assert.deepEqual(errors,[]);
+   console.log(`PASS ${width}×${height}: ancienne référence, premier lâcher préventif, reçu unique`);
+   await page.close();continue;
+  }
   if(process.env.KQ_TEST_PBI_DEPOT==="1"){
    if(width===390||width===320){
     await page.goto(`http://127.0.0.1:${port}/?canopy=full&depot&commande-pbi`);
