@@ -4,6 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronRight, LockKeyhole } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { getKqCommerceWorkOrders } from "@/lib/kanab-quest-commerce-work";
 import { KQ_MERCH_MODULES, KQ_MERCH_PRODUCTS, getKqMerchSlots, type KqMerchProductCode } from "@/lib/kanab-quest-merch";
 import { KQ_ONLINE_SITE_TIERS } from "@/lib/kanab-quest-online";
 import { getKqShopActivity } from "@/lib/kanab-quest-shop-activity";
@@ -63,6 +64,8 @@ export function KqMerchWorkshop(props: Props) {
     if (next === null) return;
     event.preventDefault(); setSelected(products[next].code); buttons.current[products[next].code]?.focus();
   }
+  const pending = getKqCommerceWorkOrders(online).filter(order => order.kind === "merch");
+  const pendingCount = pending.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
   const stockValue = quantitiesReady ? activity.inventory!.reduce((sum, item) => sum + item.quantity! * item.product.unitCostCents, 0) : null;
   function catalog(products: readonly Product[], owned: boolean) {
     return <div className={styles.catalog} role="group" aria-label={owned ? "Mes produits" : "Collections à découvrir"}>{products.map((item, index) => {
@@ -81,6 +84,7 @@ export function KqMerchWorkshop(props: Props) {
       <div><dt>Articles en stock</dt><dd>{amount(remainingUnits)}</dd></div>
       <div><dt>En vitrine</dt><dd>{amount(activeUnits)}</dd><small>{online.site.active === false ? "Ventes suspendues" : "Articles proposés"}</small></div>
       <div><dt>En réserve</dt><dd>{amount(reserveUnits)}</dd><small>Articles hors vitrine</small></div>
+      {pendingCount > 0 ? <div><dt>En fabrication</dt><dd>{number(pendingCount)}</dd><small>Articles déjà payés</small></div> : null}
     </dl>
     <div className={styles.vitrine}>
       {supported && activeCount !== null && slots !== null ? <KqProgressMeter label="Places en vitrine" value={activeCount} max={slots} valueLabel={`${activeCount} / ${slots} références`} /> : <p>{supported ? "Occupation de la vitrine à confirmer." : "Vitrine disponible à partir du site niveau 2."}</p>}

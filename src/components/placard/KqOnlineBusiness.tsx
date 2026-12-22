@@ -47,7 +47,7 @@ function ShopIdentity({ name, canCreate, busy, onAsk }: { name: string | null; c
   </form>;
 }
 
-export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComputer, onPrepareStock, onViewSales, view: controlledView, onViewChange, initialView = "site", initialUpgradeView = "site", businessDetails, advertising, listingId }: { data: KqCommerceSnapshot; busy: boolean; now: number; onAsk: Ask; onOpenShop: () => void; onBuyComputer?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; businessDetails?: ReactNode; advertising?: ReactNode; listingId?: string }) {
+export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComputer, onPrepareStock, onViewSales, view: controlledView, onViewChange, initialView = "site", initialUpgradeView = "site", businessDetails, advertising, listingId, workspaceNavigation = false }: { data: KqCommerceSnapshot; busy: boolean; now: number; onAsk: Ask; onOpenShop: () => void; onBuyComputer?: () => void; onPrepareStock?: () => void; onViewSales?: (listingId?: string) => void; view?: KqOnlineBusinessTab; onViewChange?: (view: KqOnlineBusinessTab) => void; initialView?: KqOnlineBusinessView; initialUpgradeView?: KqOnlineUpgradeView; businessDetails?: ReactNode; advertising?: ReactNode; listingId?: string; workspaceNavigation?: boolean }) {
   const id = useId();
   const router = useRouter();
   const availableViews = views;
@@ -59,12 +59,12 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComp
   const online = data.online;
   const open = Boolean(data.business?.shop.createdAt);
   useEffect(() => {
-    if (!open || !focusEntry.current) return;
+    if (!open || !focusEntry.current || workspaceNavigation) return;
     const target = tabs.current[availableViews.findIndex(item => item.code === view)];
     focusEntry.current = false;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [open, view, availableViews]);
+  }, [open, view, availableViews, workspaceNavigation]);
   if (!online || !data.business) return null;
   const shop = data.business.shop;
   const site = online.site;
@@ -118,12 +118,12 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComp
       {(data.computerOwned || !onBuyComputer) && <ShopIdentity name={null} canCreate={data.computerOwned} busy={busy} onAsk={onAsk} />}
       {businessDetails ? <details className={styles.rename}><summary>Calendrier et suivi du commerce</summary>{businessDetails}</details> : null}
     </> : <>
-      <div className={styles.destination}><Link className={styles.secondary} href="/arene/placard?view=market&section=dashboard" prefetch={false} onClick={event => { if (onViewSales) { event.preventDefault(); onViewSales(); } }}>Mon stock en vente<ArrowRight size={16} aria-hidden="true" /></Link></div>
-      <div className={styles.tabs} role="tablist" aria-label="Gérer ma boutique">{availableViews.map((item, index) => {
+      {!workspaceNavigation ? <div className={styles.destination}><Link className={styles.secondary} href="/arene/placard?view=market&section=dashboard" prefetch={false} onClick={event => { if (onViewSales) { event.preventDefault(); onViewSales(); } }}>Mon stock en vente<ArrowRight size={16} aria-hidden="true" /></Link></div> : null}
+      {!workspaceNavigation ? <div className={styles.tabs} role="tablist" aria-label="Gérer ma boutique">{availableViews.map((item, index) => {
         const Icon = item.icon;
         return <button type="button" key={item.code} data-shop-view={item.code} ref={node => { tabs.current[index] = node; }} id={`${id}-${item.code}-tab`} role="tab" aria-label={item.label} aria-describedby={`${id}-${item.code}-hint`} aria-selected={view === item.code} aria-controls={`${id}-panel`} tabIndex={view === item.code ? 0 : -1} onClick={() => selectView(item.code)} onKeyDown={event => navigate(event, index)}><Icon size={18} aria-hidden="true" /><span><strong>{item.label}</strong><small id={`${id}-${item.code}-hint`}>{item.hint}</small></span></button>;
-      })}</div>
-      <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}-tab`} className={styles.viewPanel} tabIndex={0}>
+      })}</div> : null}
+      <div id={`${id}-panel`} role={workspaceNavigation ? "region" : "tabpanel"} aria-label={workspaceNavigation ? availableViews.find(item => item.code === view)?.label : undefined} aria-labelledby={workspaceNavigation ? undefined : `${id}-${view}-tab`} className={styles.viewPanel} tabIndex={0}>
       <section hidden={view !== "merch"} aria-label="Nom et collections de produits dérivés">
         <details className={styles.identity} data-shop-identity>
           <summary><PencilLine size={20} aria-hidden="true" /><span><strong>{shop.name}</strong></span><b>Modifier le nom</b><ChevronDown size={17} aria-hidden="true" /></summary>

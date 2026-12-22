@@ -85,3 +85,20 @@
 @media (max-width: 440px) {
   .tabs:not([data-lesson]) button { flex-direction: column; gap: 4px; padding-inline: 5px; font-size: .73rem; line-height: 1.15; }
 }
+
+/* Direct access to the six real workspaces, without a collapsible mobile menu. */
+.subnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.subnav button { min-width: 0; justify-content: center; padding-inline: 8px; font-size: .82rem; text-align: center; }
+.subnav button > svg { flex-shrink: 0; }
+@media (min-width: 981px) {
+  .workspace > .navigation { grid-column: 1; grid-row: 1 / span 2; }
+  .workspace > .subnav, .workspace > .content { grid-column: 2; }
+}
+@media (max-width: 980px) {
+  .workspace > .subnav { margin-block: -10px -8px; }
+}
+@media (max-width: 440px) {
+  .subnav { gap: 5px; }
+  .subnav button { flex-direction: column; font-size: .68rem; gap: 4px; padding-inline: 4px; }
+  .tabs[data-workspaces] button > span { overflow-wrap: anywhere; }
+}

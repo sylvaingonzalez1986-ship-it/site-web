@@ -4,6 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight, Check, ChevronRight, LockKeyhole } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
+import { formatKqCommerceWorkRemaining, getKqCommerceWorkOrders } from "@/lib/kanab-quest-commerce-work";
 import { KQ_ONLINE_SITE_TIERS } from "@/lib/kanab-quest-online";
 import { KQ_STUDIO_LEVELS, KQ_STUDIO_STYLES, KQ_STUDIO_TRACKS, getKqStudioEligibility, getKqStudioLevels, getKqStudioStyle, type KqStudioLevelDefinition, type KqStudioTrack } from "@/lib/kanab-quest-studio";
 import { KqBrandDirection } from "./KqBrandDirection";
@@ -61,7 +62,8 @@ export function KqBrandStudio(props: Props) {
   const eligibility = stateKnown && online.site && online.stats
     ? getKqStudioEligibility(online, track, level, data.cashCents)
     : { allowed: false, costCents: null, blockers: [] };
-  const allowed = stateKnown && data.computerOwned === true && eligibility.allowed;
+  const pending = getKqCommerceWorkOrders(online).find(order => order.kind === "studio" && order.target === track);
+  const allowed = stateKnown && data.computerOwned === true && eligibility.allowed && !pending;
   const candidate = { ...online, studio: { version: 1 as const, levels: { ...levels, [track]: Math.max(level, currentLevel) }, style: currentStyle } };
   const { offers: impacts, merchUnavailable, flowersUnavailable } = compareKqStudioOffers(data, candidate);
   const total = Object.values(levels).reduce((sum, value) => sum + value, 0);
@@ -97,7 +99,7 @@ export function KqBrandStudio(props: Props) {
   function purchase() {
     if (busy || !allowed || !eligibility.costCents) return;
     const legacy = !supported && target.level === 1 && target.track !== "editorial";
-    onAsk(`${target.name} · niveau ${target.level}`, `${formatKqCash(target.costCents)} pour ce palier, sans abonnement. ${benefit} Les bonus indiqués sont ceux de ce niveau, pas un ajout aux bonus précédents. Les niveaux précédents restent acquis.${supported ? ` La direction ${kqStudioStyleLabels[currentStyle]} reste appliquée.` : ""} Aucun visiteur ni point de qualité n’est ajouté.`, { action: "online", command: legacy ? "buy-upgrade" : "buy-studio-level", payload: legacy ? { code: target.track } : { track: target.track, level: target.level } }, target.costCents);
+    onAsk(`${target.name} · niveau ${target.level}`, `${formatKqCash(target.costCents)} pour ce palier, sans abonnement. ${benefit} Les bonus indiqués sont ceux de ce niveau, pas un ajout aux bonus précédents. Les niveaux précédents restent acquis.${supported ? ` La direction ${kqStudioStyleLabels[currentStyle]} reste appliquée.` : ""} Aucun visiteur ni point de qualité n’est ajouté.${online?.workVersion === 1 ? " Prestation réalisée en 8 h de jeu : les avantages commencent à la fin." : ""}`, { action: "online", command: legacy ? "buy-upgrade" : "buy-studio-level", payload: legacy ? { code: target.track } : { track: target.track, level: target.level } }, target.costCents);
   }
 
   return <section className={styles.studio} data-brand-studio aria-label="Atelier photo et identité de marque">
@@ -121,7 +123,9 @@ export function KqBrandStudio(props: Props) {
             {missingTracks.map(item => <div className={styles.prerequisite} key={item.code}><span><LockKeyhole size={16} aria-hidden="true" />{item.name} · niveau {item.level}</span><button type="button" className={styles.secondary} aria-label={`Voir ${item.name}, niveau ${item.level}`} onClick={() => chooseTrack(item.code, true)}>Voir<ChevronRight size={16} aria-hidden="true" /></button></div>)}
             {(currentSite === null || currentSite < target.minimumSiteLevel) && online.site?.active === true ? <button type="button" className={styles.secondary} onClick={onOpenSite}>Développer le site<ArrowRight size={16} aria-hidden="true" /></button> : null}
           </div> : null}
-          <button type="button" className={styles.primary} data-studio-buy disabled={busy || !allowed} onClick={purchase}>{busy ? "Validation en cours…" : "Examiner l’amélioration"}<ArrowRight size={17} aria-hidden="true" /></button>
+          {pending ? <p className={styles.hint} data-studio-work-pending>Palier {pending.level} payé · {formatKqCommerceWorkRemaining(pending, online.serverNow, data.gameClockCutoverAt)} avant de bénéficier de cette amélioration.</p>
+            : online.workVersion === 1 ? <p className={styles.hint}>Réalisation : 8 h de jeu.</p> : null}
+          <button type="button" className={styles.primary} data-studio-buy disabled={busy || !allowed} onClick={purchase}>{busy ? "Validation en cours…" : pending ? "En réalisation" : "Examiner l’amélioration"}<ArrowRight size={17} aria-hidden="true" /></button>
           {cash === null ? <p className={styles.hint}>La trésorerie doit être confirmée avant cet achat.</p> : null}
           {met.length + metTracks.length ? <details className={styles.details} data-studio-requirements-met><summary>Conditions remplies<span>{met.length + metTracks.length}</span></summary><ul className={styles.met}>{met.map(item => <li key={item.label}><Check size={16} aria-hidden="true" />{item.label} : {number(item.value!)} / {item.goal}</li>)}{metTracks.map(item => <li key={item.code}><Check size={16} aria-hidden="true" />{item.name} · niveau {item.level} acquis</li>)}</ul></details> : null}
         </>}

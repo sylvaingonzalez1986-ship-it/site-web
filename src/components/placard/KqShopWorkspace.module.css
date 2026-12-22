@@ -13,3 +13,9 @@
 .quick { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
 .quick button { min-height:46px; gap:8px; }
 @media(max-width:520px) { .tabs { gap:3px; } .tabs button { flex-direction:column; gap:1px; min-height:51px; } .tabs button svg { width:15px; height:15px; } }
+
+@media (max-width: 440px) { .workspace, .panel, .tabs { width: 100%; max-width: 100%; min-width: 0; } .tabs button span { white-space: normal; overflow-wrap: anywhere; } .tabs button { max-width: 100%; } }
+
+/* Le titre de la boutique est un élément flex : autoriser son retour à la ligne. */
+.header > [data-kq-chapter] { flex: 1 1 12rem; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.header > [data-kq-chapter] h2 { overflow-wrap: anywhere; }

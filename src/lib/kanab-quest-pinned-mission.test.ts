@@ -41,6 +41,10 @@ describe("pinned mission facts and destinations", () => {
   it("keeps server claim eligibility separate from the progress counter", () => {
     expect(readKqPinnedMissionProgress({ missions: [{ ...mission, progress: 1 }] }, "first-curing")?.claimable).toBe(false);
   });
+  it.each(["prospecting-one", "prospecting-five", "prospecting-fifteen", "prospecting-thirty", "prospecting-sixty", "prospecting-hundred"] as const)("opens %s in Commerce, not Personnel, without unlocking the tutorial", code => {
+    expect(getKqMissionTarget(code)).toEqual({ view: "market", options: { marketSection: "prospecting" } });
+    expect(getKqMissionTarget(code, true)).toEqual({ view: "staff" });
+  });
   it("opens storage, preparation and demand tasks in their actual destinations", () => {
     expect(getKqMissionTarget("first-curing")).toEqual({ view: "harvests", options: { harvestSection: "storage" } });
     expect(getKqMissionTarget("first-transformation")).toEqual({ view: "market", options: { marketSection: "sales" } });

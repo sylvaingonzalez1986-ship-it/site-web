@@ -218,7 +218,7 @@ export function applyKqOperationsOnline(state: KqOperationsLessonState, command:
       const costCents = introduction ? 0 : budget.costCents;
       callbacks.spend(costCents);
       if (costCents && commerce.business) commerce.business.ledger.unshift({ id: `operations-marketing-cost-${state.events.length}`, kind: 'online-start-marketing', amountCents: costCents, occurredAt: now() });
-      online.marketing.active = { version: 2, id: `operations-marketing-${state.events.length}`, code: definition.code,
+      online.marketing.active = { version: 2, ...(online.marketing.fitVersion === 1 ? { fitVersion: 1 as const } : {}), id: `operations-marketing-${state.events.length}`, code: definition.code,
         angle: input.angle as 'value' | 'craft' | 'premium', listingId: target.id, listingName: target.name,
         budgetCode: introduction ? 'local' : budget.code as KqMarketingBudgetCode, costCents,
         visitorsPerDay: introduction ? 35 : budget.visitorsPerDay * definition.trafficMultiplier,

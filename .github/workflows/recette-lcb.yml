@@ -99,3 +99,27 @@ jobs:
           node scripts/test-kq-arena-preparation-browser.mjs
           node scripts/test-kq-loic-table-browser.mjs
           CHROME_PATH="$ARENA_CHROME" KQ_COMPETITION_TOUCH=1 node scripts/audit-kq-competition.mjs --no-legacy
+
+  commerce-v7:
+    if: startsWith(github.ref_name, 'leon/recette-commerce-v7')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Tester les transactions de commerce sur PostgreSQL isolé
+        run: |
+          node scripts/test-placard-online.mjs
+          node --test scripts/simulate-kq-merchant-relationship.node-test.mjs
+      - name: Rejouer les six espaces et le commerce 3D avec comptes fictifs
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_PATH"
+          node scripts/audit-commerce-simplification.mjs --workspaces
+          node scripts/art/audit-commerce-room.mjs

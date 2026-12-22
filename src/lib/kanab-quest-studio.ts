@@ -1,3 +1,4 @@
+import { getKqCommerceWorkOrders } from './kanab-quest-commerce-work';
 import type { KqOnlineSnapshot } from './kanab-quest-online';
 
 export type KqStudioTrack = 'photography' | 'branding' | 'editorial';
@@ -56,6 +57,7 @@ export function getKqStudioEligibility(online: KqOnlineSnapshot, track: string, 
   const target: KqStudioLevelDefinition | undefined = KQ_STUDIO_LEVELS.find(item => item.track === track && item.level === level);
   if (!target) return { allowed: false, costCents: null, blockers: ['Cette amélioration est inconnue.'] };
   const levels = getKqStudioLevels(online), blockers: string[] = [];
+  if (getKqCommerceWorkOrders(online).some(order => order.kind === 'studio' && order.target === target.track)) blockers.push('Un palier payé est en cours de réalisation.');
   if (level !== levels[target.track] + 1) blockers.push(level <= levels[target.track] ? 'Ce niveau est déjà acquis.' : 'Acquiers d’abord le niveau précédent de cet atelier.');
   if (online.studio?.version !== 1 && !(level === 1 && target.track !== 'editorial')) blockers.push('Cet atelier avancé n’est pas encore disponible dans cette partie.');
   if (!online.site.createdAt || online.site.active !== true) blockers.push('Active ta boutique avant cet achat.');

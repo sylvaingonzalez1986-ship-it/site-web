@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
-import { getVillageCalendar, getVillageCalendarPreview } from "./village-calendar";
+import { getVillageCalendar, getVillageCalendarPreview, getVillageNextMinuteAt } from "./village-calendar";
 
 const startedAt = "2026-10-10T12:00:00.000Z";
 const origin = Date.parse(startedAt);
@@ -23,6 +23,25 @@ describe("village calendar", () => {
   it.each([[0, "night"], [299, "night"], [300, "dawn"], [479, "dawn"], [480, "day"], [1079, "day"], [1080, "dusk"], [1259, "dusk"], [1260, "night"], [1439, "night"]])("uses minute %i for %s", (minute, phase) => {
     const current = getVillageCalendar(startedAt, origin + minute * 10_000);
     expect(current).toMatchObject({ minuteOfDay: minute, phase });
+  });
+
+  it("uses the accelerated farm clock at dawn, night and day rollover", () => {
+    const cut = origin - 1;
+    expect(getVillageCalendar(startedAt, origin + 999_999, cut)).toMatchObject({ day: 1, minuteOfDay: 299, phase: "night" });
+    expect(getVillageCalendar(startedAt, origin + 1_000_000, cut)).toMatchObject({ minuteOfDay: 300, phase: "dawn" });
+    expect(getVillageCalendar(startedAt, origin + 4_199_999, cut)).toMatchObject({ minuteOfDay: 1259, phase: "dusk" });
+    expect(getVillageCalendar(startedAt, origin + 4_200_000, cut)).toMatchObject({ minuteOfDay: 1260, phase: "night" });
+    expect(getVillageCalendar(startedAt, origin + 4_500_000, cut)).toMatchObject({ minuteOfDay: 1350, phase: "night" });
+    expect(getVillageCalendar(startedAt, origin + 4_800_000, cut)).toMatchObject({ day: 2, minuteOfDay: 0 });
+  });
+  it("keeps the previous progress across the cutover and schedules the next game minute", () => {
+    const cut = origin + 90 * 60_000;
+    expect(getVillageCalendar(startedAt, cut, cut)).toMatchObject({ day: 1, minuteOfDay: 540 });
+    expect(getVillageCalendar(startedAt, cut - 1, cut)).toMatchObject({ minuteOfDay: 539 });
+    expect(getVillageNextMinuteAt(startedAt, cut - 1, cut)).toBe(cut);
+    expect(getVillageNextMinuteAt(startedAt, cut, cut)).toBe(cut + 3334);
+    expect(getVillageCalendar(startedAt, cut + 40 * 60_000 - 1, cut)).toMatchObject({ minuteOfDay: 1259 });
+    expect(getVillageCalendar(startedAt, cut + 40 * 60_000, cut)).toMatchObject({ minuteOfDay: 1260, phase: "night" });
   });
 
   it("keeps missing or invalid clocks unknown", () => {

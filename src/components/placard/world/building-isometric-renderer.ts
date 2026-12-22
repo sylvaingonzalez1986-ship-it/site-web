@@ -1,7 +1,7 @@
 import { ROOM_ACTIVITY, bindRoomActivity } from "./building-room-activity";
 import * as THREE from "three";
 import { lightBuildingRoom } from "./building-room-lighting";
-import { addContactShadows, createStationHalo } from "./building-station-feedback";
+import { addContactShadows, bindStationObjectHighlight, createStationHalo } from "./building-station-feedback";
 import { addBuildingWallPrint } from "./building-wall-prints";
 import { createInteriorObjectArt, createInteriorRoomArt, disposeInteriorArt } from "./interior-art";
 import type { InteriorRoom } from "./interior-types";
@@ -16,6 +16,7 @@ type BuildingRendererCallbacks = {
   ready: () => void;
   unavailable: () => void;
   hover?: (id: string | null) => void;
+  highlight?: (id: string | null) => void;
 };
 
 type BuildingIsometricRenderer = {
@@ -23,15 +24,17 @@ type BuildingIsometricRenderer = {
   setFocus: (id: string | null) => void;
   activate: (id: string) => void;
   setMotion: (enabled: boolean) => void;
+  setView: (angleDegrees: number, zoom: number) => void;
   setNight: (night: boolean) => void;
   setOutside: (calendar: VillageCalendar | null) => void;
 };
 
-function frameRoom(camera: THREE.OrthographicCamera, meshes: THREE.Mesh[]) {
+export function frameRoom(camera: THREE.OrthographicCamera, meshes: THREE.Mesh[], angleDegrees = 0) {
   const bounds = new THREE.Box3();
   const point = new THREE.Vector3();
   const toCamera = new THREE.Matrix4();
-  camera.position.set(1, 1, 1).setLength(32);
+  const angle = Math.PI / 4 + angleDegrees * Math.PI / 180;
+  camera.position.set(Math.sin(angle) * Math.SQRT2, 1, Math.cos(angle) * Math.SQRT2).setLength(32);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
 
@@ -56,6 +59,15 @@ function frameRoom(camera: THREE.OrthographicCamera, meshes: THREE.Mesh[]) {
   return size.multiplyScalar(1.09);
 }
 
+export function fitBuildingProjection(camera: THREE.OrthographicCamera, span: THREE.Vector3, aspect: number, zoom = 1) {
+  const halfHeight = Math.max(span.y, span.x / aspect) / (2 * zoom);
+  camera.left = -halfHeight * aspect;
+  camera.right = halfHeight * aspect;
+  camera.top = halfHeight;
+  camera.bottom = -halfHeight;
+  camera.updateProjectionMatrix();
+}
+
 export function createBuildingIsometricRenderer(
   canvas: HTMLCanvasElement,
   room: InteriorRoom,
@@ -77,6 +89,8 @@ export function createBuildingIsometricRenderer(
   const destinations = new Map<THREE.Object3D, string>();
   const halos = new Map<string, THREE.Group>();
   const bank = room.id === "bank";
+  const commerce = room.id === "market";
+  const objectLights = new Map<string, ReturnType<typeof bindStationObjectHighlight>>();
   let guide: VillageNpcRig | undefined;
   let span: THREE.Vector3;
   let invalidatePrint: (() => void) | undefined;
@@ -111,6 +125,7 @@ export function createBuildingIsometricRenderer(
       furniture.position.set(object.x, .016 + (object.elevation ?? 0), object.z);
       model.add(furniture);
       if (object.href || object.kind === "exit") {
+        if (commerce && object.kind !== "exit") objectLights.set(object.id, bindStationObjectHighlight(furniture));
         furniture.traverseVisible(child => {
           if (child instanceof THREE.Mesh) destinations.set(child, object.id);
         });
@@ -136,6 +151,7 @@ export function createBuildingIsometricRenderer(
     addContactShadows(model, room.objects);
     for (const object of room.objects) {
       if (!object.href && object.kind !== "exit") continue;
+      if (commerce && object.kind !== "exit") continue;
       const halo = createStationHalo(object);
       halos.set(object.id, halo);
       model.add(halo);
@@ -158,6 +174,7 @@ export function createBuildingIsometricRenderer(
   let night = false;
   let hovered: string | null = null;
   let focused: string | null = null;
+  let feedbackId: string | null = null;
   let active: { id: string; at: number } | null = null;
   let timer = 0;
   let elapsed = -(cue?.start ?? 0);
@@ -170,6 +187,8 @@ export function createBuildingIsometricRenderer(
   let width = 0;
   let height = 0;
   let pixelRatio = 0;
+  let angle = 0;
+  let zoom = 1;
   let dirty = true;
   let visible = false;
   let ready = false;
@@ -209,6 +228,16 @@ export function createBuildingIsometricRenderer(
       if (!halo.visible) continue;
       const scale = active ? 1 + (enabled ? .08 * (1 - activationProgress) : .08) : 1;
       halo.scale.set(scale, scale, 1);
+    }
+
+    // Market furniture itself glows, leaving its silhouette unobstructed.
+    // The active (pressed) state is stronger than keyboard focus or hover.
+    if (commerce) {
+      for (const [id, paint] of objectLights) paint(id === currentHalo ? (active ? .36 : .22) : 0);
+      if (feedbackId !== currentHalo) {
+        feedbackId = currentHalo;
+        callbacks.highlight?.(currentHalo);
+      }
     }
 
     let delay = active ? Math.max(0, active.at + activationDuration - now) : Infinity;
@@ -262,13 +291,7 @@ export function createBuildingIsometricRenderer(
         height = nextHeight;
         pixelRatio = nextRatio;
         renderer.setDrawingBufferSize(width, height, pixelRatio);
-        const aspect = width / height;
-        const halfHeight = Math.max(span.y, span.x / aspect) / 2;
-        camera.left = -halfHeight * aspect;
-        camera.right = halfHeight * aspect;
-        camera.top = halfHeight;
-        camera.bottom = -halfHeight;
-        camera.updateProjectionMatrix();
+        fitBuildingProjection(camera, span, width / height, zoom);
       }
       renderer.render(scene, camera);
     } catch {
@@ -311,7 +334,7 @@ export function createBuildingIsometricRenderer(
   }
 
   function activate(id: string) {
-    if (!halos.has(id) || disposed) return;
+    if ((!halos.has(id) && !objectLights.has(id)) || disposed) return;
     active = { id, at: performance.now() };
     invalidate();
   }
@@ -321,7 +344,10 @@ export function createBuildingIsometricRenderer(
     released = undefined;
     if (!event.isPrimary || event.button !== 0) return;
     const id = pick(event);
-    if (id) press = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    if (id) {
+      press = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+      if (commerce) activate(id);
+    }
   }
 
   function moved(event: MouseEvent, start: NonNullable<typeof press>) {
@@ -477,6 +503,21 @@ export function createBuildingIsometricRenderer(
     setFocus(id) {
       if (disposed || focused === id) return;
       focused = id;
+      invalidate();
+    },
+    setView(angleDegrees, magnification) {
+      if (!commerce || disposed || !Number.isFinite(angleDegrees) || !Number.isFinite(magnification)) return;
+      const nextAngle = ((angleDegrees % 360) + 360) % 360;
+      const nextZoom = Math.min(1.35, Math.max(.85, magnification));
+      if (nextAngle === angle && nextZoom === zoom) return;
+      if (nextAngle !== angle) {
+        angle = nextAngle;
+        model.updateMatrixWorld(true);
+        span = frameRoom(camera, meshes, angle);
+      }
+      zoom = nextZoom;
+      width = height = 0;
+      cancelPress();
       invalidate();
     },
     setMotion(enabled) {

@@ -17,7 +17,7 @@ function snapshot(state = createKqWarehouseStarter()): KqWarehouseViewSnapshot {
 const cutawayDestinations = {
   bank: ["view=treasury&pole=bank&section=loans", "view=treasury&pole=bank&section=savings", "view=treasury&pole=bank&section=stocks", "view=treasury&pole=bank&section=crypto"],
   office: ["view=staff", "view=staff&section=team", "view=staff&section=candidates", "view=staff&section=accounting"],
-  market: ["view=market&section=sales", "view=market&section=dashboard", "view=market&section=management", "view=social"],
+  market: ["view=market&section=overview", "view=market&section=prospecting", "view=market&section=showcase", "view=market&section=management&business=brand", "view=market&section=management&business=merch", "view=market&section=management&business=marketing"],
   missions: ["view=missions", "view=missions&section=community"],
   arena: ["view=arena", "view=harvests&section=storage"],
   shop: ["view=shop", "view=shop&tab=collection", "view=shop&section=buddies"],

@@ -108,7 +108,7 @@ type ShopContact = import("@/lib/kanab-quest-prospected-shops").KqProspectedShop
 type PreparedOffer = { partner?: ShopContact; quoteId: string; offer: KqCommerceOffer; vatCents?: number; labPaidCents?: number; supplierPaidCents?: number; electricityPaidCents: number; netPayoutCents: number; expiresAt: string; stock?: Pick<KqCommerceStock, "name" | "route" | "remainingUnits"> & { quality: number } };
 type SaleQuoteRequest = { stockId: string; channel: KqSalesChannel; policy: KqOnlinePrice; units: number; prospectedShopId?: string; shopAskCentsPerGram?: number };
 type Confirmation = { title: string; description: string; body: Record<string, unknown>; offer?: PreparedOffer; cost?: number; preparation?: KqPreparationReview; processingWork?: { plan: KqProcessingPlan; quote: KqProcessingWorkQuote }; saleQuoteRequest?: SaleQuoteRequest; requoteRequired?: boolean; retrySameSale?: boolean; retrySameWork?: boolean; returnFocus?: HTMLElement };
-type SaleResult = KqCommerceReceipt & { feedback?: { satisfaction: KqCommerceOffer["satisfaction"]; clientsDelta: number } };
+type SaleResult = KqCommerceReceipt & { readyAt?: string; feedback?: { satisfaction: KqCommerceOffer["satisfaction"]; clientsDelta: number } };
 function CustomerFeedback({ receipt, growthResetsAt }: { receipt: SaleResult; growthResetsAt?: string | null }) {
   if (!receipt.feedback) return null;
   const { satisfaction, clientsDelta } = receipt.feedback;
@@ -186,7 +186,7 @@ const channelTradeoffs: Record<KqSalesChannel, { advantage: string; drawback: st
 
 export type KqCommerceMode = "overview" | "demands" | "sales" | "dashboard";
 
-export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onOpenMerch, onOpenStorage, onOpenCulture, onOpenHarvests, mode, onModeChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, initialContactId, workshop = false, onBusyChange }: { onOpenShop: (equipmentCode?: string, flowerId?: string, lotId?: string) => void; onOpenTreasury?: () => void; onOpenBusiness?: () => void; onOpenMerch?: () => void; onOpenStorage?: (flowerId?: string, lotId?: string) => void; onOpenCulture?: () => void; onOpenHarvests?: () => void; mode?: KqCommerceMode; onModeChange?: (mode: KqCommerceMode, listingId?: string) => void; initialFlowerId?: string; initialLotId?: string; onLotSelectionChange?: (selectedId: string | undefined, flowerId?: string) => void; initialReceipt?: KqCommerceReceipt; initialListingId?: string; initialContactId?: string; workshop?: boolean; onBusyChange?: (busy: boolean) => void }) {
+export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onOpenProspecting, onOpenMerch, onOpenStorage, onOpenCulture, onOpenHarvests, mode, onModeChange, initialFlowerId, initialLotId, onLotSelectionChange, initialReceipt, initialListingId, initialContactId, initialShowcase = false, workshop = false, onBusyChange }: { onOpenShop: (equipmentCode?: string, flowerId?: string, lotId?: string) => void; onOpenTreasury?: () => void; onOpenBusiness?: () => void; onOpenProspecting?: () => void; onOpenMerch?: () => void; onOpenStorage?: (flowerId?: string, lotId?: string) => void; onOpenCulture?: () => void; onOpenHarvests?: () => void; mode?: KqCommerceMode; onModeChange?: (mode: KqCommerceMode, listingId?: string) => void; initialFlowerId?: string; initialLotId?: string; onLotSelectionChange?: (selectedId: string | undefined, flowerId?: string) => void; initialReceipt?: KqCommerceReceipt; initialListingId?: string; initialContactId?: string; initialShowcase?: boolean; workshop?: boolean; onBusyChange?: (busy: boolean) => void }) {
   const api = useKqTutorialApi();
   const heading = useRef<HTMLHeadingElement>(null);
   const focusMode = useRef(false);
@@ -315,7 +315,9 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
   }, [data?.online, data?.customerDemand, busy, confirmation, load]);
   useEffect(() => {
     const demandPreviewAt = data?.customerDemand ? kqCustomerDemandPreviewAt(data.customerDemand.endsAt, data.gameClockCutoverAt) : undefined;
-    const events = [data?.wholesale?.resetsAt, data?.customerDemand?.endsAt, demandPreviewAt, data?.demand?.growthResetsAt, data?.business?.nextEventAt, ...(data?.rawLots ?? []).map(lot => lot.storage?.nextChangeAt), ...(data?.stocks ?? []).flatMap(lot => [lot.storage?.nextChangeAt, lot.processingWork?.readyAt, lot.processingWork?.finalReadyAt, lot.processingWork ? null : lot.processingReadyAt])].filter((value): value is string => Boolean(value) && !refreshedPeriods.current.has(value!));
+    const workOrders = data?.online && "workOrders" in data.online && Array.isArray(data.online.workOrders) ? data.online.workOrders : [];
+    const workDeadlines = workOrders.flatMap((order: unknown) => order && typeof order === "object" && "readyAt" in order && typeof order.readyAt === "string" && Number.isFinite(Date.parse(order.readyAt)) ? [order.readyAt] : []);
+    const events = [...workDeadlines,data?.wholesale?.resetsAt, data?.customerDemand?.endsAt, demandPreviewAt, data?.demand?.growthResetsAt, data?.business?.nextEventAt, ...(data?.rawLots ?? []).map(lot => lot.storage?.nextChangeAt), ...(data?.stocks ?? []).flatMap(lot => [lot.storage?.nextChangeAt, lot.processingWork?.readyAt, lot.processingWork?.finalReadyAt, lot.processingWork ? null : lot.processingReadyAt])].filter((value): value is string => Boolean(value) && !refreshedPeriods.current.has(value!));
     const reset = events.sort((a, b) => Date.parse(a) - Date.parse(b))[0];
     if (reset && liveNow && liveNow >= Date.parse(reset) && !busy && !confirmation) {
       refreshedPeriods.current.add(reset); void load();
@@ -378,6 +380,13 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     return () => controller.abort();
   }, [api, sourceProduct, raw?.flowerId, processingActorId]);
   const selectedContact = data?.prospectedShops?.find(shop => shop.id === prospectedShopId);
+  function remainingContactUnits(shop: NonNullable<typeof selectedContact>) {
+    return "remainingUnits" in shop && typeof shop.remainingUnits === "number" && Number.isSafeInteger(shop.remainingUnits) && shop.remainingUnits >= 0 ? Math.min(shop.capacityUnits, shop.remainingUnits) : shop.capacityUnits;
+  }
+  function contactUnavailable(shop: NonNullable<typeof selectedContact>) {
+    const next = "nextAvailableAt" in shop && typeof shop.nextAvailableAt === "string" && Number.isFinite(Date.parse(shop.nextAvailableAt)) ? shop.nextAvailableAt : null;
+    return next && (liveNow === undefined || Date.parse(next) > liveNow) ? `à recontacter le ${new Date(next).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (heure réelle)` : "déjà livrée sur ce cycle";
+  }
   const contact = channel === "cbd-shop" && stock?.route === "raw" ? selectedContact : undefined;
   const contactMissing = !!(sales && !workshop && prospectedShopId && data && !selectedContact);
   const cannotQuoteContact = contactMissing && channel === "cbd-shop";
@@ -528,7 +537,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       const result = sale && !api.isTutorial
         ? await recoverableSale(owner, confirmation.body, !!confirmation.retrySameSale,
           body => request<KqCommerceReceipt>(api, body, false, AbortSignal.timeout(20_000)))
-        : await request<KqCommerceReceipt & { listingId?: string }>(api, confirmation.body);
+        : await request<KqCommerceReceipt & { listingId?: string; readyAt?: string }>(api, confirmation.body);
       if (sale) setPendingSale(null);
       if (recoverable) {
         setUnconfirmedOnline(null);
@@ -639,7 +648,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
   const commercialLotSheet = stock ? <div className={styles.lotSheet}><KqLotSummary source={{ kind: "product", stock }} compact={screen === "distribution" || screen === "offer"}>
         <Link prefetch={false} data-commerce-open-lot-storage className={styles.back} href={storageHref} onClick={openStorage}>Stockage de cette récolte <ArrowRight size={16} aria-hidden="true" /></Link>
       </KqLotSummary></div> : null;
-  if (activeMode === "overview") return <KqShopOverview data={data} loading={loading} refreshing={refreshing} error={error || loadError} now={liveNow} headingRef={heading} onRefresh={() => void load()} onPrepareStock={browseDemandLots} onViewSales={listingId => changeMode("dashboard", listingId)} onViewDemands={() => changeMode("demands")} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch} onOpenTreasury={onOpenTreasury} onOpenCulture={onOpenCulture} />;
+  if (activeMode === "overview") return <KqShopOverview data={data} loading={loading} refreshing={refreshing} error={error || loadError} now={liveNow} headingRef={heading} onRefresh={() => void load()} onPrepareStock={browseDemandLots} onViewSales={listingId => changeMode("dashboard", listingId)} onViewDemands={() => changeMode("demands")} onOpenBusiness={onOpenBusiness} onOpenProspecting={onOpenProspecting} onOpenMerch={onOpenMerch} onOpenTreasury={onOpenTreasury} onOpenCulture={onOpenCulture} />;
   return <section className={styles.page} data-screen={screen} data-warehouse-extracts={workshop || undefined} data-commerce-flower={raw?.flowerId ?? stock?.flowerId} data-commerce-lot={raw || stock ? selectedId : undefined} data-commerce-missing-flower={missingRequestedLot ? initialFlowerId : undefined} data-commerce-missing-lot={missingRequestedLot ? initialLotId ?? selectedId : undefined}
     data-sylvain-target={workshop ? "processing" : "commerce"} data-sylvain-seen={!api.isTutorial && !loading && !refreshing && !error && !loadError && (raw || stock) ? workshop ? "processing" : "commerce" : undefined} tabIndex={-1}
     data-guide-sale-confirmed={saleComplete && typeof receipt.flowerId === "string" && receipt.flowerId.trim().length > 0
@@ -649,6 +658,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
     {!workshop && <h1 className="sr-only" ref={!sales || loading || !data ? heading : undefined} data-commerce-view-heading={!sales || loading || !data || undefined} tabIndex={-1}>{demands ? "Demandes du moment" : dashboard ? "Mon stock en vente" : "Vendre"}</h1>}
     {!workshop && mode === undefined ? <nav className={styles.standaloneNav} aria-label="Mon commerce"><button type="button" aria-pressed={demands} onClick={() => changeMode("demands")}>Demandes du moment</button><button type="button" aria-pressed={sales} onClick={() => changeMode("sales")}>Vendre</button><button type="button" aria-pressed={dashboard} onClick={() => changeMode("dashboard")}>Mon stock en vente</button>{onOpenBusiness ? <button type="button" onClick={onOpenBusiness}>Développer</button> : null}</nav> : null}
     {(error || loadError) && !confirmation ? <p className={styles.error} role="alert">{error || loadError} <button onClick={() => void load()}>Actualiser</button></p> : null}
+    {!workshop && dashboard && receipt?.readyAt && Number.isFinite(Date.parse(receipt.readyAt)) && (!liveNow || liveNow < Date.parse(receipt.readyAt)) ? <p role="status" data-commerce-pack-reserved>Stock réservé · conditionnement en cours. Fin prévue le {new Date(receipt.readyAt).toLocaleString("fr-FR", {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})} (heure réelle). Les paquets ne sont pas encore en vente.</p> : null}
     {!workshop && !confirmation && saleComplete ? <KqEarnedMission key={receipt?.stockId} /> : null}
     {unconfirmedOnline && !confirmation && !workshop ? <div role="status" className={styles.error} data-pending-shop-order>
       <p>La réponse de la boutique n’a pas été reçue. Vérifie la même demande pour éviter de racheter ou de publier deux fois.</p>
@@ -683,7 +693,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       {!dashboard ? <h2 id="commerce-step-title" ref={heading} data-commerce-view-heading tabIndex={-1} className={onlineScreen ? "sr-only" : undefined}>{title}</h2> : null}
       {sales && !workshop && !saleComplete && prospectedShopId && !contact ? <div data-commerce-target-shop>
         <p>{contactMissing ? "Cette boutique n’est pas disponible dans ton réseau. Aucun autre acheteur n’a été sélectionné."
-          : selectedContact?.served ? `${selectedContact.name} a déjà été livrée sur ce cycle.`
+          : selectedContact?.served ? `${selectedContact.name} : ${contactUnavailable(selectedContact)}.`
           : selectedContact ? `Destination : ${selectedContact.name} · ${selectedContact.city}. Choisis un lot de fleurs entières passé devant le jury.` : ""}</p>
         <button type="button" className={styles.back} onClick={() => setProspectedShopId("")}>Retirer la boutique du devis</button>
       </div> : null}
@@ -691,7 +701,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
       {!dashboard && !saleComplete && stock && (stock.processingReadyAt || stock.processingWork) ? <><KqCommerceWorkshopScene stock={stock} now={loadError ? undefined : liveNow} />{stock.processingWork?.status === "blocked" ? <div className={styles.actions}><button type="button" className={styles.primary} data-resume-processing disabled={busy || refreshing || !!loadError} onClick={() => void askProcessingWork()}>Reprendre la transformation <ArrowRight size={18} aria-hidden="true" /></button><button type="button" disabled={busy || refreshing} onClick={() => void load()}>Actualiser les heures</button></div> : null}</> : null}
       {!workshop && !dashboard && data.strength === "merchant" ? <p><Sparkles size={16} aria-hidden="true" /> Commercial · capacité en boutique +50 %. Le prix standard des fleurs entières reste identique. Le grossiste a un quota.</p> : null}
       {dashboard ? data.online ? !api.isTutorial && !workshop ? <KqShopWorkspace
-          initialListingId={initialListingId} listingChange={listingChange} data={data} now={liveNow} busy={busy || !!confirmation}
+          initialListingId={initialListingId} initialShowcase={initialShowcase} listingChange={listingChange} data={data} now={liveNow} busy={busy || !!confirmation}
           onAsk={ask} onOpenBusiness={onOpenBusiness} onOpenMerch={onOpenMerch}
           onOpenShop={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId, selectedId || undefined)}
           onPrepareStock={browseDemandLots} owner={owner} onSaveLabel={saveShopLabel} />
@@ -806,10 +816,10 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
             <div className={offerStyles.inputRow}><select id="kq-prospected-shop" value={contact?.id ?? ""} disabled={busy}
               onChange={event => { setProspectedShopId(event.target.value); setQuantity(null); }}>
               <option value="">{negotiate ? "Réseau général · 3 € TTC/g" : "Réseau général"}</option>{data.prospectedShops.map(shop => <option key={shop.id} value={shop.id}>
-                {shop.name} · {shop.city} · {shop.served ? "déjà livrée" : shopNetwork ? willingShopIds?.has(shop.id) ? `jusqu’à ${grams(Math.min(shop.capacityUnits, shopNetwork.maxUnits))}` : "indisponible à ce prix ou pour ce lot" : grams(shop.capacityUnits)}
+                {shop.name} · {shop.city} · {shop.served ? contactUnavailable(shop) : shopNetwork ? willingShopIds?.has(shop.id) ? `jusqu’à ${grams(Math.min(remainingContactUnits(shop), shopNetwork.maxUnits))}` : "indisponible à ce prix ou pour ce lot" : grams(remainingContactUnits(shop))}
               </option>)}
             </select></div>
-            {contact ? <p>{contact.profile} · {contact.city} · Minimum jury · {qualityScore(contact.minimumQuality)}. Qualité commerciale requise · 6,50/10. Le contact applique aussi son plafond de prix. Jusqu’à {grams(contact.capacityUnits)} par cycle, selon les commandes disponibles.</p> : null}
+            {contact ? <p>{contact.profile} · {contact.city} · Qualité actuelle minimale · {qualityScore(contact.minimumQuality)}. Qualité commerciale requise · 6,50/10. Le contact applique aussi son plafond de prix. Jusqu’à {grams(contact.capacityUnits)} par cycle, selon les commandes disponibles. {"remainingUnits" in contact && typeof contact.remainingUnits === "number" ? `Restant chez ce contact : ${grams(remainingContactUnits(contact))}.` : ""}</p> : null}
           </div> : null}
           {priceInvalid ? null : needsNamedBuyer ? <p data-sale-blocked>
             {shopNetwork?.interested.length ? "Choisis une boutique intéressée pour lui proposer ce prix." : "Aucune boutique disponible pour ce lot à ce prix. Ajuste ton prix ou choisis un autre circuit."}

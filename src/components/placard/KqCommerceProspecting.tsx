@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefCallback } from "react";
 import Link from "next/link";
 import { ChanvrierAvatar } from "../contest/ChanvrierAvatar";
+import { MapPin, Route, Users } from "lucide-react";
 import { getKqProspectedShops } from "@/lib/kanab-quest-prospected-shops";
 import { KqStaffPortrait } from "./KqStaffPortrait";
 import { KqStaffProspectingMap } from "./KqStaffProspectingMap";
@@ -18,6 +19,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
 }) {
   const [cityId, setCityId] = useState("rennes");
   const [actorId, setActorId] = useState("player");
+  const [selection, setSelection] = useState<{ requested?: string; pane?: "prepare" | "follow" | "contacts" }>({ requested: initialTourId });
   const controller = useKqStaffOperations("Prospection", undefined, { refreshTeamDay: true });
   const player = useKqSocialPlayer();
   const { snapshot, snapshotReceivedAt, prepare } = controller;
@@ -29,13 +31,16 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
   const selectedTourHeading = useRef<HTMLHeadingElement>(null);
   const focusedTour = useRef<string | null>(null);
   const hasSelectedTour = selectedTour.length > 0;
+  const inProgress = tours.some(tour => tour.status === "running");
+  const pane = (selection.requested === initialTourId ? selection.pane : undefined) ?? (initialTourId || inProgress ? "follow" : "prepare");
+  const selectPane = (next: typeof pane) => setSelection({ requested: initialTourId, pane: next });
   useEffect(() => {
-    if (!initialTourId || !hasSelectedTour || focusedTour.current === initialTourId) return;
+    if (!initialTourId || !hasSelectedTour || pane !== "follow" || focusedTour.current === initialTourId) return;
     const heading = selectedTourHeading.current;
     if (!heading) return;
     focusedTour.current = initialTourId;
     heading.focus();
-  }, [initialTourId, hasSelectedTour]);
+  }, [initialTourId, hasSelectedTour, pane]);
   // The commerce desk checks the exact eligibility and quota for each contact.
   const contacts = getKqProspectedShops(snapshot?.state.prospecting ?? {}, []);
   const [cityFilter, setCityFilter] = useState("");
@@ -47,6 +52,12 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
     </header>
     <KqStaffOperationsStatus controller={controller} label="Prospection" disabled={!!controller.pending} />
     {snapshot ? <>
+      <nav className={styles.panes} aria-label="Organiser la prospection">
+        <button type="button" className={retro.sectionSign} aria-current={pane === "prepare" ? "page" : undefined} onClick={() => selectPane("prepare")}><MapPin size={18} aria-hidden="true"/>Préparer</button>
+        <button type="button" className={retro.sectionSign} aria-current={pane === "follow" ? "page" : undefined} onClick={() => selectPane("follow")}><Route size={18} aria-hidden="true"/>{inProgress ? "Suivre · en cours" : "Suivre"}</button>
+        <button type="button" className={retro.sectionSign} aria-current={pane === "contacts" ? "page" : undefined} onClick={() => selectPane("contacts")}><Users size={18} aria-hidden="true"/>Contacts · {contacts.length}</button>
+      </nav>
+      {pane === "follow" ? <>
       {hasSelectedTour ? <section className={styles.register} aria-labelledby="selected-tour-heading" data-selected-tour={initialTourId}>
         <h3 id="selected-tour-heading" ref={selectedTourHeading} tabIndex={-1}>Bilan de ta tournée</h3>
         <KqStaffTaskList snapshot={snapshot} tasks={selectedTour} title="Rendez-vous et résultats" />
@@ -56,7 +67,9 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
         const employee = snapshot.state.employees.find(person => person.id === id);
         return employee ? <KqStaffPortrait person={employee} /> : null;
       }} />
-      <section aria-label="Nouvelle tournée" className={styles.booking}>
+      {tours.length ? <details className={styles.register} open><summary>Journal des sorties</summary><KqStaffTaskList snapshot={snapshot} tasks={tours} title="Rendez-vous et résultats" /></details> : <p>Aucune tournée enregistrée. Prépare une nouvelle sortie.</p>}
+      </> : null}
+      {pane === "prepare" ? <section aria-label="Nouvelle tournée" className={styles.booking}>
         <h3>Préparer une tournée</h3>
         <label className={styles.field}>Qui part ?
           <select value={selected?.id ?? "player"} onChange={event => setActorId(event.target.value)} disabled={disabled}>
@@ -68,9 +81,9 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
           disabled={disabled} prospecting={snapshot.state.prospecting} networkPartners={snapshot.context.shopPartners}
           tourPreview={{ baseChance: 0, cashCents: snapshot.cashCents, booking: { snapshot, employeeId: selected?.id ?? null, prepare, disabled } }} />
           : <p role="status">La réservation de tournées est temporairement indisponible.</p>}
-      </section>
-      <details className={styles.register}>
-        <summary>Contacts obtenus · {contacts.length}</summary>
+      </section> : null}
+      {pane === "contacts" ? <section className={styles.register} aria-label="Contacts obtenus">
+        <h3>Contacts obtenus · {contacts.length}</h3>
         {contacts.length ? <>
           {cities.length > 1 ? <label className={styles.field}>Ville<select value={cityFilter} onChange={event => setCityFilter(event.target.value)}>
             <option value="">Toutes les villes</option>{cities.map(city => <option key={city}>{city}</option>)}
@@ -80,8 +93,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
               : <Link className={retro.sectionSign} prefetch={false} href={`/arene/placard?view=market&section=sales&contact=${encodeURIComponent(shop.id)}`}>Proposer un lot</Link>}
           </li>)}</ul>
         </> : <p>Pas encore de contact. Un rendez-vous réussi peut ouvrir ta première boutique.</p>}
-      </details>
-      {tours.length ? <details className={styles.register}><summary>Journal des sorties</summary><KqStaffTaskList snapshot={snapshot} tasks={tours} title="Rendez-vous et résultats" /></details> : null}
+      </section> : null}
     </> : null}
     <KqStaffOperationsConfirmation controller={controller} />
   </section>;

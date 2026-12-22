@@ -1,4 +1,4 @@
-import { ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry, SphereGeometry } from "three";
+import { ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry } from "three";
 import type { Art } from "./interior-art";
 import { Assembly, CHARACTER_COLORS, characterMaterial } from "./village-character-art";
 import { createVillageLoicHead } from "./village-loic";
@@ -250,81 +250,46 @@ function parcel(a: Art, x: number, y: number, z: number, size: number) {
   a.torus(size * .15, .017, x + size * .12, y + size * .74, z, "earth", [0, -.3, -.4]);
 }
 
-function dryingBundle(a: Art, x: number, y: number, z: number, pigment: "leaf" | "gold" | "blue") {
-  a.rod([x, y + .41, z], [x, y, z], .026, "earth");
-  for (let n = 0; n < 9; n++) {
-    const dx = Math.cos(n * 2.4) * (.07 + n % 3 * .039);
-    const dz = Math.sin(n * 2.4) * .14;
-    const drop = .32 + n % 4 * .067;
-    a.rod([x, y, z], [x + dx, y - drop, z + dz], .024, "green");
-    for (const fraction of [.53, .74, .93]) {
-      const leaf = new SphereGeometry(1, 5, 4);
-      leaf.scale(.048, .118, .027);
-      a.add(leaf, pigment, [x + dx * fraction, y - drop * fraction, z + dz * fraction], [0, n * .58, Math.atan2(dx, drop) * 1.5]);
-    }
-  }
-  a.cylinder(.086, .046, x, y - .058, z, "honey");
-}
-
 function decorateMarket(a: Art) {
-  const shelfZ = -4.09, shelfX = -3.72;
-  a.box(3.14, 2.86, .1, shelfX, 1.52, shelfZ - .19, "darkTeal");
-  for (const dx of [-1.53, 0, 1.53]) a.box(.13, 2.93, .56, shelfX + dx, 1.53, shelfZ, "teal");
-  for (const y of [.23, .82, 1.41, 2, 2.59]) {
-    a.box(3.16,.11,.56,shelfX,y,shelfZ,"wood");
-    a.box(3.10,.038,.042,shelfX,y+.021,shelfZ+.286,"honey");
-    for(const slot of [-1.244,.086,1.311]) {
-      a.box(.209,.047,.015,shelfX+slot,y+.024,shelfZ+.316,"bronze");
-      a.box(.156,.025,.012,shelfX+slot,y+.023,shelfZ+.327,"paper");
+  // The commerce reads as a public shop at the front and a service garage behind.
+  // Back room concrete finish and a yellow parking bay under the combi.
+  a.box(11.8,.025,5.25,0,.026,-2.76,"stone");
+  for(let n=0;n<10;n++) a.box(.018,.006,5.19,-5.9+(n+1)*1.07,.043,-2.76,"slate");
+  for(let n=0;n<5;n++) a.box(11.75,.006,.02,0,.043,-5.33+n*1.04,"slate");
+  for(const x of [-4.75,-1.65]) a.box(.065,.01,4.35,x,.052,-2.85,"gold");
+  for(const z of [-5.03,-.67]) a.box(3.12,.01,.065,-3.2,.052,z,"gold");
+  // Shutter and garage frame, mounted to the actual rear wall.
+  a.box(3.8,3.05,.13,-3.2,1.53,-5.35,"slate");
+  a.frame(3.87,3.12,-3.2,1.56,-5.24,"darkTeal",.14);
+  for(let n=0;n<13;n++) a.box(3.52,.17,.035,-3.2,.25+n*.215,-5.235,"steel",[0,0,0],.78+n%3*.08);
+  a.box(.65,.12,.08,-3.2,.27,-5.19,"ink");
+  // Low dividing wall and archway: no closed partition blocking the camera's view.
+  for(const x of [-3.88,3.88]) {a.box(4.03,.82,.16,x,.44,-.36,"darkTeal");a.box(4.10,.12,.27,x,.90,-.36,"honey");}
+  for(const x of [-1.84,1.84]) {a.box(.24,2.4,.28,x,1.20,-.36,"wood");a.box(.31,.14,.34,x,2.40,-.36,"honey");}
+  a.box(3.85,.15,.25,0,2.52,-.36,"wood");
+  // Front: shop display cabinets along the left wall, packed with jars and packages.
+  const shelfX=-5.66;
+  for(const z of [1.01,3.59]) {
+    a.box(.14,2.72,2.25,shelfX,1.42,z,"darkTeal");
+    for(const dz of [-1.1,1.1])a.box(.61,2.83,.13,shelfX+.23,1.46,z+dz,"teal");
+    for(const y of [.29,.88,1.47,2.06,2.65]){
+      a.box(.64,.10,2.28,shelfX+.25,y,z,"honey");
+      for(let i=0;i<5;i++){const dz=(i-2)*.40;if(i%3===0) parcel(a,shelfX+.34,y+.055,z+dz,.26);else jar(a,shelfX+.34,y+.055,z+dz,i%2?"gold":"leaf");}
     }
-    for (let i = 0; i < 7; i++) {
-      const x = shelfX + (i - 3) * .382 + (i >= 3 ? .17 : 0);
-      if (i % 3 === 2 && y < 1.5) parcel(a, x, y + .055, shelfZ, .29);
-      else jar(a, x, y + .054, shelfZ + .06, i % 3 === 1 ? "gold" : i % 3 === 2 ? "leaf" : "green");
-    }
   }
-  a.box(3.77, .16, .62, 3.25, 3.21, -4.07, "darkTeal", [.18, 0, 0]);
-  for (let i = 0; i < 6; i++) {
-    const x = 1.68 + i * .63;
-    silhouette(a, [[-.32, .08], [.32, .08], [.32, -.035], [.26, -.105], [.14, -.16], [0, -.18], [-.14, -.16], [-.26, -.105], [-.32, -.035]], x, 3.11, -3.751, "darkTeal");
-  }
-  a.rod([1.37, 3.28, -3.75], [5.11, 3.28, -3.75], .06, "honey");
-  a.box(2.6, .16, .19, -.58, 3.47, -3.87, "wood");
-  for (const [i, color] of (["leaf", "blue", "gold", "leaf"] as const).entries()) {
-    const x = -1.77 + i*.55, y = 3.04 - i%2*.14;
-    if (i === 3) dryingBundle(a.pivot("market-herbs", [x,y+.41,-3.82]),0,-.41,0,color);
-    else dryingBundle(a,x,y,-3.82,color);
-  }
-  a.rod([-.92, 3.53, -4.41], [-.92, 3.44, -2.87], .098, "wood");
-  a.rod([-.92, 3.13, -4.38], [-.92, 3.44, -3.76], .082, "wood");
-  a.rod([-.92, 3.44, -2.92], [-.92, 3.17, -2.92], .042, "ink");
-  lamp(a, -.92, 2.96, -2.92, "honey");
-  loic(a, -3.02, -2.68, "parcel");
-
-  const pressX = .05, pressZ = -3.09;
-  for (const x of [pressX - .66, pressX + .66]) {
-    a.box(.16, .77, .15, x, .39, pressZ - .36, "wood");
-    a.box(.16, .77, .15, x, .39, pressZ + .36, "wood");
-    a.cylinder(.071, .67, x, 1.44, pressZ, "steel");
-  }
-  a.box(1.65, .14, 1, pressX, .82, pressZ, "honey");
-  a.box(1.43, .24, .82, pressX, 1.01, pressZ, "teal");
-  a.box(.98, .13, .62, pressX, 1.17, pressZ, "steel");
-  a.box(.94, .15, .62, pressX, 1.61, pressZ, "steel");
-  a.box(1.49, .3, .67, pressX, 1.84, pressZ, "teal");
-  a.cylinder(.33, .1, pressX, 1.92, pressZ + .35, "darkTeal", .33, [Math.PI / 2, 0, 0]);
-  a.cylinder(.263, .038, pressX, 1.92, pressZ + .415, "paper", .263, [Math.PI / 2, 0, 0]);
-  for (const [dx, dy] of [[-.17, 0], [-.135, .11], [0, .172], [.135, .11], [.17, 0]]) a.sphere(.02, pressX + dx, 1.92 + dy, pressZ + .438, "ink");
-  a.rod([pressX, 1.89, pressZ + .442], [pressX + .115, 2.05, pressZ + .442], .032, "ink");
-
-  // Order desk alcove and packing area leave the central aisle open from the threshold.
-  a.box(.13, .72, .58, -4.08, .47, 1.52, "earth");
-  a.box(.53, .12, .61, -3.83, .56, 1.52, "wood");
-  crate(a, 3.49, 0, 2.81, 1.37, .83);
-  for (const x of [3.1, 3.51, 3.92]) parcel(a, x, .086, 2.8, .38);
-  parcel(a, 4.47, 0, 2.44, .66);
-  parcel(a, 4.46, .48, 2.44, .48);
-  flowers(a, -3.95, 0, 3.25, "gold", 1.25);
+  // Front customer aisle: warm tiled runner and a welcome rug.
+  a.box(2.30,.014,4.79,.15,.024,2.43,"velvet");
+  for(const x of [-.88,1.18])a.box(.045,.008,4.62,x,.032,2.43,"gold");
+  for(const z of [.25,4.55])a.box(1.95,.008,.045,.15,.033,z,"honey");
+  for(const x of [-3.4,3.3]) {a.rod([x,3.80,-.51],[x,3.48,.46],.075,"wood");lamp(a,x,3.31,.46,"honey");}
+  // Right side of shop: a little open shelf with display parcels and a lamp.
+  a.box(.69,1.9,1.62,5.48,1.0,1.63,"darkTeal");for(const y of [.38,.95,1.52]){a.box(.71,.09,1.65,5.45,y,1.63,"honey");for(const dz of [-.55,0,.55])jar(a,5.30,y+.05,1.63+dz,dz===0?"leaf":"gold");}
+  flowers(a,5.34,0,4.17,"gold",.9);
+  // Decorative garage supplies outside the vehicle footprint.
+  crate(a,-5.33,0,-.93,.62,.56);parcel(a,-5.34,.08,-.93,.40);
+  a.box(.54,1.64,.7,-5.58,.85,-3.62,"darkTeal");for(const y of [.40,.78,1.14,1.50])a.box(.035,.045,.37,-5.26,y,-3.62,"gold");
+  // Display a store host at the checkout, not in the vehicle aisle.
+  loic(a, 3.25, 1.22, "parcel");
 }
 
 export function furnishMarket(a: Art, room: "market" | "shop") {
@@ -348,7 +313,118 @@ function counter(a: Art, w: number, d: number, pigment: "darkTeal" | "teal" | "w
 }
 
 export function furnishMarketStation(a: Art, objectId: string, w: number, d: number): boolean {
-  if (objectId === "sales") {
+  if (objectId === "commerce-prospect") {
+    // Hand-built miniature based on the game's existing illustrated rural utility van:
+    // pale mustard corrugated steel, green rounded roof, sloping cab and vertical grille.
+    const vw=w*.81, vd=d*.91, f=vd*.49;
+    const body = new Shape();
+    body.moveTo(-vd*.46,.39);body.lineTo(f-.03,.39);body.lineTo(f,.93);
+    body.lineTo(vd*.36,1.58);body.quadraticCurveTo(vd*.32,1.67,vd*.25,1.70);
+    body.lineTo(-vd*.45,1.70);body.quadraticCurveTo(-vd*.49,1.50,-vd*.49,1.19);body.closePath();
+    a.add(new ExtrudeGeometry(body,{depth:vw*.87,bevelEnabled:true,bevelThickness:.065,bevelSize:.045,bevelSegments:2,steps:1}),"marketVanCream",[vw*.435,0,0],[0,-Math.PI/2,0]);
+    // The soft arched green roof continues over the cab, instead of a separate white camper cap.
+    const roof = new Shape();
+    roof.moveTo(-vw*.47,1.66);roof.quadraticCurveTo(-vw*.43,1.89,-vw*.14,1.97);
+    roof.quadraticCurveTo(0,2.0,vw*.14,1.97);roof.quadraticCurveTo(vw*.43,1.89,vw*.47,1.66);roof.closePath();
+    a.add(new ExtrudeGeometry(roof,{depth:vd*.80,bevelEnabled:true,bevelThickness:.09,bevelSize:.055,bevelSegments:3,steps:1}),"marketVanRoof",[0,0,-vd*.46]);
+    a.box(vw*.94,.034,vd*.79,0,1.67,-vd*.065,"marketVanRib");
+    const sx=vw*.465;
+    for(const sign of [-1,1]){
+      const outer=sign*(sx+.023);
+      // A solid rear cargo side, a single cab window, ribbed sheet metal and panel seams.
+      a.box(.035,.68,vd*.56,outer,1.27,-vd*.17,"marketVanCream");
+      for(const y of [.96,1.61]) a.box(.037,.022,vd*.57,outer+sign*.007,y,-vd*.17,"marketVanRib");
+      for(const z of [-vd*.45,vd*.11])a.box(.036,.67,.023,outer+sign*.007,1.28,z,"marketVanRib");
+      for(let i=0;i<8;i++){const y=.53+i*.062;a.box(.048,.023,vd*.54,outer,y,-vd*.175,"marketVanRib");a.box(.037,.011,vd*.53,outer+sign*.023,y+.014,-vd*.175,"marketVanCream");}
+      // Fluted door below a single side window.
+      for(let i=0;i<6;i++)a.box(.046,.021,vd*.21,outer,.59+i*.073,vd*.225,"marketVanRib");
+      a.bevelBox(.065,.48,vd*.20,.045,outer,1.38,vd*.225,"ink");
+      a.bevelBox(.070,.40,vd*.164,.035,outer+sign*.021,1.38,vd*.225,"slate");
+      a.box(.02,.30,.055,outer+sign*.057,1.40,vd*.27,"windowGlass",[.13,0,0]);
+      for(const z of [vd*.112,vd*.348])a.box(.037,.60,.024,outer,1.04,z,"marketVanRib");
+      a.box(.078,.039,.14,outer+sign*.04,1.04,vd*.19,"marketVanMetal");
+      a.rod([outer+sign*.023,1.25,vd*.33],[outer+sign*.20,1.37,vd*.40],.042,"marketVanMetal");
+      a.sphere(.105,outer+sign*.20,1.39,vd*.40,"marketVanMetal",[.55,1,.85]);
+      // Rounded wheel guards, dark rubber, yellow hubs capped with a muted metal hubcap.
+      for(const z of [-vd*.31,vd*.31]){
+        a.cylinder(.35,.25,sign*(sx+.005),.35,z,"ink",.35,[0,0,Math.PI/2]);
+        a.cylinder(.229,.264,sign*(sx+.014),.35,z,"marketVanCream",.229,[0,0,Math.PI/2]);
+        a.cylinder(.13,.28,sign*(sx+.018),.35,z,"marketVanMetal",.13,[0,0,Math.PI/2]);
+        for(let i=0;i<8;i++){const at=Math.PI*i/7;const z1=z+Math.cos(at)*.402,y1=.35+Math.sin(at)*.402;const at2=Math.PI*(i+1)/7;if(i<7)a.rod([outer+sign*.045,y1,z1],[outer+sign*.045,.35+Math.sin(at2)*.402,z+Math.cos(at2)*.402],.052,"marketVanRib");}
+      }
+    }
+    // Split, inclined windscreen with two wipers and a central divider.
+    const windZ=vd*.403, windY=1.38;
+    for(const x of [-vw*.207,vw*.207]){
+      a.bevelBox(vw*.40,.48,.085,.045,x,windY,windZ,"ink",[-.55,0,0]);
+      a.bevelBox(vw*.34,.40,.09,.04,x,windY+.004,windZ+.04,"slate",[-.55,0,0]);
+      a.rod([x-.20,1.28,windZ+.15],[x+.07,1.38,windZ+.09],.029,"ink");
+      a.rod([x+.12,1.28,windZ+.15],[x+.19,1.52,windZ+.01],.028,"windowGlass");
+    }
+    a.rod([0,1.14,windZ+.16],[0,1.63,windZ-.14],.072,"marketVanCream");
+    // Distinctive narrow vertical front grille, horizontal chevron slats, round lights.
+    a.bevelBox(vw*.44,.65,.13,.06,0,.76,f+.004,"marketVanRib");
+    a.bevelBox(vw*.35,.56,.14,.045,0,.76,f+.025,"ink");
+    for(let i=0;i<7;i++){const y=.53+i*.072;a.rod([-vw*.15,y+.018,f+.108],[0,y+.045,f+.109],.026,"marketVanCream");a.rod([0,y+.045,f+.109],[vw*.15,y+.018,f+.108],.026,"marketVanCream");}
+    for(const x of [-vw*.34,vw*.34]){
+      a.cylinder(.165,.102,x,.77,f+.018,"marketVanRib",.165,[Math.PI/2,0,0]);
+      a.cylinder(.133,.118,x,.77,f+.047,"marketVanCream",.133,[Math.PI/2,0,0]);
+      a.cylinder(.102,.13,x,.77,f+.066,"glass",.102,[Math.PI/2,0,0]);
+      a.cylinder(.055,.058,x,.53,f+.053,"gold",.055,[Math.PI/2,0,0]);
+      for(let i=0;i<4;i++)a.box(.30,.021,.046,x,.99+i*.05,f-.035-i*.016,"marketVanRib");
+    }
+    a.bevelBox(vw*.98,.13,.19,.05,0,.31,f+.13,"marketVanMetal");
+    a.bevelBox(vw*.89,.13,.18,.04,0,.31,-vd*.49-.09,"marketVanMetal");
+    a.box(.30,.10,.041,0,.40,f+.14,"paper");
+    // Rear double solid doors, vertical seam with matching corrugated lower panels.
+    for(const x of [-vw*.22,vw*.22]){a.box(vw*.40,.92,.07,x,1.03,-vd*.466,"marketVanCream");for(let i=0;i<8;i++)a.box(vw*.37,.022,.035,x,.59+i*.079,-vd*.51,"marketVanRib");}
+    a.box(.027,.91,.029,0,1.05,-vd*.518,"marketVanRib");
+    for(const x of [-vw*.37,vw*.37])a.box(.10,.18,.048,x,.65,-vd*.52,"red");
+  } else if (objectId === "commerce-studio") {
+    counter(a,w,d,"teal");
+    const rear=-d*.35;
+    a.bevelBox(w*.60,.83,.11,.04,0,1.44,rear,"paper");
+    a.box(w*.59,.025,d*.45,0,1.065,rear+d*.22,"paper");
+    jar(a, -.18,1.06,rear+d*.23,"leaf");jar(a,.18,1.06,rear+d*.23,"gold");
+    // Camera with lens on a low desktop tripod and two studio lights.
+    const cz=d*.27, cy=1.38;
+    for(const x of [-.16,.16]) a.rod([0,cy-.10,cz],[x,1.04,cz+.10],.038,"ink");
+    a.rod([0,cy-.10,cz],[0,1.04,cz-.15],.038,"ink");
+    a.bevelBox(.44,.28,.20,.034,0,cy,cz,"slate");a.cylinder(.14,.20,0,cy,cz-.18,"ink",.14,[Math.PI/2,0,0]);a.cylinder(.095,.021,0,cy,cz-.29,"glass",.095,[Math.PI/2,0,0]);
+    for(const x of [-w*.39,w*.39]) {a.rod([x,1.03,rear],[x,1.84,rear+.08],.055,"forgedIron");a.bevelBox(.28,.37,.11,.04,x,1.90,rear+.16,"slate",[.1,0,x<0?-.22:.22]);a.box(.23,.31,.02,x,1.90,rear+.23,"paper",[.1,0,x<0?-.22:.22]);}
+  } else if (objectId === "commerce-collections") {
+    counter(a,w,d,"wood");
+    a.box(.87,.10,.53,-w*.24,1.07,-d*.15,"slate");
+    a.box(.84,.29,.49,-w*.24,1.25,-d*.15,"darkTeal");
+    a.box(.63,.055,.38,-w*.24,1.43,-d*.15,"steel");a.rod([-w*.24,1.43,-d*.15],[-w*.24+.42,1.62,-d*.14],.06,"brass");
+    for(const [x,z,k] of [[.28,.17,.36],[.64,.18,.28],[.48,-.17,.42]]) parcel(a,x,1.015,z,k);
+    for(const off of [-.3,-.13,.04]) a.box(.33,.018,.25,-w*.10,1.044,d*.28+off,"paper");
+    a.box(.14,.013,.21,-w*.10,1.066,d*.28-.02,"teal");
+    a.rod([-w*.40,1.07,d*.28],[-w*.25,1.07,d*.28],.036,"gold");
+  } else if (objectId === "commerce-overview") {
+    counter(a,w,d,"teal");
+    a.frame(w*.60,.45,0,.48,d*.46,"honey",.06);
+    // Till and POS, receipt, packing bag and display bell. No row of office computers.
+    a.bevelBox(.72,.23,.53,.06,w*.17,1.16,-d*.13,"slate");
+    a.bevelBox(.70,.40,.13,.04,w*.17,1.48,-d*.18,"darkTeal",[-.16,0,0]);
+    a.box(.59,.31,.022,w*.17,1.48,-d*.18+.078,"windowGlass",[-.16,0,0]);
+    for(let i=0;i<4;i++) for(let j=0;j<3;j++)a.box(.085,.021,.065,w*.17+(i-1.5)*.11,1.29,-d*.13+(j-1)*.11,"paper");
+    a.box(.24,.045,.20,w*.17+.02,1.29,d*.16,"paper");
+    a.cylinder(.14,.08,-w*.22,1.06,d*.19,"brass");a.sphere(.06,-w*.22,1.15,d*.19,"gold",[1,.9,1]);
+    parcel(a,-w*.30,1.02,-d*.17,.47);
+  } else if (objectId === "commerce-boutique") {
+    // Broad merchandising counter with open, raised product stands rather than a desk.
+    counter(a,w,d,"darkTeal");
+    a.box(w*.89,.06,d*.81,0,1.05,0,"velvet");
+    a.bevelBox(w*.88,.12,d*.31,.025,0,1.29,-d*.27,"honey");
+    a.bevelBox(w*.88,.12,d*.35,.025,0,1.08,-d*.02,"wood");
+    for(let n=0;n<9;n++) {const x=(n-4)*w*.09;jar(a,x,1.36,-d*.27,n%3===0?"gold":n%3===1?"leaf":"green"); if(n%2===0)parcel(a,x,1.15,d*.24,.34);else jar(a,x,1.14,d*.22,"leaf");}
+    for(const x of [-w*.42,w*.42]){a.box(.10,.51,.10,x,1.28,-d*.34,"brass");a.box(.10,.51,.10,x,1.28,d*.30,"brass");}
+    a.rod([-w*.42,1.54,d*.30],[w*.42,1.54,d*.30],.04,"brass");
+    for(const x of [-w*.3,0,w*.3]){a.box(.40,.16,.031,x,.92,d*.51,"paper");for(let i=0;i<2;i++)a.box(.25,.023,.013,x,.95-i*.055,d*.53,"ink");}
+    // The countertop site preview has a single small catalog tablet on the end.
+    a.bevelBox(.43,.34,.09,.028,w*.41,1.30,-d*.1,"slate",[-.16,0,0]);a.box(.34,.24,.02,w*.41,1.30,-d*.1+.055,"paper",[-.16,0,0]);
+  } else if (objectId === "sales") {
     counter(a, w, d, "darkTeal");
     crate(a, -w * .275, 1.007, -.06, w * .36, d * .64);
     for (let i = 0; i < 3; i++) {

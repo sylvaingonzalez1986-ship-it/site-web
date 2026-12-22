@@ -140,7 +140,8 @@ export async function getKqStorageSnapshot(userId: string) {
   }
   // Older SQL snapshots omitted the origin. The staff snapshot uses the same rule.
   const businessStartedAt = stored.businessStartedAt === undefined ? staff?.context?.businessStartedAt : stored.businessStartedAt;
-  const cutover = staff?.context.gameClockCutoverAt ? Date.parse(staff.context.gameClockCutoverAt) : undefined;
+  const gameClockCutoverAt = stored.gameClockCutoverAt ?? staff?.context.gameClockCutoverAt;
+  const cutover = gameClockCutoverAt ? Date.parse(gameClockCutoverAt) : undefined;
   const production = staff?.state?.production;
   const staffPostHarvest = production?.lots.flatMap((lot): KqStaffPostHarvestLot[] => {
     if (!(lot.grams > 0) || lot.stage === "culture") return [];
@@ -153,7 +154,7 @@ export async function getKqStorageSnapshot(userId: string) {
       ...(lot.dryingClimate && lot.dryingStartedAt ? {dryingStartedAt:lot.dryingStartedAt} : {}),
       ...(job ? { workEndsAt: job.completesAt } : {}) }];
   });
-  return { ...storage, businessStartedAt, ...(staff ? { staffPostHarvest: staffPostHarvest ?? [] } : {}) };
+  return { ...storage, businessStartedAt, ...(gameClockCutoverAt ? { gameClockCutoverAt } : {}), ...(staff ? { staffPostHarvest: staffPostHarvest ?? [] } : {}) };
 }
 export async function handleKqStorageAction(userId: string, body: Record<string, unknown>) {
   uuid(userId);

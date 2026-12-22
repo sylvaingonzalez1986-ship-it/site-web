@@ -118,3 +118,8 @@
 .overview .primary {border-image:none;border:2px solid #122f2c;box-shadow:0 3px 0 #122f2c;color:#122f2c;background:var(--kq-brass,#edb641);border-radius:8px 4px 7px 5px}
 .overview .primary:active {transform:translateY(2px);box-shadow:0 1px 0 #122f2c}
 .overview .metric {border-image:none;border:0;border-left:3px solid #247569;background:#efe2bd}
+
+.gameClock { display:flex; align-items:center; gap:10px; min-width:0; border-top: 1px solid #17292338; border-bottom: 1px solid #17292338; padding: 9px 5px; }
+.gameClock > svg { flex-shrink:0; }
+.gameClock > span { display:grid; gap:3px; min-width:0; }
+.gameClock small { font-size:.72rem; line-height:1.35; }

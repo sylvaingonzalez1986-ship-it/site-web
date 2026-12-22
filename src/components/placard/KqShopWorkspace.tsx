@@ -24,17 +24,18 @@ type Ask = (title: string, description: string, body: Record<string, unknown>, c
 
 export function KqShopWorkspace({
   data, now, busy, onAsk, onPrepareStock, onOpenBusiness, onOpenMerch, onOpenShop, initialListingId,
-  listingChange, owner, onSaveLabel,
+  listingChange, owner, onSaveLabel, initialShowcase = false,
 }: {
   data: KqCommerceSnapshot; now?: number; busy: boolean; onAsk: Ask; onPrepareStock: () => void;
   onOpenBusiness?: () => void; onOpenMerch?: () => void; onOpenShop: () => void;
-  initialListingId?: string; listingChange?: KqListingChange | null; owner?: string | null;
+  initialListingId?: string; initialShowcase?: boolean; listingChange?: KqListingChange | null; owner?: string | null;
   onSaveLabel: (label: KqShopLabel, key: string) => Promise<void>;
 }) {
   const id = useId();
   // Preserve existing links to an individual offer, including links from Loïc and campaigns.
-  const [picked, setPicked] = useState<{ entry?: string; section: Section; listingId: string }>({ entry: initialListingId, section: "ventes", listingId: initialListingId ?? "" });
-  const current = picked.entry === initialListingId ? picked : { entry: initialListingId, section: "ventes" as const, listingId: initialListingId ?? "" };
+  const initialSection: Section = initialShowcase && !initialListingId ? "vitrine" : "ventes";
+  const [picked, setPicked] = useState<{ entry?: string; showcase: boolean; section: Section; listingId: string }>({ entry: initialListingId, showcase: initialShowcase, section: initialSection, listingId: initialListingId ?? "" });
+  const current = picked.entry === initialListingId && picked.showcase === initialShowcase ? picked : { entry: initialListingId, showcase: initialShowcase, section: initialSection, listingId: initialListingId ?? "" };
   const [campaignOpen, setCampaignOpen] = useState(false);
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
   const campaign = useRef<HTMLElement>(null);
@@ -42,7 +43,7 @@ export function KqShopWorkspace({
   if (!online) return null;
   const shop = data.business?.shop;
   function select(section: Section, listingId = current.listingId) {
-    setPicked({ entry: initialListingId, section, listingId });
+    setPicked({ entry: initialListingId, showcase: initialShowcase, section, listingId });
   }
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const next = event.key === "ArrowRight" ? (index + 1) % sections.length : event.key === "ArrowLeft" ? (index + sections.length - 1) % sections.length : event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : -1;

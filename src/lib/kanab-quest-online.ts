@@ -68,14 +68,21 @@ export type KqOnlineSale = {
   feesCents: number; packagingCostCents: number; satisfaction: number;
 };
 export type KqOnlineMarketingCampaign = { version?: 1; id: string; code: KqOnlineMarketingCode; angle: KqOnlineMarketingAngle; startedAt: string; endsAt: string } | KqMarketingCampaignActive;
+export type KqOnlineWorkOrder = {
+  id: string; kind: "pack" | "studio" | "merch"; listingId?: string; target?: string;
+  quantity?: number; level?: number; startedAt: string; readyAt: string;
+};
 export type KqOnlineSnapshot = {
   version: 1; serverNow: string; settledUntil: string;
+  workVersion?: 1 | null;
+  /** Already-paid work awaiting the server deadline. Never inferred from local timers. */
+  workOrders?: KqOnlineWorkOrder[];
   site: { tier: KqOnlineSiteTier; maxLevel?: number; createdAt: string | null; active: boolean; feePercent: number; paidUntil: string | null; renew: boolean };
   upgrades: Record<KqOnlineUpgradeCode, boolean>; confidence: number; followers: number;
   packaging: Array<{ code: KqOnlinePackagingCode; quantity: number; unitCostCents: number }>;
   listings: KqOnlineListing[];
   labelAlbum?: KqShopLabel[];
-  marketing: { version?: 2; active: KqOnlineMarketingCampaign | null; completedCodes: string[]; cooldowns: Record<string, string>;
+  marketing: { version?: 2; fitVersion?: 1; active: KqOnlineMarketingCampaign | null; completedCodes: string[]; cooldowns: Record<string, string>;
     history?: Array<KqOnlineMarketingCampaign & { completedAt: string }> };
   stats: { visitors: number; orders: number; revenueCents: number; netRevenueCents: number; feesCents: number; packagingCostCents: number; soldGrams: number };
   recentSales: KqOnlineSale[];
@@ -225,7 +232,7 @@ export function estimateKqOnlineOffer(input: {
   const allowed = validPrice && quality >= 5.8 && input.online.site.active && (!packaging.requiresBranding || input.online.upgrades.branding);
   const v2Live = campaign?.version === 2 && Date.parse(campaign.launchesAt) <= at && at < Date.parse(campaign.endsAt);
   const organicAudience = campaign?.version === 2 ? visitorsPerDay - (v2Live ? campaign.visitorsPerDay : 0) : visitorsPerDay;
-  const targetedAudience = v2Live && campaign.listingId === input.listingId ? campaign.visitorsPerDay * getKqMarketingFit(campaign.angle, quality, priceRatio) : 0;
+  const targetedAudience = v2Live && campaign.listingId === input.listingId ? campaign.visitorsPerDay * getKqMarketingFit(campaign.angle, quality, priceRatio, campaign.fitVersion) : 0;
   const audienceShare = campaign?.version === 2 ? organicAudience / competing + targetedAudience : matchedAudience / competing;
   const ordersPerDay = allowed ? audienceShare * conversion * getKqOnlinePriceAcceptance(priceRatio) * qualityInterest * 5 / input.formatGrams : 0;
   const feeCents = validPrice ? Math.round(input.packetPriceCents * KQ_ONLINE_FEE_PERCENT / 100) : 0;
@@ -251,7 +258,7 @@ export function createKqOnlinePreview(nowMs: number): KqOnlineSnapshot {
     upgrades: { photography: false, branding: false }, confidence: 60, followers: 0,
     studio: { version: 1, levels: { photography: 0, branding: 0, editorial: 0 }, style: "craft" },
     packaging: KQ_ONLINE_PACKAGING.map(item => ({ code: item.code, quantity: 0, unitCostCents: item.unitCostCents })), listings: [],
-    marketing: { version: 2, active: null, completedCodes: [], cooldowns: {}, history: [] },
+    marketing: { version: 2, fitVersion: 1, active: null, completedCodes: [], cooldowns: {}, history: [] },
     stats: { visitors: 0, orders: 0, revenueCents: 0, netRevenueCents: 0, feesCents: 0, packagingCostCents: 0, soldGrams: 0 }, recentSales: [],
     merch: { version: 1, modules: [], inventory: [], stats: { unitsSold: 0, revenueCents: 0, netRevenueCents: 0, feesCents: 0, stockCostCents: 0, costOfGoodsSoldCents: 0, moduleCostCents: 0 }, recentSales: [] },
   };

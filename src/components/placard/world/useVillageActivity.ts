@@ -11,10 +11,12 @@ export type VillageSnapshot = { activeRun: boolean; cashCents: number; readyLotC
 type ActivitySource = { api: ReturnType<typeof useKqTutorialApi>; tent: number };
 type ActivityResult = { source: ActivitySource; snapshot: VillageSnapshot | null; clock: VillageClockAnchor | null; status: "ready" | "error" | "signed-out" };
 
-function readClock(value: { startedAt?: unknown; serverNow?: unknown } | null | undefined, simulated: boolean, receivedAtMs: number): VillageClockAnchor | null {
+function readClock(value: { startedAt?: unknown; serverNow?: unknown; gameClockCutoverAt?: unknown } | null | undefined, simulated: boolean, receivedAtMs: number): VillageClockAnchor | null {
   if (typeof value?.startedAt !== "string" || typeof value.serverNow !== "string" || !Number.isFinite(Date.parse(value.startedAt))) return null;
   const serverNowMs = Date.parse(value.serverNow);
-  return Number.isFinite(serverNowMs) ? { startedAt: value.startedAt, serverNowMs, receivedAtMs, simulated } : null;
+  const cutoverMs = typeof value.gameClockCutoverAt === "string" ? Date.parse(value.gameClockCutoverAt) : undefined;
+  if (value.gameClockCutoverAt != null && (cutoverMs === undefined || !Number.isFinite(cutoverMs))) return null;
+  return Number.isFinite(serverNowMs) ? { startedAt: value.startedAt, serverNowMs, receivedAtMs, simulated, ...(cutoverMs !== undefined ? { cutoverMs } : {}) } : null;
 }
 
 export function useVillageActivity() {

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { getVillageCalendar, getVillageCalendarPreview, VILLAGE_GAME_MINUTE_MS, type VillageCalendar } from "./village-calendar";
+import { getVillageCalendar, getVillageCalendarPreview, getVillageNextMinuteAt, type VillageCalendar } from "./village-calendar";
 
 export type VillageClockAnchor = {
   startedAt: string;
   serverNowMs: number;
   receivedAtMs: number;
   simulated: boolean;
+  cutoverMs?: number;
 };
 
 function subscribePreview(listener: () => void) {
@@ -37,8 +38,9 @@ export function useVillageCalendar(clock: VillageClockAnchor | null): VillageCal
       schedule(elapsedMs);
     };
     const schedule = (elapsedMs: number) => {
-      const gameElapsedMs = Math.max(0, clock.serverNowMs + elapsedMs - Date.parse(clock.startedAt));
-      timer = setTimeout(tick, Math.ceil(VILLAGE_GAME_MINUTE_MS - gameElapsedMs % VILLAGE_GAME_MINUTE_MS));
+      const now = clock.serverNowMs + elapsedMs;
+      const deadline = getVillageNextMinuteAt(clock.startedAt, now, clock.cutoverMs);
+      if (deadline !== null) timer = setTimeout(tick, Math.max(1, Math.ceil(deadline - now)));
     };
     const sync = () => {
       clearTimeout(timer);
@@ -55,5 +57,5 @@ export function useVillageCalendar(clock: VillageClockAnchor | null): VillageCal
   }, [clock, preview]);
 
   const elapsedMs = sample?.clock === clock ? sample.elapsedMs : 0;
-  return useMemo(() => preview ?? (clock ? getVillageCalendar(clock.startedAt, clock.serverNowMs + elapsedMs) : null), [clock, elapsedMs, preview]);
+  return useMemo(() => preview ?? (clock ? getVillageCalendar(clock.startedAt, clock.serverNowMs + elapsedMs, clock.cutoverMs) : null), [clock, elapsedMs, preview]);
 }

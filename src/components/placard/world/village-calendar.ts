@@ -1,5 +1,6 @@
 import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
 import { getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
+import { kqGameDeadlineMs, kqGameElapsedMs } from "@/lib/kanab-quest-game-clock";
 
 const MINUTES_PER_DAY = 24 * 60;
 export const VILLAGE_GAME_MINUTE_MS = KQ_GAME_DAY_MS / MINUTES_PER_DAY;
@@ -34,10 +35,18 @@ function describeDay(date: ReturnType<typeof getKqFarmDate>, elapsedTodayMs: num
     landscapeMonth: date.month - 1 + (date.dayOfMonth - 1) / monthLength };
 }
 
-export function getVillageCalendar(startedAt: string, nowMs: number): VillageCalendar | null {
+export function getVillageCalendar(startedAt: string, nowMs: number, cutoverMs?: number): VillageCalendar | null {
   const origin = Date.parse(startedAt);
   if (!Number.isFinite(origin) || !Number.isFinite(nowMs)) return null;
-  return describeDay(getKqFarmDate(startedAt, nowMs), Math.max(0, nowMs - origin) % KQ_GAME_DAY_MS);
+  return describeDay(getKqFarmDate(startedAt, nowMs, cutoverMs), kqGameElapsedMs(origin, nowMs, cutoverMs) % KQ_GAME_DAY_MS);
+}
+
+/** Schedule the next whole game minute on the same continuous clock, including the cutover. */
+export function getVillageNextMinuteAt(startedAt: string, nowMs: number, cutoverMs?: number): number | null {
+  const origin = Date.parse(startedAt);
+  if (!Number.isFinite(origin) || !Number.isFinite(nowMs)) return null;
+  const next = (Math.floor(kqGameElapsedMs(origin, nowMs, cutoverMs) / VILLAGE_GAME_MINUTE_MS) + 1) * VILLAGE_GAME_MINUTE_MS;
+  return kqGameDeadlineMs(origin, next, cutoverMs);
 }
 
 export function getVillageCalendarPreview(search: string): VillageCalendar | null {
