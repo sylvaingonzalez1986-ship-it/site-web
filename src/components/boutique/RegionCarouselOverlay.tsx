@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import styles from "./RegionMarket.module.css";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { ShopCardOrigin } from "@/components/ProductCard";
 import { ProducerTcgCard } from "@/components/boutique/ProducerTcgCard";
@@ -177,8 +179,11 @@ export function RegionCarouselOverlay({
   }, []);
 
   const regionLabel = FRENCH_REGION_LABELS[region];
-  return (
-    <>
+  // The fixed navigation is above the main content's stacking context.
+  // Mount the mobile dialog outside it so its close button remains reachable.
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className={styles.showcase} data-ui-commerce="region-showcase">
       <div
         className="region-carousel-overlay"
         data-shop-scroll-container
@@ -291,6 +296,7 @@ export function RegionCarouselOverlay({
         onClose={() => onSelectProducer(null)}
         onSelectProducer={onSelectProducer}
       />
-    </>
+    </div>,
+    document.body,
   );
 }

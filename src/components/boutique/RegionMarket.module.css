@@ -77,6 +77,9 @@
   .map :global(.region-domtom-shape) { position: absolute; right: 8px; top: 10px; width: 22px; }
   .map :global(.region-domtom-card:last-child) { grid-column: 1 / -1; }
   .showcase :global(.region-carousel-overlay) { display: flex; position: fixed; inset: 0; z-index: 450; align-items: flex-start; overflow-y: auto; padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  .showcase :global(.region-carousel-overlay__backdrop) { position: fixed; }
+  .showcase :global(.region-carousel-overlay__stage) .productResults > label { color: var(--market-paper); }
+  .showcase :global(.region-carousel-overlay__stage) .productResults > label select { color: var(--market-dark); }
   .showcase :global(.region-carousel-overlay__stage) { flex-shrink: 0; margin-block: auto; }
   .showcase :global(.region-carousel-overlay__stage) .productResults h4 { color: var(--market-paper); }
   .showcase :global(.region-carousel-overlay__stage .region-showcase-grid) { width: 100%; }
