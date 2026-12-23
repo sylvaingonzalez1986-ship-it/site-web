@@ -8,10 +8,6 @@ import { PackOpeningFlowModal } from "@/components/account/PackOpeningFlowModal"
 import { PioneerPackReward } from "@/components/account/PioneerPackReward";
 import { BotteAlbumCollection } from "@/components/account/BotteAlbumCollection";
 import { QuantitySelector } from "@/components/QuantitySelector";
-import { AlbumPage } from "@/components/lottery/AlbumPage";
-import { AlbumPager } from "@/components/lottery/AlbumPager";
-import { AlbumShell } from "@/components/lottery/AlbumShell";
-import { CardDetailModal } from "@/components/lottery/CardDetailModal";
 import { DuplicateBurnDrawer } from "@/components/lottery/DuplicateBurnDrawer";
 import { PageRewardDrawer } from "@/components/lottery/PageRewardDrawer";
 import { useLotteryExperience } from "@/hooks/useLotteryExperience";
@@ -22,7 +18,6 @@ import {
   LOTTERY_POINTS_PACK_MAX_PER_PURCHASE,
 } from "@/lib/lottery-collection";
 import type {
-  LotteryCollectionCardSlot,
   LotteryDuplicateBurnChoice,
   LotteryCollectionPageRarity,
   LotteryCollectionPageState,
@@ -30,6 +25,7 @@ import type {
   LotteryTicket,
 } from "@/types/lottery";
 import albumStyles from "@/components/lottery/AlbumExperience.module.css";
+import { hasRewardChoice } from "@/components/lottery/AlbumBinder";
 import { AlbumArenaLobby, ALBUM_DESTINATIONS, type AlbumDestination } from "@/components/lottery/AlbumArenaLobby";
 import arenaStyles from "@/components/lottery/AlbumArena.module.css";
 import retroStyles from "@/components/contest/ArenaRetro.module.css";
@@ -121,6 +117,12 @@ function DuplicateManagerModal({
 }
 
 export function CollectionAlbumContent({ embedded = false, gameOpen }: CollectionAlbumContentProps) {
+  const { user, isAuthenticated } = useCart();
+  // An account change must also discard every open drawer and every prior selection.
+  return <AlbumSession key={isAuthenticated ? user?.id ?? "member" : "preview"} embedded={embedded} gameOpen={gameOpen} />;
+}
+
+function AlbumSession({ embedded, gameOpen }: Required<CollectionAlbumContentProps>) {
   const screenRef = useRef<HTMLDivElement>(null);
   const pendingScroll = useRef<AlbumScroll | null>(null);
   const subscribeToAlbumUrl = useCallback((notify: () => void) => {
@@ -143,11 +145,10 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
   }, []);
   const search = useSyncExternalStore(subscribeToAlbumUrl, readAlbumUrl, serverAlbumUrl);
   const { screen, collection, page: requestedPage } = readAlbumState(search);
-  const { isAuthenticated, authLoading } = useCart();
+  const { isAuthenticated, authLoading, user } = useCart();
   const {
     album,
     tickets,
-    config,
     loyalty,
     ticketsLoaded,
     ticketsReady,
@@ -161,9 +162,8 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
     burnDuplicates,
   } = useLotteryExperience();
 
-  const activePageIndex = Math.max(0, album?.pages.findIndex((page) => page.rarity === requestedPage) ?? 0);
   const navigateAlbum = (change: Partial<AlbumUrlState>, replace = false) => {
-    const next = { screen, collection, page: album?.pages[activePageIndex]?.rarity ?? "", ...change };
+    const next = { screen, collection, page: requestedPage, ...change };
     const url = new URL(window.location.href);
     for (const [key, value, fallback] of [
       ["albumScreen", next.screen, "lobby"],
@@ -189,12 +189,9 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
     pendingScroll.current = nextScroll;
     window.dispatchEvent(new Event(ALBUM_URL_EVENT));
   };
-  const setScreen = (value: "lobby" | AlbumDestination) => navigateAlbum({ screen: value });
+  const setScreen = (value: "lobby" | AlbumDestination) =>
+    navigateAlbum({ screen: value, collection: value === "lobby" ? "buddies" : collection });
   const setCollection = (value: "buddies" | "placard") => navigateAlbum({ collection: value });
-  const setActivePageIndex = (index: number, replace = false) => {
-    const page = album?.pages[Math.max(0, Math.min(index, album.pages.length - 1))];
-    if (page) navigateAlbum({ page: page.rarity }, replace);
-  };
   useEffect(() => {
     if (!album || !pendingScroll.current) return;
     const position = pendingScroll.current;
@@ -205,7 +202,6 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
     });
     return () => window.cancelAnimationFrame(frame);
   }, [search, album]);
-  const [selectedSlot, setSelectedSlot] = useState<LotteryCollectionCardSlot | null>(null);
   const [rewardDrawerPage, setRewardDrawerPage] = useState<LotteryCollectionPageState | null>(null);
   const [burnDrawerGroup, setBurnDrawerGroup] = useState<{
     page: LotteryCollectionPageState;
@@ -372,12 +368,17 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
     return null;
   }
 
-  const activePage = album.pages[activePageIndex] ?? album.pages[0];
-  if (!activePage) {
-    return null;
-  }
+  const isBook = screen === "lobby" || (screen === "cards" && collection === "buddies");
+  const showPioneers = () => {
+    const details = document.getElementById("pack-pionniers");
+    if (details instanceof HTMLDetailsElement) {
+      details.open = true;
+      details.querySelector("summary")?.focus({ preventScroll: true });
+      details.scrollIntoView({ block: "start" });
+    }
+  };
 
-  const claimablePages = album.pages.filter((page) => page.rewardStatus === "claimable");
+  const claimablePages = album.pages.filter(hasRewardChoice);
   const allBurnableGroups: BurnableAlbumGroup[] = album.pages.flatMap((page) => {
     if (!page.burnOffer) return [];
     return page.duplicateGroups
@@ -423,9 +424,14 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
 
   const buddiesAlbumBody = (
     <div ref={screenRef} tabIndex={-1} className={`${retroStyles.surface} ${arenaStyles.root}`} data-album-screen={screen} inert={isAlbumPreview}>
-      {screen === "lobby" ? <AlbumArenaLobby
-        packs={hasTicketData ? availableTickets.length : null} owned={album.summary.ownedUnique} total={album.summary.totalCards}
-        rewards={claimablePages.length} points={hasTicketData ? loyalty.spendablePoints : null}
+      {isBook ? <AlbumArenaLobby
+        album={album} requestedPage={requestedPage} embedded={embedded}
+        storageKey={`lcb:album:${user?.id ?? "preview"}:${album.collectionId || album.collectionCode}`}
+        packs={hasTicketData ? availableTickets.length : null}
+        points={hasTicketData ? loyalty.spendablePoints : null}
+        onPageChange={page => navigateAlbum({ page }, true)}
+        onPlacard={() => navigateAlbum({ screen: "cards", collection: "placard" })}
+        onClaim={setRewardDrawerPage} onPioneers={showPioneers}
         onNavigate={setScreen} welcome={welcome} notice={loadNotice}
       /> : <div className={arenaStyles.workspace}>
         <div className={arenaStyles.workspaceTop}>
@@ -442,32 +448,19 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
             <button data-ui-account="collection-tab" data-ui-shape="control" type="button" aria-pressed={collection === "placard"} onClick={() => setCollection("placard")}>Botte du Chanvrier & Héritages</button>
           </nav>}
           {screen === "cards" && collection === "placard" && <BotteAlbumCollection isAuthenticated={isAuthenticated} gameOpen={gameOpen} />}
-          {screen === "cards" && collection === "buddies" &&
-      <div className={albumStyles.collectionAnchor} aria-label="Mes cartes">
-        <AlbumShell
-          album={album}
-          embedded={embedded}
-          subtitle={config?.albumSubtitle}
-          seasonLabel={config?.seasonLabel}
-        >
-          <AlbumPager pages={album.pages} activeIndex={activePageIndex} isPreview={isAlbumPreview} onPageChange={setActivePageIndex} />
-          <AlbumPage
-            page={activePage}
-            isPreview={isAlbumPreview}
-            onSlotClick={setSelectedSlot}
-            onClaimClick={() => setRewardDrawerPage(activePage)}
-            onBurnClick={(group: LotteryDuplicateGroup) => setBurnDrawerGroup({ page: activePage, group })}
-          />
-        </AlbumShell>
-      </div>}
-
-      {screen === "boosters" && <>
-        <div className={arenaStyles.boosterActions}>
+      {screen === "boosters" && <div className={arenaStyles.boosterActions}>
           <span>{hasTicketData ? `${availableTickets.length} booster${availableTickets.length > 1 ? "s" : ""} disponible${availableTickets.length > 1 ? "s" : ""}` : "Packs indisponibles"}</span>
           {availableTickets.length > 0 && <button type="button" className={arenaStyles.primary} disabled={!ticketsReady || loading || acting} onClick={openAvailablePack}>Ouvrir un booster <ArrowUpRight aria-hidden="true" /></button>}
           {welcome}
-        </div>
-      </>}
+        </div>}
+          {screen === "rewards" && album.availableClaims.length > 0 && (
+            <section className={arenaStyles.rewardList} aria-label="Mes gains disponibles" data-album-available-rewards>
+              <h2>Mes gains disponibles</h2>
+              {album.availableClaims.map(({ claim, source }) => (
+                <p key={claim.id}><strong>{claim.reward.title}</strong> · {source === "duplicate_burn" ? "Recyclage" : "Rareté complète"}</p>
+              ))}
+            </section>
+          )}
       {screen !== "cards" && <section className={albumStyles.actionGrid} aria-label="Actions de l'album">
         {screen === "boosters" && <div data-ui-account="album-action" data-ui-shape="panel" className={albumStyles.actionCard}>
           <span>
@@ -500,12 +493,10 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
         {screen === "rewards" && <><button data-ui-account="album-action" data-ui-shape="control" data-ui-account-muted={claimablePages.length === 0}
           type="button"
           className={`${albumStyles.actionCard} ${claimablePages.length === 0 ? albumStyles.actionCardMuted : ""}`}
-          disabled={isAlbumPreview || claimablePages.length === 0}
+          disabled={acting || isAlbumPreview || claimablePages.length === 0}
           onClick={() => {
             const page = claimablePages[0];
             if (!page) return;
-            const pageIndex = album.pages.findIndex((candidate) => candidate.rarity === page.rarity);
-            if (pageIndex >= 0) setActivePageIndex(pageIndex, true);
             setRewardDrawerPage(page);
           }}
         >
@@ -514,10 +505,10 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
               <span className={albumStyles.actionIcon}><Gift aria-hidden="true" /></span>
               <strong className={albumStyles.actionValue}>{claimablePages.length}</strong>
             </span>
-            <h2>Récompenses</h2>
-            <p>{claimablePages.length > 0 ? "Une page complète attend ton choix." : "Complète une page pour débloquer son lot."}</p>
+            <h2>Lots à choisir</h2>
+            <p>{claimablePages.length > 0 ? "Une rareté complète attend ton choix." : "Complète une rareté pour débloquer son lot."}</p>
           </span>
-          <span className={albumStyles.actionLink}>Voir mes gains <ChevronRight aria-hidden="true" /></span>
+          {claimablePages.length > 0 && <span className={albumStyles.actionLink}>Choisir mon lot <ChevronRight aria-hidden="true" /></span>}
         </button>
 
         <button data-ui-account="album-action" data-ui-shape="control" data-ui-account-muted={allBurnableGroups.length === 0}
@@ -538,12 +529,26 @@ export function CollectionAlbumContent({ embedded = false, gameOpen }: Collectio
         </button>
         </>}
       </section>}
+          {screen === "rewards" && <section className={arenaStyles.rewardList} aria-label="Progression des récompenses">
+            {album.pages.map(page => {
+              const selected = page.rewardOptions.find(option => option.rewardDefinitionId === page.selectedRewardDefinitionId);
+              return <div key={page.rarity}>
+                <h2>{page.label} · {page.ownedUnique} / {page.totalSlots}</h2>
+                {page.rewardStatus === "claimed" ? <p>Lot réclamé{selected && ` · ${selected.title}`}</p> :
+                  hasRewardChoice(page) ?
+                    <button className={arenaStyles.primary} type="button" disabled={acting || isAlbumPreview}
+                      onClick={() => setRewardDrawerPage(page)}>Choisir ma récompense</button> :
+                    page.rewardStatus === "claimable" ? <p>Choix momentanément indisponible.</p> :
+                    page.rewardOptions.length > 0 && <p>À débloquer · {page.rewardOptions.map(option => option.title).join(" ou ")}</p>}
+                {page.burnOffer && <p>{page.burnOffer.duplicatesRequired} doublons identiques donnent droit à une réduction de {page.burnOffer.discountPercent} % ou à {page.burnOffer.giftWeightGrams} g offerts.</p>}
+              </div>;
+            })}
+          </section>}
         </div>
       </div>}
 
       {(screen === "lobby" || screen === "cards" || screen === "rewards") && <PioneerPackReward gameOpen={gameOpen} onClaimed={refreshAll} />}
 
-      {selectedSlot && <CardDetailModal slot={selectedSlot} onClose={() => setSelectedSlot(null)} />}
 
       {rewardDrawerPage && (
         <PageRewardDrawer

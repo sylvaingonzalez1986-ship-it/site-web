@@ -1,4 +1,9 @@
 {
+  "albumClasseur20261223": {
+    "livraison": "Classeur Buddies, index et histoires sans audio dans Mon album. Signets par compte. Les inventaires, soldes et gains restent ceux du serveur. Aucune migration.",
+    "verification": "Profils fictifs en Chromium. Achat unique, choix de lot, recyclage des seuls doublons et rechargement. Pannes de lecture des soldes et séparation de deux profils. Commandes dans ALBUM-ARENA-UI.md.",
+    "suite": "Confirmer le balayage et le retour à la fiche sur Safari iPhone physique."
+  },
   "auxiliairesAcces20261221": {
     "livraison": "Dans Mon bac → Habitants → Auxiliaires, l’entrée distingue la commande et le placement des auxiliaires vivants du matériel de prévention. Le catalogue indique le stock, le milieu de placement et une livraison confirmée lorsqu’elle est connue. Le focus revient à l’entrée après fermeture.",
     "integration": "Le catalogue, les commandes, les reçus et les règles de lâcher étaient déjà intégrés à la base d3b23ff. Interfaces et états seulement : aucun nouveau prix, aucune migration, aucun changement de sauvegarde.",

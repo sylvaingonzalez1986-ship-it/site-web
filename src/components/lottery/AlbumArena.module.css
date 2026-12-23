@@ -89,3 +89,11 @@
   .collectionNav button { flex: 1; padding-inline: .65rem; font-size: .75rem; }
   .topBar { margin-bottom: 18px; }
 }
+
+.root { padding-bottom: max(2rem, env(safe-area-inset-bottom)); background-color: #fff9eb; }
+.root [id='pack-pionniers'] { width: min(calc(100% - 24px), 540px); }
+.rewardList { margin: 1.5rem auto; max-width: 720px; }
+.rewardList > div { padding: 14px 0; border-top: 1px solid #003f3055; }
+.rewardList h2 { font: 900 1.45rem/1.1 var(--font-display), Impact, sans-serif; color: #003f30; text-transform: uppercase; }
+.rewardList p { font: 500 .9rem/1.5 var(--font-body), Arial, sans-serif; margin-top: 6px; }
+.rewardList button { margin-top: .5rem; }

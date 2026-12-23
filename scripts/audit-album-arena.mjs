@@ -15,18 +15,43 @@ const modules = {
     import '/src/app/site-ui-preview.css';import '/src/components/site-preview/quartier-commerce.css';import '/src/components/site-preview/quartier-account.css';
     import {SiteUiMaterials} from '/src/components/site-preview/SiteUiMaterials';
     import {CollectionAlbumContent} from '/src/components/account/CollectionAlbumClient';
-    import {LOTTERY_POINTS_PACK_COST} from '/src/lib/lottery-collection';
+    import {LOTTERY_POINTS_PACK_COST, LOTTERY_DUPLICATE_BURN_RULES} from '/src/lib/lottery-collection';
     import {RARITY_ORDER,rarityLabels} from '/src/lib/lottery-card-ui';
-    const params=new URLSearchParams(location.search),empty=params.has('empty');
+    import profiles from '/src/lib/kq-v8/profils.json';
+    const params=new URLSearchParams(location.search),empty=params.has('empty')||params.has('preview');
     const imageUrl='/app/lottery/tcg-card-back-sylvain-v2.webp';
     const reward={rewardDefinitionId:'reward-1',code:'reward',title:'Réduction de collection',description:'Une récompense de démonstration.',kind:'discount',imageUrl:'',discountPercent:10,customPayload:{},priority:1,isActive:true};
-    const pages=RARITY_ORDER.map((rarity,p)=>{
-      const owned=empty?0:p===0?8:3;
-      const slots=Array.from({length:8},(_,i)=>({slotIndex:i,cardDefinitionId:rarity+i,code:rarity+i,cardNumber:p*8+i+1,name:'Carte '+(p*8+i+1),rarity,imageUrl,description:'Carte de démonstration.',isOwned:i<owned,ownedCount:i<owned?i===0?11:1:0,burnableCount:i===0&&!empty?10:0,burnableInstanceIds:i===0&&!empty?Array.from({length:10},(_,j)=>rarity+'-copy-'+j):[]}));
-      return {rarity,pageNumber:p+1,label:rarityLabels[rarity],title:'Les '+rarityLabels[rarity],totalSlots:8,ownedUnique:owned,missingCount:8-owned,duplicateCopies:empty?0:10,completionPercent:owned/8*100,isComplete:owned===8,rewardStatus:owned===8?'claimable':'locked',rewardOptions:[reward],burnOffer:p<3?{duplicatesRequired:10,discountPercent:10,giftWeightGrams:2}:null,slots,duplicateGroups:empty?[]:[{...slots[0],duplicateCount:10}]};
-    });
-    const album={collectionId:'demo',collectionCode:'demo',collectionTitle:'Les Buddies',isActive:true,pageOrder:RARITY_ORDER,summary:{totalCards:40,ownedUnique:empty?0:20,totalOwnedCopies:empty?0:70,duplicateCopies:empty?0:50,completionPercent:empty?0:50,completedPages:empty?0:1,claimablePages:empty?0:1,availableClaims:0},pages,availableClaims:[],generatedAt:'2026-09-10'};
-    let tickets=empty?[]:[{id:'pack-1',ticketNumber:'DEMO-001',status:'available'}],points=empty?0:LOTTERY_POINTS_PACK_COST*3;
+    // Only the explicit reload scenario persists a fake server response. No auth or production data.
+    const saveKey=params.get('save');
+    const state=(saveKey&&JSON.parse(sessionStorage.getItem('mock-'+saveKey)))||{
+      tickets: Array.from({length:empty?0:params.has('large')?372:1},(_,i)=>({id:'pack-'+(i+1),ticketNumber:'DEMO-'+(i+1),status:'available'})),
+      points:empty?0:params.has('large')?1028:LOTTERY_POINTS_PACK_COST*3,
+      burned:false,claimed:false,
+    };
+    const persist=()=>{if(saveKey)sessionStorage.setItem('mock-'+saveKey,JSON.stringify(state));};
+    const tickets=state.tickets;
+    function collection(){
+      const pages=RARITY_ORDER.map((rarity,p)=>{
+        const slots=profiles.filter(x=>x.rarity===rarity).map(({id,name,buddieCode:code},i)=>{
+          const owned=!empty&&(![4,8,12,17,24,31,42,49].includes(id)||(params.has('complete')&&rarity==='common'));
+          const copies=owned&&id===20&&!state.burned?10:0;
+          return {slotIndex:i,cardDefinitionId:'demo-'+id,code,cardNumber:id,name,rarity,imageUrl,description:'Carte de démonstration.',isOwned:owned,
+            ownedCount:owned?1+copies:0,burnableCount:copies,burnableInstanceIds:Array.from({length:copies},(_,j)=>code+'-copy-'+j)};
+        });
+        const owned=slots.filter(s=>s.isOwned).length, total=slots.length;
+        const duplicateGroups=slots.filter(s=>s.burnableCount).map(s=>({...s,duplicateCount:s.burnableCount}));
+        return {rarity,pageNumber:p+1,label:rarityLabels[rarity],title:'Les '+rarityLabels[rarity],totalSlots:total,ownedUnique:owned,
+          missingCount:total-owned,duplicateCopies:duplicateGroups.length?10:0,completionPercent:owned/total*100,isComplete:owned===total,
+          rewardStatus:owned<total?'locked':rarity==='common'&&!state.claimed?'claimable':'claimed',
+          selectedRewardDefinitionId:rarity==='common'&&state.claimed?reward.rewardDefinitionId:null,
+          rewardOptions:[reward],burnOffer:LOTTERY_DUPLICATE_BURN_RULES[rarity]??null,slots,duplicateGroups};
+      });
+      const totalCards=profiles.length,ownedUnique=pages.reduce((n,p)=>n+p.ownedUnique,0),duplicateCopies=pages[0].duplicateCopies;
+      return {collectionId:'demo',collectionCode:'demo',collectionTitle:'Les Buddies',isActive:true,pageOrder:RARITY_ORDER,
+        summary:{totalCards,ownedUnique,totalOwnedCopies:ownedUnique+duplicateCopies,duplicateCopies,completionPercent:ownedUnique/totalCards*100,
+        completedPages:pages.filter(p=>p.isComplete).length,claimablePages:pages.filter(p=>p.rewardStatus==='claimable').length,availableClaims:state.claimed?1:0},
+        pages,availableClaims:state.claimed?[{source:'page_completion',sourceRarity:'common',claim:{id:'claim-1',reward}}]:[],generatedAt:'2026-09-10'};
+    }
     window.__writes=[];window.__failPack=params.has('packError');window.__ticketsFailure=params.get('ticketsFailure');
     const json=x=>new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}),realFetch=window.fetch.bind(window);
     window.fetch=async(url,init={})=>{
@@ -36,32 +61,34 @@ const modules = {
         await new Promise(r=>setTimeout(r,params.has('slow')?1800:80));
         if(window.__failPack){window.__failPack=false;return new Response(JSON.stringify({error:'Réseau momentanément indisponible. Réessaie.'}),{status:503});}
         const cards=RARITY_ORDER.map((rarity,i)=>({id:'reward-card-'+i,cardNumber:i+1,name:['La découverte','Reflet argenté','Pépite dorée','Éclat épique','Héritage légendaire'][i],rarity,imageUrl,ownedCount:i===1?2:1,isBonus:i===3,description:'Carte de démonstration.'}));
-        tickets[0].status='scratched';return json({ticketId:'pack-1',ticketNumber:'DEMO-001',scratchedAt:'2026-09-11',card:cards[0],cards,inventory:{totalCards:40,uniqueOwned:24,totalOwnedCopies:75,duplicateCopies:51,byRarity:{}},bonusPrize:{title:'Bonus de démonstration'}});
+        tickets[0].status='scratched';persist();return json({ticketId:'pack-1',ticketNumber:'DEMO-1',scratchedAt:'2026-09-11',card:cards[0],cards,inventory:collection().summary,bonusPrize:{title:'Bonus de démonstration'}});
       }
       if(url==='/api/account/welcome-pack')return json({eligible:params.has('welcome')});
-      if(url==='/api/public/collection-preview')return json({album});
+      if(url==='/api/account/pioneer-pack')return json({eligible:!empty,claimed:!empty,available:false,cashCents:500000});
+      if(url==='/api/public/collection-preview')return json({album:collection()});
       if(url==='/api/arena/placard/bootstrap')return json({collection:{cards:[]}});
-      if(url==='/api/account/collection')return json(album);
+      if(url==='/api/account/collection')return json(collection());
       if(url==='/api/account/tickets'){
-        if(init.method==='POST'){const {packCount}=JSON.parse(init.body);points-=packCount*LOTTERY_POINTS_PACK_COST;tickets.push({id:'pack-2',ticketNumber:'DEMO-002',status:'available'});return json({granted:packCount});}
+        if(init.method==='POST'){const {packCount}=JSON.parse(init.body);state.points-=packCount*LOTTERY_POINTS_PACK_COST;tickets.push({id:'pack-2',ticketNumber:'DEMO-2',status:'available'});persist();return json({granted:packCount});}
         if(window.__ticketsFailure==='network')throw new TypeError('fetch failed');
         if(window.__ticketsFailure==='http')return new Response(JSON.stringify({error:'Lecture des points et packs momentanément indisponible.'}),{status:503,headers:{'Content-Type':'application/json'}});
         if(window.__ticketsFailure==='malformed')return json({tickets});
-        return json({tickets,loyalty:{spendablePoints:points},config:{seasonLabel:'Saison 01',albumSubtitle:'Les cartes de ta collection, réunies au même endroit.'}});
+        return json({tickets,loyalty:{spendablePoints:state.points},config:{seasonLabel:'Saison 01',albumSubtitle:'Les cartes de ta collection, réunies au même endroit.'}});
       }
-      if(url==='/api/account/collection/claim'){pages[0].rewardStatus='claimed';return json({claim:{id:'claim-1'}});}
-      if(url==='/api/account/collection/burn'){pages[0].duplicateGroups=[];return json({claim:{id:'burn-1'}});}
-      return json({error:'Route absente de la démonstration'});
+      if(url==='/api/account/collection/claim'){state.claimed=true;persist();return json({claim:{id:'claim-1'}});}
+      if(url==='/api/account/collection/burn'){state.burned=true;persist();return json({claim:{id:'burn-1'}});}
+      throw new Error('Route absente de la démonstration : '+url);
     };
+
     createRoot(document.getElementById('root')).render(React.createElement(React.Fragment,null,React.createElement(SiteUiMaterials),React.createElement(CollectionAlbumContent,{gameOpen:true,embedded:params.has('embedded')})));`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return React.createElement('img',{...props,src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}});}`,
-  'next/link': `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,...props}){return React.createElement('a',props);}`,
+  'next/link': `import React from 'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,onNavigate,...props}){return React.createElement('a',props);}`,
   'next/navigation': `export const useRouter=()=>({push:()=>{},refresh:()=>{},replace:()=>{}});export const usePathname=()=>'/profil/collection';export const useSearchParams=()=>new URLSearchParams();`,
-  '/src/context/CartContext.tsx': `export const useCart=()=>({isAuthenticated:!new URLSearchParams(location.search).has('preview'),authLoading:false});`,
+  '/src/context/CartContext.tsx': `export const useCart=()=>({isAuthenticated:!new URLSearchParams(location.search).has('preview'),authLoading:false,user:new URLSearchParams(location.search).has('preview')?null:{id:new URLSearchParams(location.search).get('save')||'album-demo'},refreshSession:async()=>{}});`,
 };
 const server = await createServer({
   root, configFile:false, envDir:false, cacheDir:resolve(output,'vite-cache'), publicDir:resolve(root,'public'),
-  optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','lucide-react']},
+  optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','lucide-react','gsap','next/dynamic']},
   resolve:{alias:{'@':resolve(root,'src')}},css:{postcss:{plugins:[tailwindcss({base:root})]}},
   plugins:[{
     name:'album-audit',enforce:'pre',
@@ -72,7 +99,7 @@ const server = await createServer({
     configureServer(vite){vite.middlewares.use((req,res,next)=>{
       if(req.url?.split('?')[0]!=='/')return next();
       res.setHeader('Content-Type','text/html; charset=utf-8');
-      res.end(`<!doctype html><html lang="fr" data-site-ui="quartier"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Album</title><style>@font-face{font-family:AuditDisplay;src:url('/src/app/fonts/BarlowCondensed-Latin-ExtraBold.woff2');font-weight:800}@font-face{font-family:AuditBody;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:AuditDisplay;--font-body:AuditBody;--font-sans:AuditBody}body{margin:0}</style><div id="root"></div><script type="module" src="/@id/__x00__album-entry"></script></html>`);
+      res.end(`<!doctype html><html lang="fr" data-site-ui="quartier"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Album</title><style>@font-face{font-family:AuditDisplay;src:url('/src/app/fonts/BarlowCondensed-Latin-ExtraBold.woff2');font-weight:800}@font-face{font-family:AuditDisplay;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:AuditBody;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:AuditDisplay;--font-body:AuditBody;--font-sans:AuditBody}body{margin:0}</style><div id="root"></div><script type="module" src="/@id/__x00__album-entry"></script></html>`);
     });},
   }],
   server:{host:'127.0.0.1',port:3197,strictPort:true,hmr:false,watch:{ignored:['**/output/**','**/.next/**']}},
@@ -80,11 +107,11 @@ const server = await createServer({
 let browser,page;const errors=[],results=[];
 try {
   await mkdir(output,{recursive:true});await server.listen();
-  browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,defaultViewport:{width:320,height:900,isMobile:true,hasTouch:true},userDataDir:resolve(output,'chrome-profile'),args:['--no-sandbox','--disable-gpu']});
-  page=await browser.newPage();page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(e.message));
+  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,defaultViewport:{width:320,height:900,isMobile:true,hasTouch:true},userDataDir:resolve(output,'chrome-profile'),args:['--no-sandbox','--disable-gpu']});
+  page=await browser.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
   await page.setRequestInterception(true);page.on('request',r=>{const u=new URL(r.url());if(u.protocol==='data:'||(u.hostname==='127.0.0.1'&&u.port==='3197'))void r.continue();else void r.abort();});
   const waitScreen=async(screen)=>{await page.waitForSelector(`[data-album-screen="${screen}"]`);await page.evaluate(()=>document.fonts.ready);};
-  const visit=async(query='',screen='lobby')=>{await page.goto('http://127.0.0.1:3197/'+query,{waitUntil:'networkidle0',timeout:90000});await waitScreen(screen);};
+  const visit=async(query='',screen='lobby')=>{await page.goto('http://127.0.0.1:3197/'+query,{waitUntil:'load',timeout:90000});await waitScreen(screen);};
   const writes=()=>page.evaluate(()=>window.__writes.length);
   const enter=async(mode)=>{
     const before=await writes();
@@ -108,6 +135,11 @@ try {
     assert.ok(await page.$eval(selector,node=>node===document.activeElement&&node.matches(':focus-visible')&&getComputedStyle(node).outlineStyle!=='none'),'keyboard focus stays visible');
   };
   const checkMaterials=async()=>{
+    // Read the finished colours, including when reduced motion compresses the opening transition.
+    await page.$eval('[data-album-screen]',async root=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      await Promise.allSettled(root.getAnimations().filter(a=>a.effect.getComputedTiming().endTime<1000).map(a=>a.finished));
+    });
     const materials=await page.evaluate(()=>{
       const root=document.querySelector('[data-album-screen]');
       const measure=node=>{
@@ -115,15 +147,12 @@ try {
         return {label:node.textContent.trim().slice(0,70),art:style.borderImageSource,slice:style.borderImageSlice,background:style.backgroundColor,
           border:style.borderTopColor,shadow:style.boxShadow,height:box.height};
       };
-      const controls=[...root.querySelectorAll('[data-album-return], [data-album-mode-button], nav[aria-label="Espaces de l’album"] button, [data-ui-shape="control"]')].filter(node=>node.getClientRects().length);
+      const controls=[...root.querySelectorAll('button[data-album-return], [data-album-tab], [data-album-mode-button], nav[aria-label="Espaces de l’album"] button, [data-ui-shape="control"]')].filter(node=>node.getClientRects().length);
       const panels=new Set(root.querySelectorAll('[data-ui-shape="panel"]'));
-      const overview=root.querySelector('[data-album-lobby] [role="meter"]')?.parentElement?.parentElement;
-      const pages=root.querySelector('[aria-label="Mes cartes"] > div > div:last-child');
-      if(overview)panels.add(overview);if(pages)panels.add(pages);
       return {background:getComputedStyle(root).backgroundColor,controls:controls.map(measure),panels:[...panels].filter(node=>node.getClientRects().length).map(measure),
         overflow:document.documentElement.scrollWidth>innerWidth+1};
     });
-    assert.equal(materials.background,'rgb(255, 241, 214)','the album uses its cream paper background');
+    assert.equal(materials.background,'rgb(255, 249, 235)','the album uses its cream paper background');
     assert.equal(materials.overflow,false);
     assert(materials.controls.length>=4,'navigation controls are present');
     for(const [kind,items] of [['control',materials.controls],['panel',materials.panels]])for(const item of items){
@@ -133,45 +162,130 @@ try {
       assert.equal(item.border,'rgba(0, 0, 0, 0)',`${kind} native border is transparent`);
       assert.equal(item.shadow,'none',`${kind} has no rectangular decorative shadow`);
     }
-    if(await page.$('[data-album-lobby], [data-album-screen="cards"], [data-album-screen="boosters"]'))assert(materials.panels.length>0,'content uses printed panels');
+    if(await page.$('[data-album-screen="boosters"]'))assert(materials.panels.length>0,'content uses printed panels');
     return materials;
   };
   const checkNavigation=async()=>{
     for(const mode of ['boosters','cards','rewards']){
       await visit(`?tab=collection&albumScreen=${mode}&albumPage=silver#album-test`,mode);
       assert.equal(await writes(),0);assert.equal(await page.$('[aria-label="Ouverture du booster"]'),null);
-      await page.reload({waitUntil:'networkidle0'});await waitScreen(mode);
-      await back();
-      let url=new URL(page.url());assert.equal(url.searchParams.get('albumScreen'),null);
-      assert.equal(url.searchParams.get('tab'),'collection');assert.equal(url.searchParams.get('albumPage'),'silver');assert.equal(url.hash,'#album-test');
-      await page.goBack();await waitScreen(mode);
-      await page.goForward();await waitScreen('lobby');
-      await enter(mode);assert.equal(await writes(),0);
-      url=new URL(page.url());assert.equal(url.searchParams.get('tab'),'collection');assert.equal(url.hash,'#album-test');
+      await page.reload({waitUntil:'domcontentloaded'});await waitScreen(mode);
+      if(mode==='cards'){
+        await page.waitForSelector('[data-album-sheet]:not([inert]) [data-album-slot="HH2026-010"]');
+        await enter('boosters');await page.goBack();await waitScreen('cards');
+      }else{
+        await back();
+        assert.equal(new URL(page.url()).searchParams.get('albumScreen'),null);
+        await page.goBack();await waitScreen(mode);
+        await page.goForward();await waitScreen('lobby');
+        await enter(mode);
+      }
+      const url=new URL(page.url());assert.equal(url.searchParams.get('tab'),'collection');assert.equal(url.searchParams.get('albumPage'),'silver');assert.equal(url.hash,'#album-test');assert.equal(await writes(),0);
     }
-    await visit('?embedded=1&tab=collection&albumCollection=placard&albumPage=silver#album-test');
+    await visit('?embedded=1&tab=collection&albumPage=silver#album-test');
     await page.evaluate(()=>history.replaceState({...history.state,albumAuditState:'preserved'},''));
-    await enter('cards');await page.waitForSelector('[aria-label="Progression Botte du Chanvrier"]');
-    await back();await enter('rewards');
-    const url=new URL(page.url());assert.equal(url.searchParams.get('albumCollection'),'placard');assert.equal(url.searchParams.get('albumPage'),'silver');
+    await enterPlacard();await back();await enter('rewards');
+    const url=new URL(page.url());assert.equal(url.searchParams.get('albumPage'),'silver');
     assert.equal(url.searchParams.get('embedded'),'1');assert.equal(url.searchParams.get('tab'),'collection');assert.equal(url.hash,'#album-test');
     assert.equal(await page.evaluate(()=>history.state.albumAuditState),'preserved');assert.equal(await writes(),0);
-    results.push({navigation:{singleClick:true,deepLinks:['boosters','cards','rewards'],reload:true,backForward:true,preservedQueryAndHash:true,preservedHistoryState:true,noWrites:true}});
+    await visit('?embedded=1&albumScreen=cards&albumCollection=placard','cards');
+    await page.waitForSelector('[aria-label="Progression Botte du Chanvrier"]');
+    assert.equal(await writes(),0);
+    results.push({navigation:{singleClick:true,deepLinks:['boosters','cards','rewards','placard'],reload:true,backForward:true,preservedQueryAndHash:true,preservedHistoryState:true,noWrites:true}});
+  };
+  const enterPlacard=async()=>{
+    await page.locator('[data-album-collections]').click();
+    await page.locator('[data-album-mode-button="placard"]').click();
+    await page.waitForSelector('[aria-label="Progression Botte du Chanvrier"]');
+    assert.equal(new URL(page.url()).searchParams.get('albumCollection'),'placard');
   };
   const checkKeyboard=async()=>{
-    const initial=page.url(),before=await writes();
+    const before=await writes();
     await checkFocus('[data-album-mode-button="boosters"]');
-    for(const [key,mode] of [['End','rewards'],['Home','boosters'],['ArrowRight','cards'],['ArrowDown','rewards'],['ArrowLeft','cards'],['ArrowUp','boosters']]){
-      await page.keyboard.press(key);assert.equal(await page.evaluate(()=>document.activeElement?.dataset.albumModeButton),mode);
-      assert.equal(page.url(),initial,'focus navigation does not change the URL');assert(await page.$('[data-album-lobby]'));
-    }
     await page.keyboard.press('Enter');await waitScreen('boosters');
     assert.equal(await page.$('[aria-label="Ouverture du booster"]'),null);
     await checkFocus('[data-album-return]');await page.keyboard.press('Enter');await waitScreen('lobby');
-    await checkFocus('[data-album-mode-button="cards"]');await page.keyboard.press('Space');await waitScreen('cards');
+    await checkFocus('[data-album-tab="index"]');await page.keyboard.press('Space');await page.waitForSelector('[data-album-entry]');
+    await checkFocus('[data-album-tab="book"]');await page.keyboard.press('Enter');await page.waitForSelector('[data-album-binder]');
     assert.equal(await writes(),before,'keyboard navigation must not make a POST');
-    await back();
   };
+  const closeDialog=async()=>{
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>!document.querySelector('[role="dialog"]')&&!history.state?.lcbOverlays);
+  };
+  const checkReader=async(width)=>{
+    const strawberry='[data-album-slot="HH2026-020"]', detail='[data-album-reader="HH2026-020"][open]';
+    await checkFocus(strawberry);await page.keyboard.press('Enter');await page.waitForSelector(detail);
+    assert.match(await page.$eval('[data-album-story]',node=>node.textContent),/Dinamed/i);
+    assert.doesNotMatch(await page.$eval(detail,node=>node.textContent),/écouter/i);
+    assert.equal(await page.$('audio'),null);
+    assert(await page.$('[data-album-reader] a[href^="/arene/placard?"][href*="buddy=HH2026-020"]'));
+    assert.equal((await layout()).overflow,false);await shot('detail-'+width);
+    await page.locator('[data-album-related="HH2026-037"]').click();await page.waitForSelector('[data-album-reader="HH2026-037"][open]');
+    await page.locator('[data-album-reader-back]').click();await page.waitForSelector(detail);
+    await page.locator('[data-album-reader-next]').click();await page.waitForSelector('[data-album-reader="HH2026-021"][open]');
+    await page.locator('[data-album-reader-prev]').click();await page.waitForSelector(detail);
+    await page.locator('[data-album-zoom]').click();await page.waitForSelector('dialog[data-album-zoomed][open]');
+    await page.keyboard.press('Escape');await page.waitForSelector('dialog[data-album-zoomed]',{hidden:true});
+    await closeDialog();assert(await page.$eval(strawberry,node=>node===document.activeElement));
+    await page.locator('[data-album-tab="stories"]').click();await page.waitForSelector(detail);await closeDialog();
+    assert.equal(await writes(),0);
+  };
+  const checkIndex=async(width)=>{
+    await page.locator('[data-album-missing]').click();await page.waitForSelector('[data-album-filter="missing"]');
+    const count=async n=>page.waitForFunction(n=>document.querySelectorAll('[data-album-entry]').length===n,{},n);
+    await count(8);
+    await page.locator('[data-album-entry="HH2026-024"]').click();
+    await page.waitForSelector('[data-album-reader="HH2026-024"][open]');
+    assert(await page.$('[data-album-story]'));
+    assert.equal(await page.$('[data-album-reader] img[src*="hh2026-024"]'),null,'missing art stays covered');
+    await closeDialog();
+    await page.locator('[data-album-filter="dupes"]').click();await count(1);
+    await page.locator('[data-album-filter="all"]').click();await count(52);
+    await shot('index-'+width);
+    const input=await page.waitForSelector('input[type="search"]');
+    await input.type('Strawberry');
+    await page.waitForFunction(()=>document.querySelectorAll('[data-album-entry]').length<52);
+    await page.locator('[data-album-entry="HH2026-020"]').click();await page.waitForSelector('[data-album-reader="HH2026-020"][open]');
+    await closeDialog();assert.equal(await input.evaluate(e=>e.value),'Strawberry');
+    await page.locator('[data-album-tab="book"]').click();await page.waitForSelector('[data-album-binder]');
+    assert.equal(await writes(),0);
+  };
+
+  const checkSheets=async(width)=>{
+    const sheet=i=>'[data-album-sheet="'+i+'"]:not([inert])';
+    await page.waitForSelector(sheet(1));
+    if(width===390){
+      const slot=await page.waitForSelector('[data-album-slot="HH2026-022"]'),bounds=await slot.boundingBox();
+      const x=Math.floor(bounds.x+bounds.width/2),y=Math.floor(bounds.y+bounds.height/2);
+      await page.touchscreen.touchStart(x,y);
+      for(let dx=20;dx<=240;dx+=20)await page.touchscreen.touchMove(x-dx,y);
+      await page.touchscreen.touchEnd();
+    }else await page.locator('[data-album-next]').click();
+    await page.waitForSelector(sheet(1),{hidden:true});
+    await page.waitForFunction(()=>{const n=document.querySelector('[data-album-sheet]:not([inert])');return n&&n.getBoundingClientRect().left>=0});
+    await page.locator('[data-album-prev]').click();await page.waitForSelector(sheet(1));
+    await page.locator('[data-album-contents]').click();
+    await page.locator('[data-album-chapter="silver"]').click();
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('albumPage')==='silver');
+    await page.waitForSelector('[data-album-sheet]:not([inert]) [data-album-slot="HH2026-010"]');
+    await page.locator('[data-album-contents]').click();await page.locator('[data-album-chapter="common"]').click();
+    await page.waitForSelector(sheet(1));
+    await page.waitForFunction(()=>new URL(location.href).searchParams.get('albumPage')!=='silver');
+    assert.equal(await writes(),0);
+  };
+  const checkBalances=async()=>{
+    await visit('?large=1');
+    assert.match(await page.$eval('[data-album-lobby] h1 + p',n=>n.textContent),/44 \/ 52/);
+    assert.match(await page.$eval('[data-album-points]',n=>n.textContent),/1\s?028 points/);
+    assert.match(await page.$eval('[data-album-mode-button="boosters"]',n=>n.textContent),/372 boosters/i);
+    await enter('boosters');await back();await enter('rewards');await back();
+    assert.match(await page.$eval('[data-album-mode-button="boosters"]',n=>n.textContent),/372 boosters/i);
+    assert.equal(await writes(),0);
+    results.push({points:1028,packs:372,owned:44,total:52,noWrites:true});
+  };
+
+  await checkBalances();
   if (dataOnly) {
     for (const failure of ['http','network','malformed']) {
       await visit('?ticketsFailure='+failure);
@@ -226,6 +340,12 @@ try {
           contained: icon.left >= box.left + 8 && icon.right < text.left && text.right <= box.right - 8,
           overflow: document.documentElement.scrollWidth > innerWidth + 1 };
       });
+      if(label==='L’Arène'){
+        assert.match(control.label,/Kanab Quest.*Arène/);
+        assert.equal(await page.$eval('[data-album-return]',node=>node.getAttribute('href')),'/arene');
+        assert.ok(control.height>=44 && control.aligned && !control.overflow);
+        return control;
+      }
       assert.equal(control.label, label);
       assert.ok(control.height >= 44, 'return controls retain a touch target');
       assert.match(control.art, /control-(?:paper|gold)-v2\.webp/, 'complete plate artwork');
@@ -243,7 +363,7 @@ try {
       await checkFocus('[data-album-return]');
       await shot(`controls-lobby-${width}`);
       await checkKeyboard();
-      for (const mode of ['cards','boosters','rewards']) {
+      for (const mode of ['boosters','rewards']) {
         await enter(mode);
         results.push({width,screen:mode,...await checkReturn('Retour à l’album'),materials:await checkMaterials()});
         if(mode==='boosters') {
@@ -252,14 +372,13 @@ try {
           console.log(JSON.stringify({width,points}));
         }
         await shot(`controls-${mode}-${width}`);
-        if(mode==='cards')await page.$('[data-album-return]').then(button=>button.screenshot({path:resolve(output,`return-album-${width}.png`)}));
         await page.focus('[data-album-return]');await page.keyboard.press('Enter');await page.waitForSelector('[data-album-lobby]');
       }
     }
     await visit('?embedded=1');
     await page.evaluate(()=>{document.documentElement.dataset.siteUi='original';});
     results.push({embedded:true,...await checkReturn('L’Arène'),materials:await checkMaterials()});
-    await enter('cards');await page.waitForSelector('[data-album-screen="cards"]');
+    await enter('rewards');
     results.push({embedded:true,...await checkReturn('Retour à l’album'),materials:await checkMaterials()});
     assert.deepEqual(errors,[]);
     await writeFile(resolve(output,'controls-report.json'),JSON.stringify({passed:true,results,errors},null,2));
@@ -269,22 +388,12 @@ try {
     console.log('Album and booster audit:',width);
     await page.setViewport({width,height:width<700?844:1000,isMobile:width<700,hasTouch:width<700});await visit();
     await shot('album-'+width);const check=await layout();assert.equal(check.overflow,false);assert.deepEqual(check.brokenImages,[]);
-    assert(await page.$('img[src="/app/lottery/sylvain-booster-presentation-v3.webp"]'));
-    assert.equal(await page.$('img[src="/app/lottery/album-booster-mascot-v3.webp"]'),null);
-    assert.equal(await page.$$eval('[data-album-enter]',els=>els.length),0);
-    assert.equal(await page.$$eval('[data-album-mode-button]',els=>els.length),3);
+    assert(await page.$('img[src="/app/lottery/album-classeur.webp"]'));
+    assert.equal(await page.$$eval('[data-album-tab]',els=>els.length),3);
     const materials={lobby:await checkMaterials()};await checkKeyboard();
     await enter('rewards');materials.rewards=await checkMaterials();await checkFocus('[data-album-return]');await back();
-    await enter('cards');await page.waitForSelector('[aria-label="Mes cartes"]');
-    materials.cards=await checkMaterials();await checkFocus('[data-album-return]');
-    await page.click('button[aria-label="Page suivante"]');
-    await page.waitForFunction(()=>new URL(location.href).searchParams.get('albumPage')==='silver');
-    assert.match(await page.$eval('[aria-current="page"]',el=>el.textContent),/Argent/);
-    const visible=await page.$eval('[aria-current="page"]',el=>{const r=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1;});assert(visible);
-    await page.click('button[aria-label="Page précédente"]');
-    await page.$eval('[aria-label="Mes cartes"]',el=>el.scrollIntoView({block:'start',behavior:'instant'}));await shot('cards-'+width);
-    await page.click('button[title="#1 Carte 1"]');await page.waitForSelector('[role="dialog"]');await shot('detail-'+width);await page.click('[role="dialog"] button[aria-label="Fermer"]');
-    await page.locator('::-p-text(Botte du Chanvrier & Héritages)').click();await page.waitForSelector('[aria-label="Progression Botte du Chanvrier"]');assert.equal((await layout()).overflow,false);await shot('placard-'+width);
+    await checkReader(width);await checkIndex(width);await checkSheets(width);
+    await enterPlacard();assert.equal((await layout()).overflow,false);await shot('placard-'+width);
     await back();await enter('boosters');materials.boosters=await checkMaterials();await checkFocus('[data-album-return]');
     await page.locator('button::-p-text(Ouvrir un booster)').click();await page.waitForSelector('[aria-label="Glissez pour ouvrir le booster"]');
     assert.equal(await writes(),0,'displaying a pack does not open it');
@@ -309,7 +418,7 @@ try {
       else{await page.focus('[data-card-revealed]');await page.keyboard.press('Enter');}
       await page.waitForSelector('[data-card-motion="revealed"]');assert(await page.$('[data-card-revealed="true"]'));
       assert.equal(await page.$eval('[data-pack-phase]',e=>e.dataset.rarity),rarities[i]);
-      await new Promise(r=>setTimeout(r,950));await shot('pack-'+rarities[i]+'-'+width);
+      await new Promise(r=>setTimeout(r,180));await shot('pack-'+rarities[i]+'-'+width);
       assert.equal((await layout()).overflow,false);
       if(i<4)await page.click('button[aria-label="Carte suivante"]');
     }
@@ -318,22 +427,55 @@ try {
     await page.locator('button::-p-text(Terminer)').click();assert.equal(await page.$('[aria-label="Ouverture du booster"]'),null);
     results.push({width,...check,materials,pages:true,cardDetails:true,originalBooster:true});
   }
-  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});await visit();
+  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});await visit('?complete=1&save=member');
+  await page.locator('[data-album-contents]').click();await page.locator('[data-album-pioneers]').click();
+  await page.waitForSelector('#pack-pionniers[open]');
+  await page.locator('[data-album-contents]').click();await page.locator('[data-album-claim="common"]').click();
+  await page.waitForSelector('#page-reward-title');await closeDialog();
+  assert.equal(await writes(),0,'visiting pioneers and checking an available reward does not claim anything');
   await enter('boosters');await shot('boosters-390');
-  await page.locator('::-p-text(Acheter 1)').click();await page.waitForFunction(()=>window.__writes.some(w=>w.url==='/api/account/tickets'));
+  await page.locator('[data-ui-account="points-action"]').click();await page.waitForFunction(()=>window.__writes.some(w=>w.url==='/api/account/tickets'));
   assert.deepEqual(await page.evaluate(()=>window.__writes[0].body),{packCount:1});
+  await page.waitForFunction(()=>document.querySelector('[data-ui-account="album-action"]').textContent.includes('200'));
   await back();await enter('rewards');await shot('rewards-390');
-  await page.locator('::-p-text(Voir mes gains)').click();await page.waitForSelector('#page-reward-title');await shot('reward-390');
-  await page.locator('[role="dialog"] ::-p-text(Réduction de collection)').click();await page.waitForFunction(()=>!document.querySelector('[role="dialog"]'));
-  assert.deepEqual(await page.evaluate(()=>window.__writes.find(w=>w.url.endsWith('/claim')).body),{pageRarity:'common',rewardDefinitionId:'reward-1'});
-  await page.locator('::-p-text(Gérer mes doublons)').click();await page.waitForSelector('#duplicate-manager-title');await shot('duplicates-390');await page.click('[role="dialog"] button[aria-label="Fermer"]');
-  await visit('?empty=1');assert(await page.$eval('[data-album-mode-button="boosters"]',e=>e.textContent.includes('0 booster')));assert.equal((await layout()).overflow,false);await shot('empty-390');
+  await page.locator('::-p-text(Choisir mon lot)').click();await page.waitForSelector('#page-reward-title');await shot('reward-390');
+  await page.locator('[data-ui-account="reward-option"]').click();await page.waitForFunction(()=>!document.querySelector('[role="dialog"]')&&!history.state?.lcbOverlays);
+  await page.locator('::-p-text(Gérer mes doublons)').click();await page.waitForSelector('#duplicate-manager-title');await shot('duplicates-390');
+  await page.locator('[data-ui-account="manager-item"]').click();await page.waitForSelector('#duplicate-burn-title');
+  await page.locator('::-p-text(Cadeau en grammes)').click();assert.equal(await writes(),2,'previewing a choice does not consume any card');
+  await page.locator('button::-p-text(Recycler x10)').click();
+  await page.waitForFunction(()=>!document.querySelector('[role="dialog"]')&&!history.state?.lcbOverlays);
+  assert.deepEqual(await page.evaluate(()=>window.__writes),[
+    {url:'/api/account/tickets',body:{packCount:1}},
+    {url:'/api/account/collection/claim',body:{pageRarity:'common',rewardDefinitionId:'reward-1'}},
+    {url:'/api/account/collection/burn',body:{rarity:'common',instanceIds:Array.from({length:10},(_,i)=>'HH2026-020-copy-'+i),rewardChoice:'gift'}},
+  ]);
+  await page.reload({waitUntil:'domcontentloaded'});await waitScreen('rewards');
+  assert.match(await page.$eval('[data-album-available-rewards]',node=>node.textContent),/Réduction de collection/);
+  assert.match(await page.$eval('[data-ui-account="album-action"]',node=>node.textContent),/Lots à choisir/);
+  assert.match(await page.$eval('[aria-label="Progression des récompenses"]',node=>node.textContent),/Lot réclamé · Réduction de collection/);
+  assert.deepEqual(await page.$$eval('button[data-ui-account="album-action"]',items=>items.map(i=>i.disabled)),[true,true]);
+  await back();
+  assert.match(await page.$eval('[data-album-points]',n=>n.textContent),/200 points/);
+  assert.match(await page.$eval('[data-album-mode-button="boosters"]',n=>n.textContent),/2 boosters/i);
+  await page.locator('[data-album-tab="index"]').click();
+  await page.locator('[data-album-entry="HH2026-020"]').click();await page.waitForSelector('[data-album-reader="HH2026-020"][open]');
+  assert(await page.$('[data-album-reader] img[src*="hh2026-020"]'),'the original card survives recycling');
+  await closeDialog();assert.equal(await writes(),0,'no action replay on refresh');
+  await visit('?empty=1&save=other');
+  assert.match(await page.$eval('[data-album-points]',node=>node.textContent),/^0 point/);
+  assert.match(await page.$eval('[data-album-lobby] h1 + p',node=>node.textContent),/^0 \/ 52/);
+  assert.equal(await page.$('[data-album-slot] img'),null,'no card illustration carried over from the previous member');
+  assert.equal(await writes(),0);
+  results.push({separateProfiles:true,purchaseOnce:true,claimOnce:true,duplicateIdsVerified:true,retainedOriginal:true,verifiedOnReload:true});
+
+  assert(await page.$eval('[data-album-mode-button="boosters"]',e=>e.textContent.includes('0 booster')));assert.equal((await layout()).overflow,false);await shot('empty-390');
   await enter('boosters');assert(await page.$eval('[data-ui-account="points-action"]',e=>e.disabled));
   assert.equal(await page.$('button::-p-text(Ouvrir un booster)'),null);
   await visit('?preview=1');assert(await page.$('a[href="/compte/inscription?next=/profil/collection"]'));assert.equal((await layout()).overflow,false);await shot('preview-390');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);await visit('?embedded=1');
   await page.evaluate(()=>{document.documentElement.dataset.siteUi='original';});
-  await checkMaterials();await checkKeyboard();await enter('cards');await checkMaterials();assert.equal((await layout()).overflow,false);
+  await checkMaterials();await checkKeyboard();await enter('rewards');await checkMaterials();assert.equal((await layout()).overflow,false);
   await visit('?packError=1');await openBooster();await page.focus('[aria-label="Glissez pour ouvrir le booster"]');await page.keyboard.press('Enter');
   await page.waitForSelector('[data-pack-phase="error"]');await shot('pack-error');await page.locator('::-p-text(Réessayer)').click();await page.waitForSelector('[data-pack-phase="cards"]');
   assert.equal(await page.evaluate(()=>window.__writes.filter(w=>w.url.endsWith('/scratch')).length),2);
@@ -354,6 +496,6 @@ try {
   }
 } catch(error) {
   await page?.screenshot({path:resolve(output,'failure.png')}).catch(()=>{});
-  console.error(JSON.stringify({errors,results,error:error.message}));
+  console.error(JSON.stringify({errors,url:page?.url(),state:await page?.evaluate(()=>document.body.innerText.slice(0,600)).catch(()=>''),error:error.message}));
   throw error;
 } finally {await browser?.close();await server.close();}

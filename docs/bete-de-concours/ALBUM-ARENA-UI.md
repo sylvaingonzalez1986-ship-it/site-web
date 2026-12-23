@@ -1,4 +1,19 @@
-# Mon album — interface Arène
+# Mon album — classeur et histoires des Buddies
+
+Mise à jour du 23 décembre 2026 pour `/profil/collection`.
+
+- Le classeur reprend les chapitres par rareté du serveur. Une feuille montre au plus six cartes, deux feuilles sont visibles sur grand écran. Le découpage visuel ne modifie aucune condition de gain.
+- Le sommaire, les flèches, le balayage et le clavier permettent de feuilleter. L’index filtre les cartes manquantes et les doubles. La recherche porte aussi sur les origines et les arômes.
+- Les histoires reprennent les fiches de Kanab Quest avec leurs sources, les renvois entre variétés et un lien vers le jeu. Les illustrations des cartes manquantes restent masquées. La lecture se fait sans audio.
+- Les signets de feuille et de lecture sont locaux et propres au compte et à la collection. Le changement de joueur ferme les fenêtres et réinitialise les sélections.
+- Les boosters, le solde de points, le recyclage, les récompenses et les Pionniers utilisent les services existants. La consultation du classeur ne déclenche aucune attribution. Les lots sont proposés seulement quand le serveur fournit un choix. Le menu des collections donne aussi accès à la Botte du Chanvrier et aux Héritages.
+- Le bandeau utilise `public/app/lottery/album-classeur.webp`. Les anciens visuels restent disponibles.
+
+## Vérification de l’album
+
+Lancer `node scripts/audit-album-arena.mjs`, puis ses variantes `--data-only` et `--controls-only` et `node scripts/audit-pioneer-pack.mjs`. Les parcours Chromium utilisent des profils fictifs et des réponses locales. Les rapports et captures de contrôle restent dans `output/`. Compléter par un essai du balayage et du retour de lecture sur Safari iPhone physique.
+
+## Historique de septembre 2026
 
 Mise à jour du 11 septembre 2026, sur `/profil/collection`.
 
@@ -11,7 +26,7 @@ Mise à jour du 11 septembre 2026, sur `/profil/collection`.
 - Titres et badges contrastés, présentation adaptée aux petits écrans.
 - Collection du Placard harmonisée ; compteur calculé depuis le catalogue, texte adapté au sol vivant.
 
-## Illustration actuelle
+### Illustration du 21 septembre
 
 Depuis le 21 septembre 2026, l’accueil utilise `public/app/lottery/sylvain-booster-presentation-v3.webp`. Sylvain conserve sa pose et sa tenue, et présente le nouveau sachet entièrement imprimé : champ de CBD détaillé, sans cadre, avec plis et soudures métalliques. L’ancienne illustration est conservée sur disque.
 

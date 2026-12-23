@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
-import { Check, Gift, ArrowUpRight, Coins, Layers, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, ChevronDown, Gift, ArrowUpRight, Coins, Layers, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { PIONEER_CARD_IMAGE, isPioneerPackPrelaunch, PIONEER_PACK_OPENING_MESSAGE, type PioneerPackState } from "@/lib/pioneer-pack";
 import { isArenaPrelaunch, ARENA_OPENING_MESSAGE } from "@/lib/arena-opening";
@@ -11,6 +11,18 @@ import styles from "./PioneerPackReward.module.css";
 
 export function PioneerPackReward({ gameOpen, onClaimed }: { gameOpen: boolean; onClaimed?: () => void | Promise<void> }) {
   const { isAuthenticated, authLoading, user, refreshSession } = useCart();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const reveal = () => {
+      if (window.location.hash === "#pack-pionniers" && detailsRef.current) {
+        detailsRef.current.open = true;
+        detailsRef.current.scrollIntoView({ block: "start" });
+      }
+    };
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, []);
   const [state, setState] = useState<PioneerPackState | null>(null);
   const [loading, setLoading] = useState(true);
   const [claiming, setClaiming] = useState(false);
@@ -53,7 +65,15 @@ export function PioneerPackReward({ gameOpen, onClaimed }: { gameOpen: boolean; 
 
   const cashAmount = new Intl.NumberFormat("fr-FR").format(state?.claimed ? state.cashCents / 100 : 5_000);
 
-  return <section id="pack-pionniers" className={styles.panel} aria-labelledby="pioneer-title" aria-busy={loading || claiming}>
+  return <details ref={detailsRef} id="pack-pionniers" className={styles.edition}>
+    <summary>
+      <Image src={PIONEER_CARD_IMAGE} width={34} height={51} sizes="34px" alt="" />
+      <span><b>Les Pionniers</b>
+        {state?.claimed ? "Dans ta collection" : state?.eligible && state.available ? "Ton pack est à récupérer" : "Édition spéciale · 2026"}
+      </span>
+      <ChevronDown size={20} aria-hidden="true" />
+    </summary>
+    <section className={styles.panel} aria-labelledby="pioneer-title" aria-busy={loading || claiming}>
     <div className={styles.art}>
       <div className={styles.holographicCard}>
         <Image src={PIONEER_CARD_IMAGE} alt="Carte souvenir holographique Les Pionniers : Sylvain et sa jeune pousse dans un pot doré." width={1024} height={1536} sizes="(max-width: 640px) 160px, 240px" />
@@ -68,7 +88,7 @@ export function PioneerPackReward({ gameOpen, onClaimed }: { gameOpen: boolean; 
         <li><Sparkles aria-hidden="true" /><span><strong>Les Pionniers</strong><small>Ta carte souvenir exclusive holographique</small></span></li>
         <li><Coins aria-hidden="true" /><span><strong>{cashAmount} € de jeu</strong><small>Crédités dans ta trésorerie</small></span></li>
         <li><Sparkles aria-hidden="true" /><span><strong>1 Buddie or ou épique</strong><small>90 % or · 10 % épique<br />Tiré au hasard, ajouté à ton album</small></span></li>
-        <li><Layers aria-hidden="true" /><span><strong>10 packs Botte du Chanvrier</strong><small>10 cartes par pack, à découvrir</small></span></li>
+        <li><Layers aria-hidden="true" /><span><strong>{state?.packCount ?? 10} lots Botte du Chanvrier</strong><small>10 cartes par lot, à ouvrir par 5</small></span></li>
       </ul>
       <p className={styles.terms}>Offert une seule fois par compte pour une commande payée et non annulée, passée depuis l’ouverture du site jusqu’au <strong>10 octobre 2026 inclus</strong> (heure de Paris).</p>
       <div className={styles.action} aria-live="polite">
@@ -86,5 +106,6 @@ export function PioneerPackReward({ gameOpen, onClaimed }: { gameOpen: boolean; 
       </div>
       {error && <div className={styles.error} role="alert"><p>{error}</p>{!state && <button type="button" onClick={() => setAttempt((value) => value + 1)}>Réessayer</button>}</div>}
     </div>
-  </section>;
+    </section>
+  </details>;
 }

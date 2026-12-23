@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer-core';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-const root=process.cwd(),output=resolve(root,'output/pioneer-pack'),port=3197;
+const root=process.cwd(),output=resolve(root,'output/pioneer-pack'),port=3201;
 const packReleaseAt=Date.parse('2026-10-29T23:00:00Z'),arenaOpeningAt=Date.parse('2026-10-31T23:00:00Z');
 const modules={
   'pioneer-preview.tsx': `
@@ -39,11 +39,17 @@ const server=await createServer({configFile:false,envDir:false,root,publicDir:re
 let browser;const errors=[],results=[];
 try {
   await mkdir(output,{recursive:true});await server.listen();
-  browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],userDataDir:resolve(output,'chrome-profile'),headless:true,args:['--no-sandbox','--disable-gpu']});
+  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],userDataDir:resolve(output,'chrome-profile'),headless:true,args:['--no-sandbox','--disable-gpu']});
   const page=await browser.newPage();page.on('pageerror',error=>errors.push(error.message));
   await page.evaluateOnNewDocument(()=>{const now=Number(new URL(location.href).searchParams.get('now'));Date.now=()=>now;});
   await page.setRequestInterception(true);page.on('request',request=>{const url=new URL(request.url());void(url.protocol==='data:'||(url.hostname==='127.0.0.1'&&url.port===String(port))?request.continue():request.abort());});
-  const goto=async(state,now=packReleaseAt)=>{await page.goto(`http://127.0.0.1:${port}/preview?state=${state}&now=${now}`,{waitUntil:'networkidle0'});await page.waitForSelector('#pack-pionniers[aria-busy="false"]');await page.evaluate(()=>document.fonts.ready);};
+  const goto=async(state,now=packReleaseAt)=>{await page.goto(`http://127.0.0.1:${port}/preview?state=${state}&now=${now}`,{waitUntil:'networkidle0'});
+    await page.waitForSelector('#pack-pionniers section[aria-busy="false"]');
+    await page.click('#pack-pionniers > summary');
+    await page.waitForSelector('#pack-pionniers[open] section',{visible:true});
+    assert.equal(await page.evaluate(()=>window.__posts),0,'reading the pack never claims it');
+    await page.evaluate(()=>document.fonts.ready);
+  };
   const overflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow');
   const panelText=async()=>page.$eval('#pack-pionniers',el=>el.textContent.replace(/\s+/g,' '));
   const pendingArena=async()=>{
