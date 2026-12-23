@@ -68,10 +68,14 @@ export function parseKqGameSave(raw: string | null): KqGameState | null {
       || !Number.isInteger(state.livingBedRootStress.lossPercent)
       || Number(state.livingBedRootStress.lossPercent) < 0 || Number(state.livingBedRootStress.lossPercent) > 20)) return null;
     if (state.livingBedFlowerProfile !== undefined && !kqBedFlowerProfile(state.livingBedFlowerProfile, warehouse?.zoneId, warehouse?.activeAreaM2)) return null;
+    // The server persists the actual coefficient from kq_bed_mulch_options().
+    // Include the historical covers and the additional organic/surface inputs
+    // introduced by 20261217101500 and 20261217103000. The plant route test
+    // replays those SQL definitions to keep this whitelist in sync.
     if (state.livingBedMulch !== undefined && (!warehouse?.zoneId || !isRecord(state.livingBedMulch)
       || state.livingBedMulch.zoneId !== warehouse.zoneId || typeof state.livingBedMulch.until !== "string"
-      || !Number.isFinite(Date.parse(state.livingBedMulch.until)) || ![10,12,15,16,18].includes(Number(state.livingBedMulch.slow))
-      || typeof state.livingBedMulch.slow !== "number")) return null;
+      || !Number.isFinite(Date.parse(state.livingBedMulch.until)) || typeof state.livingBedMulch.slow !== "number"
+      || ![4,5,6,7,9,10,12,15,16,18].includes(state.livingBedMulch.slow))) return null;
     if (state.bedReleasedForDrying !== undefined && (state.bedReleasedForDrying !== true || warehouse?.version !== 2
       || state.stageIndex !== 5 || state.campaign !== undefined || !isRecord(state.cultureCycle)
       || !isRecord(state.cultureCycle.dryingMethod))) return null;

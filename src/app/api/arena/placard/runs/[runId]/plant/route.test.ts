@@ -6,6 +6,8 @@ import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivat
 import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
 import { getKqCultureCycleBoundary } from "@/lib/kanab-quest-culture-cycle-engine";
 import { startKqGame } from "@/lib/kanab-quest-game";
+import { encodeKqSave,parseKqGameSave } from "@/lib/kanab-quest-persistence";
+import { getKqPlantView,prepareKqPlantCommand } from "@/lib/kq-plant-care";
 import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
 import { GET, POST } from "./route";
 
@@ -134,4 +136,74 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
     expect((await post(command)).status).toBe(409);
     expect(await read()).toEqual(final);
   } finally {await db.close();}
+},30000);
+
+it("relit la plante conduite avec chacun des paillages du catalogue SQL, sans altérer la sauvegarde",async()=>{
+ const db=new PGlite();
+ try{
+  // Exercise the real successive catalog definitions rather than duplicating
+  // their numeric values in this fixture. No live database or player data.
+  for(const migration of ["20261210230000_kq_bed_mulch","20261217101500_kq_organic_surface_inputs","20261217103000_kq_terralba_surface_inputs"]){
+   const sql=readFileSync("supabase/migrations/"+migration+".sql","utf8");
+   const catalog=sql.match(/CREATE(?: OR REPLACE)? FUNCTION public\.kq_bed_mulch_options\(\)[\s\S]*?\$\$;/)?.[0];
+   expect(catalog,migration).toBeDefined();
+   if(migration.includes("terralba_surface")){
+    await db.exec("ALTER FUNCTION public.kq_bed_mulch_options() RENAME TO kq_bed_mulch_options_before_terralba");
+   }
+   await db.exec(catalog!);
+  }
+  const options=(await db.query<{code:string;slow:number}>("SELECT code,slow FROM public.kq_bed_mulch_options() ORDER BY code")).rows;
+  expect(options).toHaveLength(12);
+  expect(options).toContainEqual({code:"terralba-alfalfa",slow:5});
+  const profile=getKqBuddieCultivationProfile("HH2026-022",2);
+  const plantedAt=Date.UTC(2026,11,17,6);
+  const cycle=createKqCultureCycle({profile,businessStartedAt:new Date(plantedAt).toISOString(),plantedAt});
+  const growth=Date.parse(cycle.events[1].opensAt);
+  const flower=Date.parse(cycle.events[2].opensAt);
+  const warehouse=getKqWarehouseRunSnapshot(createKqWarehouseStarter(),1,"starter");
+  let game=startKqGame(901,{warehouse,cultivationProfile:profile,varietyCode:profile.buddieCode,cultureCycle:cycle,deckCodes:[]});
+  const advanceTo=(at:number)=>{
+   while(true){const next=getKqCultureCycleBoundary(game,at);if(!next)break;game=next.state;}
+  };
+  advanceTo(growth);
+  const view=getKqPlantView(game.cultureCycle!,growth);
+  const saved=prepareKqPlantCommand(game,growth,{...command,expectedStageIndex:game.stageIndex,expectedTick:view.tick});
+  expect(saved).not.toBeNull();
+  game={...game,plantCare:saved!.plantCare};
+  advanceTo(flower);
+  const serverNow=new Date(flower).toISOString();
+  const until=new Date(Date.parse(cycle.events[4].opensAt)).toISOString();
+  const rpc=vi.fn();
+  const filter={eq:vi.fn().mockReturnThis(),maybeSingle:vi.fn()};
+  const epoch={eq:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data:{version:"beta-tested"}})};
+  session.mockResolvedValue(identity);
+  limit.mockResolvedValue({allowed:true});
+  clock.mockResolvedValue({serverNow});
+  client.mockReturnValue({from:(tab:string)=>({select:()=>tab==="kq_beta_reset_notices"?epoch:filter}),rpc});
+  const read=async(raw:unknown)=>{
+   filter.maybeSingle.mockResolvedValue({data:{state:raw,status:"active",warehouse_zone_id:"starter",campaign_id:null,updated_at:serverNow}});
+   return GET(new Request(url),context);
+  };
+  for(const {code,slow} of options){
+   const state={...game,livingBedMulch:{zoneId:"starter",until,slow}};
+   const snapshot=JSON.parse(JSON.stringify(state));
+   expect(parseKqGameSave(encodeKqSave(state)),code).toEqual(snapshot);
+   const answer=await read(state);
+   expect(answer.status,code).toBe(200);
+   expect(await answer.json()).toMatchObject({cycle:state.cultureCycle,zoneId:"starter",
+    stageIndex:state.stageIndex,plantCare:saved!.plantCare,serverNow});
+   expect(JSON.parse(JSON.stringify(state))).toEqual(snapshot);
+  }
+  for(const cover of [
+   {zoneId:"wrong",until,slow:5},{zoneId:"starter",until:"invalid",slow:5},
+   ...[-1,0,8,4.5,999,"5",null].map(slow=>({zoneId:"starter",until,slow}))
+  ]){
+   const state={...game,livingBedMulch:cover};
+   expect(parseKqGameSave(encodeKqSave(state))).toBeNull();
+   expect((await read(state)).status).toBe(409);
+  }
+  expect(filter.eq).toHaveBeenCalledWith("user_id",owner);
+  expect(filter.eq).toHaveBeenCalledWith("id",runId);
+  expect(rpc).not.toHaveBeenCalled();
+ }finally{await db.close();}
 },30000);
