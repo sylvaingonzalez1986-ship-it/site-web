@@ -1,5 +1,6 @@
 import Link from "@/components/navigation/NavigationLink";
-import styles from "./Blog.module.css";
+import { ArrowRight } from "lucide-react";
+import styles from "./Journal.module.css";
 
 const guides = [
   {
@@ -26,16 +27,16 @@ const guides = [
 
 export function BlogBuyingGuides() {
   return (
-    <section className={`mt-8 ${styles.panel}`} aria-labelledby="blog-buying-guides-title" data-ui-shape="panel">
-      <h2 id="blog-buying-guides-title" className={styles.panelTitle}>Des repères pour choisir vos fleurs</h2>
+    <section className={styles.guides} aria-labelledby="blog-buying-guides-title">
+      <h2 id="blog-buying-guides-title" className={styles.rule}>Les repères du CBD.</h2>
       <nav aria-label="Guides pour choisir ses fleurs de CBD">
-        <ul className="mt-4 grid gap-5 md:grid-cols-2">
+        <ul>
           {guides.map((guide) => (
             <li key={guide.href} className="min-w-0">
-              <Link href={guide.href} className="inline-flex min-h-11 items-center font-bold text-ink underline underline-offset-4">
-                {guide.label}
+              <Link href={guide.href}>
+                {guide.label} <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <p className="mt-1 text-sm leading-relaxed text-charcoal">{guide.description}</p>
+              <p>{guide.description}</p>
             </li>
           ))}
         </ul>

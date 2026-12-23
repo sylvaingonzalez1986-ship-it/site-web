@@ -70,7 +70,7 @@ let browser;
 const errors=[];const results=[];
 try{
   await mkdir(output,{recursive:true});await server.listen();
-  browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],userDataDir:resolve(output,'chrome-profile'),headless:true,args:['--no-sandbox','--disable-gpu']});
+  browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || Launcher.getInstallations()[0],userDataDir:resolve(output,'chrome-profile'),headless:true,args:['--no-sandbox','--disable-gpu']});
   const page=await browser.newPage();
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   await page.setRequestInterception(true);
@@ -83,14 +83,19 @@ try{
     await goto('/blog');await page.waitForSelector('article');await overflow('listing');
     await page.screenshot({path:resolve(output,`blog-${width}.png`),fullPage:true});
     const visible=await page.$$eval('article',els=>els.filter(e=>e.getClientRects().length>0).length);assert.equal(visible,6);
-    if(width<1024){await page.$eval('[role="region"]',e=>e.scrollTo({left:300,behavior:'instant'}));await page.waitForFunction(()=>document.querySelector('[role="region"]').scrollLeft>0);}
-    await clickText('[aria-label="Filtrer les articles par rubrique"] button','Guide');
+    assert.equal(await page.$$eval('article a',els=>new Set(els.map(e=>e.href)).size),6);
+    assert.equal(await page.$$eval('article h2',els=>els.length),1);
+    assert.equal(await page.$$eval('article h3',els=>els.length),5);
+    await clickText('[aria-label="Filtrer les articles par rubrique"] button','Guides');
     await page.waitForFunction(()=>location.search.includes('categorie=guide')&&document.querySelector('p[role="status"]').textContent==='2 articles');
-    if(width<1024)await page.waitForFunction(()=>document.querySelector('[role="region"]').scrollLeft<2);
+    assert.equal(await page.$$eval('article',els=>els.length),2);
     await clickText('[aria-label="Filtrer les articles par rubrique"] button','Tous');
     await page.waitForFunction(()=>!location.search.includes('categorie')&&document.querySelector('p[role="status"]').textContent==='6 articles');
     await goto('/blog/article-0');await page.waitForSelector('[aria-label="Noter 5 sur 5"]');await overflow('article');
-    const prose=await page.$eval('article > div:last-child > div:nth-child(2)',e=>({width:e.getBoundingClientRect().width,lineHeight:getComputedStyle(e).lineHeight}));assert(prose.width<850,'Reading measure too wide');
+    const prose=await page.$eval('article [data-article-body]',e=>({width:e.getBoundingClientRect().width,lineHeight:getComputedStyle(e).lineHeight}));assert(prose.width<850,'Reading measure too wide');
+    await page.evaluate(()=>document.querySelector('[data-article-body]').scrollIntoView());
+    await page.waitForFunction(()=>document.querySelector('[data-reading-progress]').style.transform && document.querySelector('[data-reading-progress]').style.transform!=='scaleX(0)');
+    await page.evaluate(()=>scrollTo(0,0));
     await page.screenshot({path:resolve(output,`article-${width}.png`),fullPage:true});
     await clickText('button','Copier le lien');assert.equal(await page.evaluate(()=>window.__copied),`http://127.0.0.1:${port}/blog/article-0`);
     await page.click('[aria-label="Noter 5 sur 5"]');await page.waitForFunction(()=>document.querySelector('[aria-label="Noter 5 sur 5"]').getAttribute('aria-pressed')==='true');
@@ -99,7 +104,7 @@ try{
     const writes=await page.evaluate(()=>window.__writes);assert.equal(writes.length,2);assert.equal(writes[0].rating,5);assert.equal(writes[1].content,'Merci pour cet article de démonstration.');
     await goto('/blog/article-0?guest=1');assert.equal(await page.$('[aria-label="Votre commentaire"]'),null);assert(await page.$eval('[aria-label="Noter 5 sur 5"]',e=>e.disabled));
     await goto('/blog?empty=1');assert.equal(await page.$$('article').then(a=>a.length),0);await overflow('empty');
-    results.push({width,status:'passed'});console.log('OK listing, carousel, URL filters, article, sharing, ratings, comments, guest and empty states: '+width+'px');
+    results.push({width,status:'passed'});console.log('OK listing, featured story, URL filters, article, sharing, ratings, comments, guest and empty states: '+width+'px');
   }
   assert.deepEqual(errors,[]);
   await writeFile(resolve(output,'report.json'),JSON.stringify({results,errors},null,2));

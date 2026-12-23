@@ -1,172 +1,138 @@
 "use client";
 
 import Image from "next/image";
-import { ArrowUpRight } from "lucide-react";
-import { computeReadingTimeMinutes } from "@/lib/reading-time";
-import styles from "./Blog.module.css";
-import Link from "@/components/navigation/NavigationLink";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { ArrowRight, Clock3, Compass, Feather, LayoutGrid, Newspaper, Scale, Sprout, Utensils } from "lucide-react";
+import { Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
-import { BLOG_CATEGORY_LABELS } from "@/lib/blog-categories";
+import Link from "@/components/navigation/NavigationLink";
+import { KqPrintedArt } from "@/components/placard/KqPrintedArt";
+import { getJournalHeadline, getJournalLabel } from "@/lib/blog-categories";
 import { BLOG_CATEGORY_OPTIONS, type BlogCategory, type BlogPost } from "@/types/store";
+import styles from "./Journal.module.css";
 
-type BlogPostGridProps = {
-  posts: BlogPost[];
-  readMoreLabel: string;
-  emptyLabel: string;
+type Story = Pick<BlogPost, "slug" | "id" | "createdAt" | "title" | "category" | "coverImage" | "excerpt"> & { minutes: number };
+type GridProps = { posts: Story[]; readMoreLabel: string; emptyLabel: string };
+type Filter = BlogCategory | "all";
+
+const rubrics = {
+  all: { name: "Tous", Icon: LayoutGrid },
+  guide: { name: "Guides", Icon: Compass },
+  chronique: { name: "Chroniques", Icon: Feather },
+  actualite: { name: "Actualités", Icon: Newspaper },
+  "bien-etre": { name: "Bien-être", Icon: Sprout },
+  legislation: { name: "Législation", Icon: Scale },
+  miam: { name: "Miam", Icon: Utensils },
 };
 
-type BlogPostCardProps = {
-  post: BlogPost;
-  readMoreLabel: string;
-  className?: string;
-};
+const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "Europe/Paris" });
 
-function BlogPostCard({ post, readMoreLabel, className = "" }: BlogPostCardProps) {
+function StoryCard({ post, featured = false, readMoreLabel }: { post: Story; featured?: boolean; readMoreLabel?: string }) {
+  const { title, intro } = getJournalHeadline(post);
+  const Heading = featured ? "h2" : "h3";
   return (
-    <article key={post.id} data-ui-shape="panel" className={`${styles.card} ${className}`.trim()}>
-      <Link href={`/blog/${post.slug}`} className="block">
-        <div className={styles.media}>
+    <article>
+      <Link href={`/blog/${post.slug}`} className={`${styles.paper} ${featured ? styles.lead : styles.story}`}>
+        <div className={featured ? styles.cover : styles.thumb}>
           <Image
             src={post.coverImage}
-            alt={post.title}
+            alt=""
             fill
-            sizes="(max-width: 1024px) 82vw, 33vw"
-            className="object-contain transition-transform duration-300 hover:scale-105"
+            sizes={featured ? "(max-width: 649px) 96vw, (max-width: 1100px) 47vw, 490px" : "(max-width: 649px) 26vw, 130px"}
+            loading={featured ? "eager" : "lazy"}
           />
+          {featured && (
+            <span className={styles.flag}>
+              <KqPrintedArt kind="newspaper" variant="destination" />
+              À la une
+            </span>
+          )}
         </div>
+        <div className={styles.copy}>
+          <div className={styles.meta}>
+            <span className={styles.kicker}>{getJournalLabel(post)}</span>
+            {featured && <time dateTime={post.createdAt}>{dateFormat.format(new Date(post.createdAt))}</time>}
+            <span className={styles.time}>
+              <Clock3 size={14} aria-hidden="true" />{post.minutes} min<span className="sr-only"> de lecture</span>
+            </span>
+          </div>
+          <Heading>{title}</Heading>
+          {featured && (
+            <>
+              {intro && <p>{intro}</p>}
+              <span className={`${styles.control} ${styles.cta}`}>
+                {readMoreLabel} <ArrowRight size={20} aria-hidden="true" />
+              </span>
+            </>
+          )}
+        </div>
+        {!featured && <ArrowRight size={19} aria-hidden="true" />}
       </Link>
-      <div className={styles.cardBody}>
-        <p className={styles.category}>
-          {BLOG_CATEGORY_LABELS[post.category]}
-        </p>
-        <h3 className={styles.cardTitle}>
-          <Link href={`/blog/${post.slug}`} className="hover:underline">
-            {post.title}
-          </Link>
-        </h3>
-        <p className={styles.cardMeta}>
-          <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleDateString("fr-FR")}</time>
-          <span>{computeReadingTimeMinutes(post.content)} min de lecture</span>
-        </p>
-        <p className={styles.excerpt}>{post.excerpt}</p>
-        <Link
-          href={`/blog/${post.slug}`}
-          className="btn-cartoon btn-primary"
-        >
-          {readMoreLabel} <ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
     </article>
   );
 }
 
-function BlogPostGridInner({ posts, readMoreLabel, emptyLabel }: BlogPostGridProps) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const mobileViewportRef = useRef<HTMLDivElement>(null);
-  const categoryParam = (searchParams.get("categorie") ?? "").trim();
-
-  const availableCategories = useMemo(
-    () => {
-      const visibleCategories = new Set(posts.map((post) => post.category));
-      return BLOG_CATEGORY_OPTIONS.filter((category) => visibleCategories.has(category));
-    },
-    [posts],
-  );
-
-  const activeCategory: BlogCategory | "all" = availableCategories.includes(categoryParam as BlogCategory)
-    ? (categoryParam as BlogCategory)
-    : "all";
-
-  const filteredPosts = useMemo(() => {
-    const source = [...posts].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    if (activeCategory === "all") {
-      return source;
-    }
-    return source.filter((post) => post.category === activeCategory);
-  }, [posts, activeCategory]);
-
-  useEffect(() => {
-    mobileViewportRef.current?.scrollTo({ left: 0, behavior: "smooth" });
-  }, [activeCategory]);
-
-  const setCategory = (nextCategory: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (nextCategory === "all") {
-      params.delete("categorie");
-    } else {
-      params.set("categorie", nextCategory);
-    }
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  };
+function JournalList({ posts, readMoreLabel, emptyLabel, category, onFilter }: GridProps & {
+  category?: string;
+  onFilter?: (category: Filter) => void;
+}) {
+  const categories = BLOG_CATEGORY_OPTIONS.filter((key) => posts.some((post) => post.category === key));
+  const active = categories.find((key) => key === category) ?? "all";
+  const filters: Filter[] = ["all", ...categories];
+  const results = active === "all" ? posts : posts.filter((post) => post.category === active);
+  const [lead, ...others] = results;
 
   return (
-    <div className={styles.grid}>
-      <div data-ui-shape="panel" className={styles.filters}>
-        <p className={styles.filterLabel}>Les rubriques du journal</p>
-        <div className={styles.filterButtons} role="group" aria-label="Filtrer les articles par rubrique">
-          <button data-ui-shape="control"
-            type="button"
-            onClick={() => setCategory("all")}
-            aria-pressed={activeCategory === "all"}
-          >
-            Tous
-          </button>
-          {availableCategories.map((category) => (
-            <button data-ui-shape="control"
-              key={category}
-              type="button"
-              onClick={() => setCategory(category)}
-              aria-pressed={activeCategory === category}
-            >
-              {BLOG_CATEGORY_LABELS[category]}
+    <>
+      <div className={styles.filters} role="group" aria-label="Filtrer les articles par rubrique">
+        {filters.map((key) => {
+          const { Icon, name } = rubrics[key];
+          return (
+            <button type="button" className={styles.control} key={key} aria-pressed={key === active}
+              onClick={() => onFilter?.(key)}>
+              <Icon size={18} aria-hidden="true" />{name}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
-
-      <div className={styles.sectionHeading}>
-        <h2>{activeCategory === "all" ? "Tous les articles" : BLOG_CATEGORY_LABELS[activeCategory]}</h2>
-        <p data-ui-shape="control" className={styles.count} role="status">{filteredPosts.length} article{filteredPosts.length > 1 ? "s" : ""}</p>
-      </div>
-      {filteredPosts.length === 0 ? (
-        <div data-ui-shape="panel" className={styles.empty}>{emptyLabel}</div>
-      ) : (
-        <>
-          <div
-            ref={mobileViewportRef}
-            className={`flex snap-x snap-mandatory gap-4 overflow-x-auto lg:hidden [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${styles.track}`}
-            tabIndex={0}
-            role="region"
-            aria-label="Articles du journal, carrousel"
-          >
-            {filteredPosts.map((post) => (
-              <div key={post.id} className={styles.mobileCard}>
-                <BlogPostCard post={post} readMoreLabel={readMoreLabel} className="h-full" />
+      <p className="sr-only" role="status">{results.length} article{results.length === 1 ? "" : "s"}</p>
+      {lead ? (
+        <div className={styles.results} key={active}>
+          <StoryCard post={lead} featured readMoreLabel={readMoreLabel} />
+          {others.length > 0 && (
+            <>
+              <h2 className={styles.rule}>{active === "chronique" ? "Autres chroniques." : "À lire aussi."}</h2>
+              <div className={styles.stories}>
+                {others.map((post) => <StoryCard key={post.id} post={post} />)}
               </div>
-            ))}
-          </div>
-
-          <p className={`lg:hidden ${styles.trackHint}`}>Fais défiler pour découvrir les articles →</p>
-          <div className="hidden gap-5 lg:grid lg:grid-cols-3">
-            {filteredPosts.map((post) => (
-              <BlogPostCard key={post.id} post={post} readMoreLabel={readMoreLabel} />
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+            </>
+          )}
+        </div>
+      ) : <p className={styles.empty}>{emptyLabel}</p>}
+    </>
   );
 }
 
-export function BlogPostGrid(props: BlogPostGridProps) {
+function FilteredJournal(props: GridProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  function setCategory(next: Filter) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "all") params.delete("categorie");
+    else params.set("categorie", next);
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  return <JournalList {...props} category={searchParams.get("categorie")?.trim()} onFilter={setCategory} />;
+}
+
+export function BlogPostGrid(props: GridProps) {
   return (
-    <Suspense fallback={null}>
-      <BlogPostGridInner {...props} />
+    <Suspense fallback={<JournalList {...props} />}>
+      <FilteredJournal {...props} />
     </Suspense>
   );
 }
