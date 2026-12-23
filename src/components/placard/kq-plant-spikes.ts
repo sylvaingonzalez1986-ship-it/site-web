@@ -32,6 +32,23 @@ export function paintFlowerStigmas(ctx:Pen,induction:number,variant:number){
   ctx.moveTo(x,y);ctx.quadraticCurveTo(x+side*2,y-length*.6,x+side*2.7,y-length);ctx.stroke();
  }
 }
+// A small attached bract with two fine pale lines; the green shoot remains
+// in the silhouette. Used only in the natural illustration.
+export function paintNodalStigmas(ctx:Pen,induction:number,variant:number){
+ if(!(induction>0))return;
+ const a=clamp(induction);
+ ctx.save();
+ ctx.scale(.68+.32*a,.68+.32*a);
+ ctx.rotate(variant%2?.13:-.13);
+ ctx.beginPath();ctx.moveTo(0,1);
+ ctx.bezierCurveTo(-5,0,-4,-5,0,-10);
+ ctx.bezierCurveTo(4,-5,5,0,0,1);
+ ctx.fillStyle="#a9bc65";ctx.strokeStyle="#425c29";ctx.lineWidth=1.1;
+ ctx.fill();ctx.stroke();
+ ctx.translate(0,-8);
+ paintFlowerStigmas(ctx,a,variant);
+ ctx.restore();
+}
 // Keep the atlas axis and its node. Short axillary groups gather towards
 // the apex. A gap at the base persists longer than the gaps at the tip.
 export function paintSpike(ctx:Pen,images:Sprites,amount:number,variant:number,look?:KqLeafPattern){

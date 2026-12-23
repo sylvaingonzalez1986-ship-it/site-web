@@ -3,7 +3,9 @@ import {parts,trunkLeaves,baseLeaves,type Point,type Branch,type Study} from "./
 import {drawFoot, drawShoot, drawAxil} from "./kq-plant-habit-art";
 import {natural} from "./kq-plant-habit";
 import {createFanPainter} from "./kq-plant-fans";
-import {paintFlowerStigmas,paintSpike} from "./kq-plant-spikes";
+import {nodalAttachments,nodalValue} from "./kq-plant-nodal";
+import {naturalFloralLayout} from "./kq-plant-floral-layout";
+import {paintFlowerStigmas,paintNodalStigmas,paintSpike} from "./kq-plant-spikes";
 import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
 
 type Pen=CanvasRenderingContext2D;
@@ -158,7 +160,9 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false,look?
     ctx.save();ctx.translate(...p);ctx.rotate(angle);
     ctx.scale(relative*b.scale,relative*b.scale);
     if(amount<.17){
-     paintFlowerStigmas(ctx,Math.max(induction,amount/.17),b.index+variant);
+     const mark=Math.max(induction,amount/.17);
+     if(b.pose)paintNodalStigmas(ctx,mark,b.index+variant);
+     else paintFlowerStigmas(ctx,mark,b.index+variant);
     }else if(!paintSpike(ctx,flowers,amount,3*b.index+variant+1,look)){
      if(!textures.has(key))textures.set(key,cluster(key,amount>.62));
      const scale=.34+.66*Math.sqrt(amount);
@@ -166,7 +170,18 @@ function drawBranch(ctx:Pen,b:Branch,pick:string,removed=false,whole=false,look?
     }
     ctx.restore();
    }
-   if((b.bloom||b.induction)&&!b.cut){
+   if(b.pose&&state.nodalFloral){
+    // Individual clusters render the recorded state, not the apex's aggregate.
+    for(const site of nodalAttachments(b)){
+     const value=nodalValue(state,site.id);
+     if(!value.induction)continue;
+     const relative=.43+.19*value.bloom;
+     flower(site.point,site.angle,value.bloom,value.induction,relative,10+site.tier*2+Number(site.side===1));
+    }
+    if(!b.cut&&b.bloom>=.17)flower(b.tip,b.pose.heading,b.bloom,b.induction,.22+.52*b.bloom,0);
+   }else if(b.pose){
+    for(const stamp of naturalFloralLayout(b))flower(stamp.point,stamp.angle,stamp.amount,stamp.induction,stamp.relative,stamp.variant);
+   }else if((b.bloom||b.induction)&&!b.cut){
     const [x,y]=b.points[1];
     const tilt=Math.atan2(b.tip[0]-x,y-b.tip[1]);
     flower(b.tip,tilt*.72+b.angle*.28,b.bloom,b.induction,1,0);

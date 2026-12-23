@@ -74,7 +74,7 @@ async function handle(request: Request, context: Context, write: boolean) {
       p_care:result&&!result.replayed?result.plantCare:null,
     });
     if (saved.error) throw saved.error;
-    if (!saved.data || typeof saved.data.replayed !== "boolean" || !isKqPlantCheckpoint(saved.data.plantCare)) return conflict();
+    if (!saved.data || typeof saved.data.replayed !== "boolean" || !isKqPlantCheckpoint(saved.data.plantCare,state.cultureCycle)) return conflict();
     return NextResponse.json({plantCare:saved.data.plantCare,serverNow,generation,powerOutage:state.powerOutage===true,replayed:saved.data.replayed},{headers});
   } catch {
     return fail(503,"La conduite de la plante est momentanément indisponible. Réessaie.");

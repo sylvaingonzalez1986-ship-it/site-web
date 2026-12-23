@@ -1,5 +1,6 @@
 // Pure simulation shared by the authoritative replay and the 2D study. Coordinates are registration marks in atlas.png.
 // Each path component after the original stem is a side, never a list index.
+import {KQ_NODAL_SHARE,nodalAttachments,nodalValue,retainNodalFlowers,type NodalFlowerModel} from "./kq-plant-nodal";
 import {naturalRays} from "./kq-plant-habit-light";
 import {basalFans, growAxis, natural, leader, type FanPose, type ShootPose} from "./kq-plant-habit";
 export type Point = [number, number];
@@ -9,6 +10,7 @@ type Lamp=typeof lamps[number];
 type Floret={induction:number; bloom:number; fill:number};
 type LightHistory={first:number; streak:number};
 export type Study = {
+ nodalFloral?:NodalFlowerModel;
  florets:Record<string,Floret>; lightHistory:Record<string,LightHistory>;
  lamp:Lamp; flowering:boolean; progress:Record<string,number>; blooms:Record<string,number>;
  wake:Record<string,number>; ages:Record<string,number>; induction:Record<string,number>;
@@ -193,14 +195,22 @@ function under(key:string,roots:string[]){
  return roots.some(root=>key===root||key.startsWith(root+":"));
 }
 export function thinImpact(state:Study,key:string){
- return impact(key.includes(":")?branches(state).filter(b=>under(b.key,[key])):[]);
+ const loss=impact(key.includes(":")?branches(state).filter(b=>under(b.key,[key])):[]);
+ if(state.nodalFloral&&key.includes(":")){
+  loss.flowers+=branches(state).flatMap(nodalAttachments).filter(n=>
+   (under(n.parent,[key])||n.childKey===key)&&nodalValue(state,n.id).bloom>0).length;
+ }
+ return loss;
 }
 export function sectionImpact(state:Study,key:string,level:number){
  const list=branches(state),b=list.find(x=>x.key===key);
  if(!b||!canSection(b,level))return impact([]);
  const roots=b.nodes.filter(n=>n.level>level).map(n=>n.childKey);
  const loss=impact(list.filter(x=>under(x.key,roots)));
- return {...loss,leaves:loss.leaves+cutImpact(b,level),flowers:loss.flowers+Number(b.bloom>0)+b.nodes.filter(n=>n.level>level&&n.floret>0).length};
+ const lastTier=level===1&&b.pose?b.pose.upper:0;
+ const nodalLoss=state.nodalFloral?list.flatMap(nodalAttachments).filter(n=>
+  (under(n.parent,roots)||n.parent===key&&n.tier>lastTier)&&nodalValue(state,n.id).bloom>0).length:0;
+ return {...loss,leaves:loss.leaves+cutImpact(b,level),flowers:loss.flowers+Number(b.bloom>0)+b.nodes.filter(n=>n.level>level&&n.floret>0).length+nodalLoss};
 }
 function prune(state:Study,roots:string[],wound:number):Study {
  const keep=(key:string)=>!under(key,roots);
@@ -215,7 +225,7 @@ export function thin(state:Study,key:string):Study {
  const loss=thinImpact(state,key);
  const next=prune(state,[key],.07+.02*loss.leaves+.04*loss.flowers+.012*loss.branches);
  next.thinned.push(key);
- return next;
+ return next.nodalFloral?retainNodalFlowers(next,branches(next)):next;
 }
 export function section(state:Study,key:string,level:number):Study {
  const b=branches(state).find(s=>s.key===key);
@@ -227,7 +237,7 @@ export function section(state:Study,key:string,level:number):Study {
  const next=prune(state,b.nodes.filter(n=>n.level>level).map(n=>n.childKey),.12+.03*loss.leaves+.06*loss.flowers+.015*loss.branches);
  next.cuts[key]=cut;
  delete next.blooms[key];delete next.induction[key];delete next.fill[key];
- return next;
+ return next.nodalFloral?retainNodalFlowers(next,branches(next)):next;
 }
 // Horizontal travel per vertical drawing unit, shared with the beam overlay.
 export function lampSlope(lamp:Lamp){
@@ -380,11 +390,15 @@ export function exposure(state:Study,vigor=1){
   }
   // Upper sites share the terminal cluster's light while it exists.
   // After a high cut each retained floret relies on its own axil.
-  const floralSite=n.level===1&&n.status==="dormant"&&!drive&&
+  const floralSite=!state.nodalFloral&&n.level===1&&n.status==="dormant"&&!drive&&
     (n.floretInduction>0||(!b.cut&&b.progress>=floralReadiness));
   const floretLight=.25*light.light+.75*(apexLight.get(b.key)??light.light);
   return {...n,...light,drive,floralSite,floretLight,first,streak,scale:b.scale,parent:b.key};
  }));
+ // Trial: every retained floral attachment uses its own game-light reading.
+ const nodal=state.nodalFloral?axes.flatMap(b=>b.progress>=floralReadiness?nodalAttachments(b).map(site=>({
+  ...site,...lightAt(site.sample,b.key),...nodalValue(state,site.id),
+ })) :[]):[];
  const waking=new Set(nodes.filter(n=>n.wake<1&&n.status==="waking").map(n=>n.childKey));
  const demand=nodes.filter(n=>n.drive>0).length+tips.filter(t=>!waking.has(t.key)&&
    (t.progress<lastReading||(state.flowering&&t.bloom<1))).length;
@@ -396,7 +410,8 @@ export function exposure(state:Study,vigor=1){
  const activity=health*environment;
  const supply=activity*capture;
  const budget=12*supply;
- const floretDemand=state.flowering?.1*nodes.filter(n=>n.floralSite&&n.floret<1).length:0;
+ const floretDemand=state.flowering?(.1*nodes.filter(n=>n.floralSite&&n.floret<1).length
+   +KQ_NODAL_SHARE*nodal.filter(n=>n.bloom<1).length):0;
  const factor=Math.min(activity,supply/.8,budget/Math.max(1,demand+floretDemand));
  const allocation=tips.map(t=>{
   const gain=waking.has(t.key)?0:t.light*factor;
@@ -419,8 +434,13 @@ export function exposure(state:Study,vigor=1){
   const fill=n.floretInduction===1?Math.min(1-n.floret,gain/4):0;
   return {induce,fill};
  });
+ const nodalAllocation=nodal.map(n=>{
+  const gain=state.flowering?n.light*factor:0;
+  return {induce:Math.min(1-n.induction,gain),fill:n.induction===1?Math.min(1-n.bloom,gain/4):0};
+ });
  const spent=starts.reduce((a,v)=>a+v,0)+allocation.reduce((a,v)=>a+v.length+v.induce+4*v.fill,0)
-   +.1*lateral.reduce((a,v)=>a+v.induce+4*v.fill,0);
+   +.1*lateral.reduce((a,v)=>a+v.induce+4*v.fill,0)
+   +KQ_NODAL_SHARE*nodalAllocation.reduce((a,v)=>a+v.induce+4*v.fill,0);
  // Partition each axis's capacity between the terminal and up to two
  // small axillary clusters. A cut does not reassign the lost capacity.
  const share=new Map<string,number>();
@@ -429,6 +449,12 @@ export function exposure(state:Study,vigor=1){
   if(!n.floralSite)continue;
   share.set(n.parent,(share.get(n.parent)??0)+.1);
   sites.push({capacity:n.scale*.1,bloom:n.floret,quality:n.floret?state.florets[n.childKey].fill/n.floret:0});
+ }
+ if(state.nodalFloral){
+  // Reserve the fixed geometric slots even before their visible birth. A
+  // removed or unborn group never reallocates its capacity to the tip.
+  for(const b of axes)share.set(b.key,KQ_NODAL_SHARE*2*(b.pose?.tiers.length??0));
+  for(const n of nodal)sites.push({capacity:n.scale*KQ_NODAL_SHARE,bloom:n.bloom,quality:n.bloom?n.fill/n.bloom:0});
  }
  for(const t of tips)sites.push({capacity:t.scale*(1-(share.get(t.key)??0)),bloom:t.bloom,quality:t.quality});
  const capacity=sites.reduce((a,t)=>a+t.capacity,0);
@@ -457,11 +483,11 @@ export function exposure(state:Study,vigor=1){
  });
  const basal:Point=live?[360,507]:[(parts[1].base[0]+parts[2].base[0])/2,trunkLeaves[2].p[1]];
  joins.push({key:"trunk",p:basal,...lightAt(basal,"trunk")});
- return {joins,forks,tips,leaves,nodes,capture,factor,demand,floretDemand,budget,spent,health,quality,uniformity,mass,allocation,starts,lateral};
+ return {joins,forks,tips,leaves,nodes,capture,factor,demand,floretDemand,budget,spent,health,quality,uniformity,mass,allocation,starts,lateral,nodal,nodalAllocation};
 }
 export function advance(state:Study,vigor=1):Study {
  if(state.stage<3)return {...state,stage:state.stage+1};
- const {tips,nodes,allocation,starts,health,factor,lateral}=exposure(state,vigor);
+ const {tips,nodes,allocation,starts,health,factor,lateral,nodal,nodalAllocation}=exposure(state,vigor);
  const florets={...state.florets};
  const lightHistory={...state.lightHistory};
  const progress={...state.progress},blooms={...state.blooms},cuts={...state.cuts};
@@ -494,6 +520,16 @@ export function advance(state:Study,vigor=1):Study {
   progress[n.childKey]??=0;
   changed=true;
  });
+ const nodalFloral=state.nodalFloral?{version:1 as const,sites:{...state.nodalFloral.sites}}:undefined;
+ if(nodalFloral)nodal.forEach((n,i)=>{
+  const change=nodalAllocation[i];
+  if(!change.induce&&!change.fill)return;
+  const bloom=Math.min(1,n.bloom+change.fill);
+  const induction=Math.min(1,n.induction+change.induce);
+  const fill=Math.min(bloom,n.fill+change.fill*(.45+.55*n.light*health));
+  nodalFloral.sites[n.id]={induction,bloom,fill};
+  transition=Math.max(transition,.5*(induction+bloom));changed=true;
+ });
  tips.forEach((t,i)=>{
   const {length,induce,fill:packed}=allocation[i];
   if(t.progress<lastReading)progress[t.key]=Math.min(lastReading,t.progress+length);
@@ -516,7 +552,7 @@ export function advance(state:Study,vigor=1):Study {
    changed=true;
   }
  }
- return changed?{...state,florets,lightHistory,progress,blooms,cuts,ages,wake,induction,fill,wound,transition}:state;
+ return changed?{...state,florets,lightHistory,progress,blooms,cuts,ages,wake,induction,fill,wound,transition,...(nodalFloral?{nodalFloral}:{})}:state;
 }
 // Rebuild from validated scalars, never deserialize transforms or markup.
 export function recover(raw:string|null,onInvalid?:()=>void):Study {

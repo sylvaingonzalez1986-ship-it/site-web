@@ -5,6 +5,7 @@ import { applyKqBedFlowerProfile } from "@/lib/kq-bed-flower-profile";
 import { isKqDryingMethod, type KqDryingMethod } from "../kq-drying-method";
 import "server-only";
 import { readKqDryerJournals } from "./kq-drying-live-backend";
+import { kqNodalFloralPilotEnabled } from "@/lib/kq-nodal-floral-release";
 import { kqLivingIncidentsEnabled } from "@/lib/kanab-quest-incident-release";
 import { createHash } from "node:crypto";
 import { publicKqIncidentRun, kqDay } from "@/lib/kanab-quest-incident-run";
@@ -1124,6 +1125,10 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
     productionUnits: equipmentShop.productionUnits,
     energyMode: input.energyMode ?? "balanced",
   });
+  // Server-only, deliberately off unless a named pilot is explicitly configured.
+  // Never apply to an existing run, campaign or legacy/global warehouse launch.
+  if(intention&&warehouse?.version===2&&state.cultureCycle&&kqNodalFloralPilotEnabled(ownerId,process.env.KQ_NODAL_FLORAL_PILOT_USERS,process.env.KQ_NODAL_FLORAL_RELEASE))
+    state.cultureCycle.plantModelVersion=2;
   if (livingIncidents) {
     state.incidentVersion = 1;
     const incidentCutover=await readKqIncidentClockCutover();

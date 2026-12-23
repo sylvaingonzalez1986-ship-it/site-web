@@ -45,6 +45,10 @@ export function naturalRays(s:Study,axes:Branch[]){
   const at=(t:number)=>base+travel*t;
   const terminal=at(b.pose.stop);
   depths.set(b.tip,terminal);tips.add(b.tip);
+  for(const {point,tier,sides} of b.pose.attachments??[]){
+   depths.set(point,at(b.pose.tiers[tier]));
+   for(const p of sides??[])depths.set(p,at(b.pose.tiers[tier]));
+  }
   depths.set(b.joins[0],at(b.pose.tiers[0]));
   depths.set(b.joins[1],at(b.pose.tiers[b.pose.upper]));
   if(b.pose.endPair&&b.pose.extra!==undefined)depths.set(b.pose.endPair,at(b.pose.tiers[b.pose.extra]));

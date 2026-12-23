@@ -59,7 +59,7 @@ export function leaflets(f:FanPose){
  }
  return parts;
 }
-export type ShootPose={line:Point[]; width:number; heading:number; tiers:number[]; upper:number; stop:number; endPair?:Point; extra?:number};
+export type ShootPose={line:Point[]; width:number; heading:number; tiers:number[]; upper:number; stop:number; endPair?:Point; extra?:number; attachments?:{tier:number;point:Point;sides?:[Point,Point]}[]};
 // Build one continuous axis. Lower internodes extend first, the terminal
 // bud moves ahead of the expanding fans. A cut freezes this branch's progress.
 export function growAxis(b:Branch,s:Study,depth:number,origin:Point,rotation:number) {
@@ -100,12 +100,16 @@ export function growAxis(b:Branch,s:Study,depth:number,origin:Point,rotation:num
 
  b.leaves=[];b.removed=[];b.severed=[];
  const tiers=central?[j0,mid,j1,.927]:primary?[j0,j1]:[j0,j1,.81];
- b.pose={line,width,heading,tiers,upper,stop:b.cut?cuts[b.cut.level]:1};
+ b.pose={line,width,heading,tiers,upper,stop:b.cut?cuts[b.cut.level]:1,attachments:[]};
  for(const [tier,t] of tiers.entries()){
   const birth=central?[.1,1.25,1.85,5.4][tier]:[.32,1,3.3][tier];
   const age=ease((b.progress-birth)/(central?2.45:2.6));
   if(!age)continue;
   const node=axis(t);
+  if(t<=b.pose.stop){
+   const sides: [Point,Point]=[-1,1].map(side=>[node[0]+Math.cos(heading)*width*.38*side,node[1]+Math.sin(heading)*width*.38*side] as Point) as [Point,Point];
+   b.pose.attachments!.push({tier,point:node,sides});
+  }
   if(tier===(central?1:2)&&t<b.pose.stop){
    b.pose.endPair=node;b.pose.extra=tier;
   }

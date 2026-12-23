@@ -1,4 +1,5 @@
 import {baseLeaves,branches,type Study} from "../components/placard/kq-four-study";
+import {nodalAttachments,nodalValue} from "../components/placard/kq-plant-nodal";
 import type {KqGameState} from "./kanab-quest-game";
 import {getKqHarvestStudyForResidues} from "./kq-plant-care";
 
@@ -18,7 +19,15 @@ function countTissues(study:Study){
   return {
     leaves:new Set([...baseLeaves(study),...axes.flatMap(axis=>axis.leaves)].map(leaf=>leaf.id)).size,
     structure:1+axes.length,
-    flowers:axes.reduce((sum,axis)=>sum+Number(axis.bloom>0)+axis.nodes.filter(node=>node.floret>0).length,0),
+    flowers:axes.reduce((sum,axis)=>{
+      if(!study.nodalFloral)return sum+Number(axis.bloom>0)+axis.nodes.filter(node=>node.floret>0).length;
+      // The old Mg receipt works with integer *nominal compartments*, not grams.
+      // Finer visual sites partition the same two lateral compartments per
+      // axis; they must not multiply the resource-accounting denominator.
+      const count=nodalAttachments(axis).filter(site=>nodalValue(study,site.id).bloom>0).length;
+      const slots=2*(axis.pose?.tiers.length??0);
+      return sum+Number(axis.bloom>0)+(slots?Math.min(2,Math.ceil(2*count/slots)):0);
+    },0),
   };
 }
 

@@ -122,6 +122,33 @@ try{
    assert.deepEqual(await p.select(selector,id),[id]);
   };
   const submit=async n=>{await press("[data-plant-confirm]");await rev(n);};
+  if(process.argv.includes("--floral-render")||process.argv.includes("--nodal-floral-render")){
+   // Replay the same recorded fictional canopy into both real UI entry
+   // points; inspect two readings without firing a simulation mutation.
+   if(process.argv.includes("--nodal-floral-render"))cycle.plantModelVersion=2;
+   const now=Date.parse(at(8)),{tick}=getKqPlantView(cycle,now);
+   plantCare=prepareKqPlantCommand({phase:"playing",rulesVersion:3,stageIndex:1,warehouse:{version:2,zoneId},cultureCycle:cycle},
+    now,{expectedZoneId:zoneId,expectedTick:tick,expectedStageIndex:1,expectedGeneration:generation,expectedRevision:0,command:{kind:"section",key:"1",level:0}}).plantCare;
+   const before=JSON.stringify(plantCare);
+   for(const readingHour of [21,29]){
+    hour=readingHour;
+    if(process.argv.includes("--nodal-floral-render")){
+     const reached=getKqPlantView(cycle,Date.parse(at(hour)),plantCare).study;
+     assert.ok(Object.keys(reached.nodalFloral.sites).length>4);
+     assert.equal(Object.keys(reached.florets).length,0);
+    }
+    await cutaway(1);
+    await p.waitForSelector('dialog[data-bed-ecosystem][open] canvas[data-plant-saved="1"]',{visible:true});
+    await p.screenshot({path:resolve(out,width+"-bac-floral-"+hour+".png")});
+    await press("[data-plant-open]");await rev(1);
+    await p.waitForFunction(()=>document.querySelector("[data-plant-revision] canvas").width!==300);
+    await snap("conduire-floral-"+hour);
+    assert.equal(JSON.stringify(plantCare),before);
+   }
+   assert.deepEqual(errors,[]);assert.equal(commands.length,0);
+   report.push({width,height,readings:[21,29],views:["Mon bac","Conduire"],revision:plantCare.revision,commands:commands.length});
+   console.log(JSON.stringify(report.at(-1)));await p.close();continue;
+  }
   if(process.argv.includes("--canopy-opening")){
    await p.evaluateOnNewDocument(()=>{
     const draw=CanvasRenderingContext2D.prototype.drawImage;

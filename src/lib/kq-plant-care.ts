@@ -1,5 +1,6 @@
+import { isNodalFlowerModel, nodalAttachments, withNodalFlowerModel } from "../components/placard/kq-plant-nodal";
 import { naturalStudy, natural } from "../components/placard/kq-plant-habit";
-import { advance, defoliate, exposure, flower, illuminate, initialStudy, maxAngle, orient, section, thin, type Study } from "../components/placard/kq-four-study";
+import { advance, branches, defoliate, exposure, flower, illuminate, initialStudy, maxAngle, orient, section, thin, type Study } from "../components/placard/kq-four-study";
 import type { KqCultureCycle } from "./kanab-quest-culture-cycle";
 import type { KqGameState } from "./kanab-quest-game";
 import { kqPlantEnvironment } from "./kq-plant-environment";
@@ -74,7 +75,14 @@ function readingAt(cycle:KqCultureCycle,tick:number) {
   return tick<=flowering?start+Math.ceil(tick*(bloom-start)/flowering):
     bloom+Math.ceil((tick-flowering)*(finish-bloom)/(harvest-flowering));
 }
-function makePlant():Study { return naturalStudy(initialStudy()); }
+function makePlant(cycle?:KqCultureCycle):Study {
+ const study=naturalStudy(initialStudy());
+ return cycle?.plantModelVersion===2?withNodalFlowerModel(study):study;
+}
+function matchesPlantModel(care:KqPlantCare,cycle:KqCultureCycle){
+ const nodal=cycle.plantModelVersion===2;
+ return Boolean(care.checkpoint.study.nodalFloral)===nodal&&Boolean(care.checkpoint.control.nodalFloral)===nodal;
+}
 function directAt(study:Study,cycle:KqCultureCycle,at:number,powerOutage:boolean) {
   // Instantaneous illumination only affects the preview, not accumulated work.
   return illuminate(study,powerOutage||kqPlantEnvironment(cycle,at).directLight===false?"off":"center");
@@ -96,9 +104,10 @@ function reach(checkpoint:Checkpoint,end:number,cycle?:KqCultureCycle):Checkpoin
   }
   return {tick,study,control};
 }
-function fromStart():Checkpoint {return {tick:0,study:makePlant(),control:makePlant()};}
+function fromStart(cycle?:KqCultureCycle):Checkpoint {return {tick:0,study:makePlant(cycle),control:makePlant(cycle)};}
 function checkpointAt(cycle:KqCultureCycle,plantCare:KqPlantCare|undefined,tick:number) {
-  return reach(plantCare?.checkpoint??fromStart(),tick,cycle);
+  if(plantCare&&!matchesPlantModel(plantCare,cycle))throw new Error("kq_plant_model_mismatch");
+  return reach(plantCare?.checkpoint??fromStart(cycle),tick,cycle);
 }
 
 export function getKqPlantView(cycle: KqCultureCycle, serverNow: number, plantCare?: KqPlantCare, powerOutage=false) {
@@ -135,6 +144,7 @@ export function prepareKqPlantCommand(state: KqGameState, now: number, request: 
   if (!isKqPlantRequest(request) || !supportsKqPlantCare(state) || !state.cultureCycle
     || state.warehouse?.zoneId !== request.expectedZoneId || state.cultureDead || state.phase === "complete") return null;
   const old = state.plantCare;
+  if(old&&!matchesPlantModel(old,state.cultureCycle))return null;
   const {command,expectedRevision} = request;
   if (old && old.revision===expectedRevision+1 &&
       old.last.tick===request.expectedTick && sameCommand(command,old.last.command)) return {plantCare:old,replayed:true};
@@ -159,6 +169,7 @@ function score(study:Study):Score {
 // Both runs encounter the same recorded environment. The difference is the
 // effect of plant care, not a second nutrient, light-service or incident tax.
 export function settleKqPlantCare(care: KqPlantCare, cycle?:KqCultureCycle): KqPlantReceipt {
+  if(cycle&&!matchesPlantModel(care,cycle))throw new Error("kq_plant_model_mismatch");
   const pair=reach(care.checkpoint,harvest,cycle);
   const current=score(pair.study),control=score(pair.control);
   const ratio = control.mass > 0 ? current.mass/control.mass : 1;
@@ -169,11 +180,11 @@ export function settleKqPlantCare(care: KqPlantCare, cycle?:KqCultureCycle): KqP
     yieldPercent,qualityPoints};
 }
 
-function isStudy(study:unknown):study is Study {
+function isStudy(study:unknown,allowNodalTrial=false):study is Study {
   if(!record(study)||!integer(study.stage,3)||typeof study.flowering!=="boolean"
     || !["center","off"].includes(String(study.lamp)) || !number(study.transition) || !number(study.wound)) return false;
   // No transforms, markup or arbitrary keys are accepted in a checkpoint.
-  const allowed=new Set(Object.keys(initialStudy()));
+  const allowed=new Set([...Object.keys(initialStudy()),"nodalFloral"]);
   if(Object.keys(study).some(key=>!allowed.has(key))) return false;
   for(const name of ["progress","blooms","wake","ages","induction","fill"]){
     const map=study[name];
@@ -196,20 +207,35 @@ function isStudy(study:unknown):study is Study {
   }
   if(!record(study.lightHistory)||Object.entries(study.lightHistory).some(([key,value])=>
     !axis.test(key)||!record(value)||!number(value.first)||(value.first as number)>1||!integer(value.streak,2)))return false;
-  return record(study.florets)&&Object.entries(study.florets).every(([key,value])=>
-    axis.test(key)&&record(value)&&[value.induction,value.bloom,value.fill].every(number));
+  if(!record(study.florets)||!Object.entries(study.florets).every(([key,value])=>
+    axis.test(key)&&record(value)&&[value.induction,value.bloom,value.fill].every(number)))return false;
+  if(study.nodalFloral===undefined)return true;
+  if(!allowNodalTrial||!isNodalFlowerModel(study.nodalFloral)||Object.keys(study.florets).length||roots.some(v=>v===undefined))return false;
+  // Only sites attached to the saved geometry are accepted. Legacy checkpoints
+  // are not upgraded and never run the trial model.
+  const possible=new Set(branches(study as unknown as Study).flatMap(nodalAttachments).map(n=>n.id));
+  return Object.entries(study.nodalFloral.sites).every(([id,f])=>possible.has(id)&&.5*(f.induction+f.bloom)<=Number(study.transition));
 }
-export function isKqPlantCheckpoint(raw:unknown):raw is KqPlantCheckpoint {
+function validCheckpoint(raw:unknown,allowNodalTrial:boolean):raw is KqPlantCheckpoint {
   return record(raw)&&Object.keys(raw).length===5&&raw.version===2&&typeof raw.zoneId==="string"
     &&!!raw.zoneId.trim()&&raw.zoneId.length<=80&&integer(raw.revision,Number.MAX_SAFE_INTEGER)&&raw.revision>0
     &&isEntry(raw.last)&&record(raw.checkpoint)&&Object.keys(raw.checkpoint).length===3
-    &&raw.checkpoint.tick===raw.last.tick&&isStudy(raw.checkpoint.study)&&isStudy(raw.checkpoint.control)
-    &&natural(raw.checkpoint.study)===natural(raw.checkpoint.control);
+    &&raw.checkpoint.tick===raw.last.tick&&isStudy(raw.checkpoint.study,allowNodalTrial)&&isStudy(raw.checkpoint.control,allowNodalTrial)
+    &&natural(raw.checkpoint.study)===natural(raw.checkpoint.control)
+    &&Boolean(raw.checkpoint.study.nodalFloral)===Boolean(raw.checkpoint.control.nodalFloral);
+}
+export function isKqPlantCheckpoint(raw:unknown,cycle?:KqCultureCycle):raw is KqPlantCheckpoint {
+ return validCheckpoint(raw,cycle?.plantModelVersion===2)&&(!cycle||matchesPlantModel(raw,cycle));
+}
+// Private trial fixture only, without an authoritative cycle marker.
+export function isKqNodalTrialCheckpoint(raw:unknown):raw is KqPlantCheckpoint {
+ return validCheckpoint(raw,true);
 }
 export function isKqPlantSave(state: KqGameState) {
   const care = state.plantCare;
+  if(state.cultureCycle?.plantModelVersion===2&&!supportsKqPlantCare(state))return false;
   if (care === undefined) return state.plantReceipt === undefined;
-  if (!supportsKqPlantCare(state)||!isKqPlantCheckpoint(care)||care.zoneId!==state.warehouse?.zoneId) return false;
+  if (!supportsKqPlantCare(state)||!isKqPlantCheckpoint(care,state.cultureCycle)||care.zoneId!==state.warehouse?.zoneId) return false;
   try {
     if (state.stageIndex < 5 && !(state.stageIndex===4 && state.cultureDead && state.plantReceipt?.mass===0)) {
       return state.plantReceipt === undefined;

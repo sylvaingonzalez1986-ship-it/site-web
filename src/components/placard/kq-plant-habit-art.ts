@@ -146,8 +146,9 @@ export function drawShoot(c:Pen,b:Branch,pick:string,whole:boolean,look?:KqLeafP
  if(b.cut){
   c.beginPath();c.ellipse(0,0,Math.max(2,width*.46),Math.max(1.3,width*.21),-.06,0,2*Math.PI);
   c.fillStyle=b.cut.readings>2?"#b99858":"#ffdc91";c.fill();c.lineWidth=1.3;c.strokeStyle="#533616";c.stroke();
- }else if(!b.bloom){
-  const reach=tipSpan(b);
+ }else{
+  // Young green tissue stays visible during the first floral readings.
+  const reach=tipSpan(b)*(1-.72*clamp(b.bloom));
   c.rotate(.08*Math.sin(b.tip[0]+b.index));
   for(const side of [-1,1]){
    blade(c,-Math.PI/2+side*1.26,reach*(1.15+.09*side),side*.20,side+2,selected(3));

@@ -4,8 +4,8 @@ import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
 import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
-import { getKqCultureCycleBoundary } from "@/lib/kanab-quest-culture-cycle-engine";
-import { startKqGame } from "@/lib/kanab-quest-game";
+import { getKqCultureCycleBoundary, recordKqCultureCycleAction } from "@/lib/kanab-quest-culture-cycle-engine";
+import { startKqGame, advanceKqStage } from "@/lib/kanab-quest-game";
 import { encodeKqSave,parseKqGameSave } from "@/lib/kanab-quest-persistence";
 import { getKqPlantView,prepareKqPlantCommand } from "@/lib/kq-plant-care";
 import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
@@ -22,7 +22,7 @@ const owner=randomUUID(),runId=randomUUID(),context={params:Promise.resolve({run
 const identity={customerId:owner,customer:{email:"player@example.test"}};
 const url="http://localhost/api/arena/placard/runs/"+runId+"/plant";
 const post=(body:unknown)=>POST(new Request(url,{method:"POST",body:JSON.stringify(body)}),context);
-const command={expectedZoneId:"starter",expectedStageIndex:1,expectedTick:0,expectedRevision:0,expectedGeneration:"beta-tested",command:{kind:"orient",key:"0",angle:.2}};
+const command={expectedZoneId:"starter",expectedStageIndex:1,expectedTick:0,expectedRevision:0,expectedGeneration:"beta-tested",command:{kind:"orient" as const,key:"0",angle:.2}};
 
 it("refuse avant la lecture du profil les requêtes anonymes, trop fréquentes, volumineuses ou enrichies",async()=>{
   session.mockResolvedValueOnce(null).mockResolvedValue(identity);
@@ -42,7 +42,7 @@ it("refuse avant la lecture du profil les requêtes anonymes, trop fréquentes, 
   expect(clock).not.toHaveBeenCalled();
 });
 
-it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les vraies fonctions SQL, sans transport du journal",async()=>{
+it.each([false,true])("dépasse 100 gestes dans la route et SQL, modèle nodal=%s, sans transport du journal",async(nodal)=>{
   const db=new PGlite();
   try {
     await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
@@ -52,6 +52,7 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
     `);
     await db.exec(readFileSync("supabase/migrations/20261218110000_kq_plant_care.sql","utf8"));
     await db.exec(readFileSync("supabase/migrations/20261218194000_kq_plant_command_journal.sql","utf8"));
+    await db.exec(readFileSync("supabase/migrations/20261223104000_kq_nodal_flower_cycle_guard.sql","utf8"));
     const privileges=await db.query(`SELECT has_function_privilege('authenticated',
       'public.rpc_kq_plant_command(uuid,uuid,timestamptz,text,text,bigint,integer,integer,jsonb,jsonb)','execute') player,
       has_function_privilege('service_role',
@@ -65,6 +66,7 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
     const planned=createKqCultureCycle({profile,businessStartedAt,plantedAt:now});
     const plantedAt=now-(Date.parse(planned.events[1].opensAt)-now)-60000;
     const cycle=createKqCultureCycle({profile,businessStartedAt,plantedAt});
+    if(nodal)cycle.plantModelVersion=2;
     const warehouse=getKqWarehouseRunSnapshot(createKqWarehouseStarter(),1,"starter");
     let game=startKqGame(901,{warehouse,cultivationProfile:profile,varietyCode:profile.buddieCode,cultureCycle:cycle,deckCodes:[]});
     while(true) {
@@ -96,6 +98,30 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
     expect((await post({...command,expectedGeneration:undefined})).status).toBe(409);
     expect((await post({...command,expectedGeneration:"beta-stale"})).status).toBe(409);
     expect((await post({...command,expectedTick:1})).status).toBe(409);
+    const correct=prepareKqPlantCommand(game,now,command)!.plantCare;
+    const wrong=JSON.parse(JSON.stringify(correct));
+    for(const state of [wrong.checkpoint.study,wrong.checkpoint.control]){
+      if(nodal)delete state.nodalFloral;
+      else state.nodalFloral={version:1,sites:{}};
+    }
+    const beforeWrong=await read();
+    // Generic state-replacing RPCs cannot change the version of an active run.
+    const tampered=JSON.parse(JSON.stringify(game));
+    if(nodal)delete tampered.cultureCycle.plantModelVersion;
+    else tampered.cultureCycle.plantModelVersion=2;
+    await expect(db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[JSON.stringify(tampered),runId])).rejects.toThrow("kq_plant_model_version_immutable");
+    expect(await read()).toEqual(beforeWrong);
+    expect(await rpc({p_user_id:owner,p_run_id:runId,p_expected_updated_at:beforeWrong.updated_at,
+      p_generation:command.expectedGeneration,p_zone_id:command.expectedZoneId,p_expected_revision:0,
+      p_stage:command.expectedStageIndex,p_tick:command.expectedTick,p_command:command.command,p_care:wrong})).toBeNull();
+    expect(await read()).toEqual(beforeWrong);
+    const mixed=JSON.parse(JSON.stringify(correct));
+    mixed.checkpoint.control=wrong.checkpoint.control;
+    expect(await rpc({p_user_id:owner,p_run_id:runId,p_expected_updated_at:beforeWrong.updated_at,
+      p_generation:command.expectedGeneration,p_zone_id:command.expectedZoneId,p_expected_revision:0,
+      p_stage:command.expectedStageIndex,p_tick:command.expectedTick,p_command:command.command,p_care:mixed})).toBeNull();
+    expect(await read()).toEqual(beforeWrong);
+    expect((await db.query("SELECT count(*)::int n FROM kq_plant_command_journal")).rows[0]).toEqual({n:0});
     const first=await post(command);
     expect(first.status).toBe(200);
     const result=await first.json();
@@ -104,6 +130,13 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
     expect(await (await post(command)).json()).toEqual({...result,replayed:true});
     const current=await read();
     expect(current.state).toEqual(JSON.parse(JSON.stringify({...game,plantCare:result.plantCare})));
+    const wrongWholeState={...current.state,plantCare:wrong};
+    await expect(db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[JSON.stringify(wrongWholeState),runId])).rejects.toThrow("kq_plant_model_checkpoint_mismatch");
+    if(nodal){
+      const dropped=JSON.parse(JSON.stringify(current.state));delete dropped.plantCare;
+      await expect(db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[JSON.stringify(dropped),runId])).rejects.toThrow("kq_plant_model_history_immutable");
+    }
+    expect(await read()).toEqual(current);
     const write=call.mock.calls[0][1];
     expect(await rpc({...write,p_user_id:randomUUID()})).toBeNull();
     expect(await rpc({...write,p_generation:"beta-stale"})).toBeNull();
@@ -135,6 +168,21 @@ it("dépasse 100 gestes et l’ancienne taille de journal dans la route et les v
     await db.query("UPDATE kq_beta_reset_notices SET version='beta-next' WHERE user_id=$1",[owner]);
     expect((await post(command)).status).toBe(409);
     expect(await read()).toEqual(final);
+    if(nodal){
+      // A normal end-of-cycle rewrite and non-destructive archive are allowed.
+      const end=Date.parse(cycle.events[4].closesAt)+86400000;
+      let reached=final.state;
+      while(true){const next=getKqCultureCycleBoundary(reached,end);if(!next)break;reached=next.state;}
+      const dry=recordKqCultureCycleAction(reached,advanceKqStage(reached),"advance",end);
+      expect(dry.plantReceipt).toBeDefined();
+      await db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[JSON.stringify(dry),runId]);
+      const paid=await read();
+      const modified={...dry,plantReceipt:{...dry.plantReceipt,yieldPercent:20}};
+      await expect(db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[JSON.stringify(modified),runId])).rejects.toThrow("kq_plant_model_history_immutable");
+      expect(await read()).toEqual(paid);
+      await db.query("UPDATE kq_runs SET status='archived' WHERE id=$1",[runId]);
+      expect((await read()).state).toEqual(paid.state);
+    }
   } finally {await db.close();}
 },30000);
 
