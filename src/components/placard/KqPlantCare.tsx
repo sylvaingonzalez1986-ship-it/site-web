@@ -29,10 +29,12 @@ function loadArt(live:boolean){
   cached=new Promise<PlantArt>((resolve,reject)=>{
    const source=new Image();
    const flowers=loadFlowerArt();
+   const finish=()=>{clearTimeout(timer);source.onload=null;source.onerror=null;};
+   const timer=setTimeout(()=>{finish();reject(Error("Texture de la plante indisponible."));},10000);
    source.onload=()=>{
-    resolve(flowers.then(images=>createPlantArt(source,images)));
+    finish();resolve(flowers.then(images=>createPlantArt(source,images)));
    };
-   source.onerror=reject;
+   source.onerror=()=>{finish();reject(Error("Texture de la plante indisponible."));};
    source.src=typeof atlas==="string"?atlas:atlas.src;
   }).catch(error=>{cached=undefined;throw error;});
  }
@@ -51,72 +53,104 @@ const plantUrl=(runId:string)=>"/api/arena/placard/runs/"+encodeURIComponent(run
 async function readPlant(runId:string,zoneId:string,signal?:AbortSignal):Promise<Snapshot>{
  const response=await fetch(plantUrl(runId),{cache:"no-store",signal});
  const data=await response.json();
- if(!response.ok||data.zoneId!==zoneId||!data.cycle?.events?.[4]||!Number.isFinite(Date.parse(data.serverNow)))throw Error(data.error||"Relevé de la plante indisponible.");
+ if(!response.ok||data?.zoneId!==zoneId||!data.cycle?.events?.[4]||!data.cycle.events[1]||
+   data.plantCare&&data.plantCare.zoneId!==zoneId||!Number.isFinite(Date.parse(data.serverNow)))throw Error(data?.error||"Relevé de la plante indisponible.");
  return data;
 }
 
 // Keep live canopy separate from local observation receipts. The GET started
 // by the cutaway may finish after a POST, so never regress revision or clock.
 export function usePlantCanopy(runId:string|undefined,zoneId:string,active:boolean,pattern:KqLeafPattern,observedAt?:number){
- const [saved,setSaved]=useState<{runId:string;data:Snapshot}>();
- const [drawing,setDrawing]=useState<{runId:string;trained:KqEcosystemScene["trained"]}>();
- const [failedFor,setFailedFor]=useState<string>();
- const [attempt,setAttempt]=useState(0);
- const retry=()=>{setFailedFor(undefined);setAttempt(n=>n+1);};
  const source=runId&&zoneId+":"+runId;
+ const [saved,setSaved]=useState<{source:string;data:Snapshot}>();
+ const [drawing,setDrawing]=useState<{source:string;trained:KqEcosystemScene["trained"]}>();
+ const [failure,setFailure]=useState<{source:string;kind:"read"|"draw"}>();
+ const [attempt,setAttempt]=useState(0);
+ const lastDraw=useRef<string|undefined>(undefined);
+ const retry=()=>{setFailure(undefined);setAttempt(n=>n+1);};
  const onSaved=useCallback((data:Snapshot)=>{
-  if(!runId)return;
+  if(!source||data.zoneId!==zoneId)return;
   setSaved(old=>{
-   if(old?.runId===runId){
+   if(old?.source===source){
     const previous=old.data.plantCare?.revision??0,next=data.plantCare?.revision??0;
     if(previous>next||previous===next&&Date.parse(old.data.serverNow)>=Date.parse(data.serverNow))return old;
    }
-   return {runId,data};
+   return {source,data};
   });
- },[runId]);
+ },[source,zoneId]);
  const minute=observedAt?Math.floor(observedAt/60000):0;
  useEffect(()=>{
-  if(!runId||!active)return;
+  if(!runId||!active||!source)return;
   const abort=new AbortController();
   let disposed=false;
-  const timer=setTimeout(()=>abort.abort(),10000);
-  void readPlant(runId,zoneId,abort.signal).then(onSaved).catch(()=>{
-   if(!disposed)setFailedFor(source);
+  // Settling an offline culture may take longer than a simple stock read.
+  const timer=setTimeout(()=>abort.abort(),18000);
+  void readPlant(runId,zoneId,abort.signal).then(data=>{
+   if(!disposed){onSaved(data);setFailure(old=>old?.source===source&&old.kind==="read"?undefined:old);}
+  }).catch(()=>{
+   if(!disposed)setFailure({source,kind:"read"});
   }).finally(()=>clearTimeout(timer));
   return ()=>{disposed=true;clearTimeout(timer);abort.abort();};
  },[runId,zoneId,active,onSaved,minute,source,attempt]);
+ // The cycle object can be refreshed without changing its visual deficiencies.
+ // Do not restart an in-flight art load for an identical paint pattern.
+ const {n,p,k,mg,nutritionLoss,late}=pattern;
+ const look=useMemo(()=>({n,p,k,mg,nutritionLoss,late}),[n,p,k,mg,nutritionLoss,late]);
  useEffect(()=>{
-  if(!runId||saved?.runId!==runId)return;
+  if(!source||!active||saved?.source!==source)return;
   const {cycle,serverNow,plantCare}=saved.data;
   const now=Date.parse(serverNow);
   if(!(now>=Date.parse(cycle.events[1].opensAt)))return;
-  const {study,tick,revision}=getKqPlantView(cycle,now,plantCare??undefined,saved.data.powerOutage);
   let stale=false;
-  const timer=setTimeout(()=>{if(!stale)setFailedFor(source);},10000);
-  void loadArt(natural(study)).then(art=>{
+  void (async()=>{
+   const {study,tick,revision}=getKqPlantView(cycle,now,plantCare??undefined,saved.data.powerOutage);
+   // Minute refreshes may return the same checkpoint and the same visual
+   // state. Reuse its bitmap instead of allocating another large canvas.
+   const signature=JSON.stringify([source,attempt,revision,tick,study,look]);
+   if(lastDraw.current===signature)return;
+   const live=natural(study);
+   const art=await loadArt(live);
    if(stale)return;
-   const image=document.createElement("canvas");
-   image.width=1080;image.height=720;
-   const ctx=image.getContext("2d");if(!ctx)throw Error("Dessin de la plante indisponible.");
    const list=branches(study);
    const points=list.flatMap(b=>[b.j,b.tip,b.extent,...b.leaves.flatMap(l=>l.pose?.mask??[l.p])]);
-   const k=Math.min(1.3,...points.flatMap(([x,y])=>[530/(Math.abs(x-360)+74),710/Math.max(1,579-y+74)]));
-   const render=(appearance:KqLeafPattern)=>{
-    ctx.save();ctx.translate(540,720);ctx.scale(k,k);ctx.translate(-360,-579);
-    art.draw(ctx,study,list,"","",appearance);ctx.restore();
+   const scale=Math.min(1.3,...points.flatMap(([x,y])=>[530/(Math.abs(x-360)+74),710/Math.max(1,579-y+74)]));
+   const image=document.createElement("canvas");
+   image.width=1080;image.height=720;
+   const ctx=image.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Dessin de la plante indisponible.");
+   const render=(painter:PlantArt,appearance:KqLeafPattern)=>{
+    ctx.save();ctx.translate(540,720);ctx.scale(scale,scale);ctx.translate(-360,-579);
+    try{painter.draw(ctx,study,list,"","",appearance);}finally{ctx.restore();}
    };
    // PBI landing lanes are detected from greens. Marks on the lamina
    // must not erase existing lanes or move animals to a different blade.
-   const marked=pattern.n||pattern.p||pattern.k||pattern.mg||pattern.nutritionLoss;
-   render(marked?{...pattern,n:0,p:0,k:0,mg:0,nutritionLoss:0}:pattern);
-   const perches=kqBotanicalPerches(ctx.getImageData(0,0,1080,720).data,1080,720);
-   if(marked){ctx.clearRect(0,0,1080,720);render(pattern);}
-   setDrawing({runId,trained:{image,perches,revision,tick}});
-   setFailedFor(undefined);
-  }).catch(()=>{if(!stale)setFailedFor(source);}).finally(()=>clearTimeout(timer));
-  return ()=>{stale=true;clearTimeout(timer);};
- },[saved,runId,pattern,source,attempt]);
- return {onSaved,retry,failed:!!source&&failedFor===source,trained:drawing&&drawing.runId===runId?drawing.trained:undefined};
+   const marked=look.n||look.p||look.k||look.mg||look.nutritionLoss;
+   const draw=(painter:PlantArt)=>{
+    render(painter,marked?{...look,n:0,p:0,k:0,mg:0,nutritionLoss:0}:look);
+    let perches:NonNullable<KqEcosystemScene["trained"]>["perches"]=[];
+    // Canvas readback can be refused (e.g. low memory). The plant itself
+    // remains valid; do not invent landing lanes or discard its bitmap.
+    try{perches=kqBotanicalPerches(ctx.getImageData(0,0,1080,720).data,1080,720);}catch{/* optional visual lanes */}
+    if(marked){ctx.clearRect(0,0,1080,720);render(painter,look);}
+    return perches;
+   };
+   let perches;
+   try{perches=draw(art);}catch(error){
+    if(!live)throw error;
+    // Same topology, leaves and flowers, but without optional image sprites.
+    // Never use the old generic plant as a substitute for a saved specimen.
+    image.width=1080;image.height=720;
+    perches=draw(createPlantArt(undefined));
+   }
+   if(stale)return;
+   lastDraw.current=signature;
+   setDrawing({source,trained:{image,perches,revision,tick}});
+   setFailure(old=>old?.source===source&&old.kind==="draw"?undefined:old);
+  })().catch(()=>{
+   if(!stale)setFailure({source,kind:"draw"});
+  });
+  return ()=>{stale=true;};
+ },[saved,source,active,look,attempt]);
+ return {onSaved,retry,failed:source&&failure?.source===source?failure.kind:undefined,trained:source&&drawing?.source===source?drawing.trained:undefined};
 }
 
 export function KqPlantCare({runId,zoneId,disabled,onSaved,pattern,foliageLabel}:{foliageLabel:string|null;pattern:KqLeafPattern;runId:string;zoneId:string;disabled:boolean;onSaved:(s:Snapshot)=>void}){

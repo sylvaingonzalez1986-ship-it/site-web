@@ -32,7 +32,7 @@ const server=await createServer({root,cacheDir:resolve(out,"cache"),configFile:f
   if(req.method==="GET"){
    if(canopyGate)await canopyGate;
    if(canopyDelay)await new Promise(r=>setTimeout(r,canopyDelay));
-   if(canopyFail){canopyFail=false;res.statusCode=503;return res.end(JSON.stringify({error:"Relevé temporairement indisponible."}));}
+   if(canopyFail){res.statusCode=503;return res.end(JSON.stringify({error:"Relevé temporairement indisponible."}));}
    return res.end(JSON.stringify({zoneId,cycle:reading??cycle,stageIndex:1,serverNow,plantCare,generation,powerOutage}));
   }
   let body="";for await(const chunk of req)body+=chunk;
@@ -161,16 +161,60 @@ try{
    await cutaway(0);
    await p.waitForFunction(()=>document.querySelector("dialog[data-bed-ecosystem][open]")?.textContent.includes("Plante indisponible"));
    assert.deepEqual(await heard(),[]);
+   canopyFail=false;
    await p.evaluate(()=>Array.from(document.querySelectorAll("dialog[data-bed-ecosystem] button")).find(b=>b.textContent==="Réessayer")?.click());
    await p.waitForFunction(()=>window.bedCanopies.includes("saved"));
    assert.deepEqual(await heard(),["saved"]);
+   assert.equal(commands.length,0);
+   // A failed refresh must not remove the last confirmed picture.
+   await p.evaluate(()=>document.querySelector("dialog[data-bed-ecosystem][open]").close());
+   await p.waitForSelector(canvas,{hidden:true});
+   canopyFail=true;
+   await press("[data-bed-ecosystem-open]");
+   await p.waitForSelector('[data-plant-error="read"]',{visible:true});
+   assert.equal(await p.$eval(canvas,e=>e.dataset.plantSaved),"1");
+   assert.deepEqual(await heard(),["saved"]);
+   assert.equal(commands.length,0);
+   canopyFail=false;
+   // Reopen at first flowers with optional image requests that never resolve
+   // and a browser that refuses the optional pixel readback. The plant must
+   // still be drawn from the saved checkpoint, never an old generic sprite.
+   await p.evaluateOnNewDocument(()=>{
+    const read=CanvasRenderingContext2D.prototype.getImageData;
+    window.canopyReadbackDenied=0;
+    CanvasRenderingContext2D.prototype.getImageData=function(...args){
+     if(args[2]===1080&&args[3]===720){window.canopyReadbackDenied++;throw new Error("fixture: readback unavailable");}
+     return read.apply(this,args);
+    };
+   });
+   await p.setCacheEnabled(false);
+   await p.setRequestInterception(true);
+   const stalled=[];
+   const intercept=request=>{
+    if(/\/floraison-(debut|formation|pleine|fin)\.webp$/.test(request.url()))stalled.push(request);
+    else void request.continue().catch(()=>{});
+   };
+   p.on("request",intercept);
+   hour=21;
+   await cutaway(0);
+   await p.waitForFunction(()=>window.bedCanopies.includes("saved"),{timeout:15000});
+   assert.equal(await p.$eval(canvas,e=>e.dataset.plantSaved),"1");
+   assert.equal(await p.$eval(canvas,e=>e.dataset.plantTick),"21");
+   assert.deepEqual(await heard(),["saved"]);
+   assert.equal(stalled.length,4);
+   assert.ok(await p.evaluate(()=>window.canopyReadbackDenied>0));
+   assert.equal(await p.$("[data-plant-error]"),null);
+   if(width===390)await snapshot("floraison-secours-modele");
+   for(const request of stalled)await request.abort().catch(()=>{});
+   p.off("request",intercept);
+   await p.setRequestInterception(false);
    assert.equal(commands.length,0);
    await cutaway(0,"&legacy");
    await p.waitForFunction(()=>window.bedCanopies.includes("illustration"));
    assert.equal(await p.$eval(canvas,e=>e.dataset.plantDisplay),"illustration");
    assert.deepEqual(errors,[]);
    canopyDelay=0;
-   report.push({width,height,firstDraw:"saved",retry:true,illustrationWhenLegacy:true,commands:commands.length});
+   report.push({width,height,firstDraw:"saved",retry:true,retainedOnRefresh:true,stalledFlowers:true,readbackDenied:true,illustrationWhenLegacy:true,commands:commands.length});
    console.log(JSON.stringify(report.at(-1)));
    await p.close();continue;
   }

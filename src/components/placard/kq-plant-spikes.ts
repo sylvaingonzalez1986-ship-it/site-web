@@ -3,10 +3,18 @@ import type {KqLeafPattern} from "@/lib/kq-bed-leaf-pattern";
 type Pen=CanvasRenderingContext2D;
 type Sprites=readonly (HTMLImageElement|undefined)[];
 export const flowerPaths=["debut","formation","pleine","fin"].map(k=>"/placard/sol-vivant/floraison-"+k+".webp");
+// Flowers are optional textures. A stalled decode must never hold the whole
+// saved canopy hostage; paintSpike already has a procedural flower fallback.
 export async function loadFlowerArt():Promise<Sprites>{
  return Promise.all(flowerPaths.map(src=>new Promise<HTMLImageElement|undefined>(resolve=>{
   const img=new Image();
-  img.onload=()=>resolve(img);img.onerror=()=>resolve(undefined);img.src=src;
+  const finish=(value:HTMLImageElement|undefined)=>{
+   clearTimeout(timer);img.onload=null;img.onerror=null;resolve(value);
+  };
+  const timer=setTimeout(()=>finish(undefined),3500);
+  img.onload=()=>finish(img.naturalWidth&&img.naturalHeight?img:undefined);
+  img.onerror=()=>finish(undefined);
+  img.src=src;
  })));
 }
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
