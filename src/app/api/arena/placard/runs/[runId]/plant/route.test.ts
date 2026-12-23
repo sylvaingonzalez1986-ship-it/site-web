@@ -167,7 +167,7 @@ it("relit la plante conduite avec chacun des paillages du catalogue SQL, sans al
   };
   advanceTo(growth);
   const view=getKqPlantView(game.cultureCycle!,growth);
-  const saved=prepareKqPlantCommand(game,growth,{...command,expectedStageIndex:game.stageIndex,expectedTick:view.tick});
+  const saved=prepareKqPlantCommand(game,growth,{...command,expectedStageIndex:game.stageIndex,expectedTick:view.tick,command:{...command.command,kind:"orient"}});
   expect(saved).not.toBeNull();
   game={...game,plantCare:saved!.plantCare};
   advanceTo(flower);
