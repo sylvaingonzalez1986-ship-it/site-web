@@ -226,6 +226,19 @@ try {
   checks.push({ integrated: "retour d’onglet, saisie prioritaire, fermeture avant le lancer, reprise sur autre session Chrome, lecture du gain historique et rechargement" });
   await other.close();
 
+  const sameProfile = makeFixture();
+  const home = await (await browser.createBrowserContext()).newPage();
+  await sameProfile.attach(home);
+  await open(home, "/profil");
+  await clickText(home, "Voir sans animation", dialog);
+  await clickText(home, "Voir mon bon", dialog);
+  await home.waitForSelector(dialog, { hidden: true });
+  await home.waitForFunction(selector => window.location.hash === "#tirage-mensuel"
+    && document.querySelector(selector)?.textContent.includes("Gagné · 10 g de fleurs CBD"), {}, panel);
+  assert.equal(sameProfile.launches, 1);
+  checks.push({ integrated: "depuis l’accueil du profil, le lien du bon ouvre la rubrique du tirage" });
+  await home.close();
+
   const recovery = makeFixture();
   const retry = await browser.newPage();
   await recovery.attach(retry);

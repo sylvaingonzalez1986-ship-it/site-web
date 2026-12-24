@@ -189,7 +189,18 @@ export default function MonthlyDrawReveal({ drawDate, phase, outcome, onClose, o
           <p>{result ? won ? "Utilise ton bon dans le panier avec une commande payée." : nextHint
             : ready ? "Le tirage est fait. À toi de découvrir le résultat." : "Tu pourras le retrouver dans ton Club."}</p>
         </div>
-        {result ? <Link className={styles.action} href={accountHref} onClick={onClose}>{won ? "Voir mon bon" : "Voir ma participation"}</Link>
+        {result ? <Link className={styles.action} href={accountHref} onClick={onClose}
+          onNavigate={event => {
+            const target = new URL(accountHref, window.location.href);
+            if (target.pathname !== window.location.pathname || !target.hash) return;
+            // ProfilePanel listens for native fragment navigation to switch to the loyalty tab.
+            event.preventDefault();
+            if (window.location.hash === target.hash) {
+              document.getElementById(target.hash.slice(1))?.scrollIntoView({ block: "start" });
+            } else {
+              window.location.hash = target.hash;
+            }
+          }}>{won ? "Voir mon bon" : "Voir ma participation"}</Link>
           : <button className={styles.action} type="button" onClick={ready ? onReady : onRest}>{ready ? "Lancer la pièce" : "Voir le résultat"}</button>}
         <div className={styles.links}>
           {ready ? <button type="button" onClick={onRest}>Voir sans animation</button> : null}
