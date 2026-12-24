@@ -3,13 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { KqLoicTable } from "./KqLoicTable";
 import { KqChapterHeading } from "./KqChapterHeading";
-import { KqEmblem } from "./KqEmblem";
+import Image from "next/image";
+import { KqPrintedArt } from "./KqPrintedArt";
 import "./kq-estran.css";
 import "./kq-competition-cards.css";
 import styles from "./KqCompetition.module.css";
 
 const championship = "/kanab-quest/arene-v9/index.html";
 const standings = championship + "?vue=classement";
+const menuArt = { daily: "daily", ranking: "ranking", duel: "duel", training: "training", guide: "guide" } as const;
+function MenuIllustration({ kind }: { kind: keyof typeof menuArt }) {
+  return <Image className={styles.matchStamp} src={`/placard/ui/competition/menu-v1/${menuArt[kind]}.webp`}
+    width={48} height={48} alt="" aria-hidden="true" unoptimized draggable={false}/>;
+}
 
 function OpenChampionshipBoard({ shortcut, onBack }: { shortcut: boolean; onBack: () => void }) {
   // The shortcut already added a history entry. Avoid reopening it on Back.
@@ -73,28 +79,28 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
             <div className={styles.matchDay}>
               <p id="kq-day-note"><strong>Championnat quotidien</strong><span>Termine avant 21 h (Paris) pour affronter les autres joueurs.</span></p>
               <button type="button" className={styles.primary} data-arena-station="competition-table" data-sylvain-target="arena-table" aria-describedby="kq-day-note" onClick={() => window.location.assign(championship)}>
-                <KqEmblem kind="dice" className={styles.matchStamp} /> <span>Partie du jour</span>
+                <MenuIllustration kind="daily" /> <span>Partie du jour</span>
               </button>
             </div>
             <div className={styles.matchSecondary} data-kq-palette="families">
               <div><button type="button" data-arena-station="competition-board" data-sylvain-target="arena-board" aria-describedby="kq-board-note" onClick={() => setTab("duels")}>
-                <KqEmblem kind="arena" className={styles.matchStamp} /> <span>Classement des duels</span>
+                <MenuIllustration kind="ranking" /> <span>Classement des duels</span>
               </button><p id="kq-board-note">Scores, division et replays.</p></div>
-              <div><button type="button" aria-describedby="kq-cards-note" onClick={() => window.location.assign("/kanab-quest/bottes-v10/index.html")}>
-                <KqEmblem kind="award" className={styles.matchStamp} /> <span>Mes cartes</span>
+              <div><button type="button" className={styles.cardsButton} aria-describedby="kq-cards-note" onClick={() => window.location.assign("/kanab-quest/bottes-v10/index.html")}>
+                <KqPrintedArt kind="buddies-cards" className={`${styles.matchStamp} ${styles.cardStamp}`} sizes="40px" /> <span>Mes cartes</span>
               </button><p id="kq-cards-note">Ta collection de Bottes.</p></div>
               <div><button type="button" aria-describedby="kq-duo-note" onClick={() => window.location.assign(championship + "?vue=duel-local")}>
-                <KqEmblem kind="staff" className={styles.matchStamp} /> <span>Duel à deux</span>
+                <MenuIllustration kind="duel" /> <span>Duel à deux</span>
               </button><p id="kq-duo-note">Sur le même appareil, hors classement.</p></div>
               <div><button type="button" data-arena-training aria-describedby="kq-training-note" onClick={() => window.location.assign(championship + "?vue=entrainement")}>
-                <KqEmblem kind="dice" className={styles.matchStamp} /> <span>Entraînement</span>
+                <MenuIllustration kind="training" /> <span>Entraînement</span>
               </button><p id="kq-training-note">Contre l’ordinateur, hors classement.</p></div>
             </div>
           </div>
         </section>}
     {tab !== "duels" && <>
       <nav className={`${styles.nav} ${styles.activeGuide}`} aria-label="Guide">
-        <button ref={guideButton} type="button" onClick={() => setShowLoicV9(true)}>Entraînement guidé avec Loïc</button>
+        <button ref={guideButton} type="button" onClick={() => setShowLoicV9(true)}><MenuIllustration kind="guide" /> <span>Entraînement guidé avec Loïc</span></button>
       </nav>
       <details className={styles.tableRules}>
         <summary>Comment fonctionne le championnat ?</summary>

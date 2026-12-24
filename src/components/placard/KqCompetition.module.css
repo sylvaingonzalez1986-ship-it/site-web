@@ -138,16 +138,19 @@
 .matchDay button { justify-self:stretch; }
 .matchSecondary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.48rem .5rem; }
 .matchSecondary > div { min-inline-size:0; display:grid; grid-template-rows:1fr auto; align-content:start; }
-.arena .matchDay button { grid-template-columns:1.6rem minmax(0,auto); column-gap:.4rem; align-items:center; min-block-size:56px; font-size:clamp(1.12rem,4.6vw,1.35rem); }
-.arena .matchSecondary button { grid-template-columns:1.45rem minmax(0,1fr); gap:.32rem; align-items:center; min-block-size:62px; padding-inline:.25rem; font-size:clamp(.88rem,3.8vw,1.05rem); line-height:1.1; text-wrap:balance; }
+.arena .matchDay button { grid-template-columns:2.35rem minmax(0,auto); column-gap:.45rem; align-items:center; min-block-size:56px; font-size:clamp(1.12rem,4.6vw,1.35rem); }
+.arena .matchSecondary button { grid-template-columns:2rem minmax(0,1fr); gap:.32rem; align-items:center; min-block-size:62px; padding-inline:.25rem; font-size:clamp(.88rem,3.8vw,1.05rem); line-height:1.1; text-wrap:balance; }
 .matchSecondary p { margin:.12rem .15rem 0; font-size:.78rem; line-height:1.25; text-align:center; }
-.matchStamp { width:1.5rem; height:1.5rem; }
+.matchStamp { inline-size:2rem; block-size:2rem; object-fit:contain; flex:none; }
+.matchDay .matchStamp { inline-size:2.35rem; block-size:2.35rem; }
+.arena .matchSecondary button.cardsButton { grid-template-columns:2.5rem minmax(0,1fr); }
+.cardStamp { inline-size:2.5rem; block-size:2.5rem; max-inline-size:none; }
 .tableRules { border-block-start:1px solid #64817868; font-size:.85rem; }
 .tableRules summary { min-block-size:44px; padding-inline:.1rem; }
 @media (max-width:380px) {
-  .arena .matchSecondary button { grid-template-columns:minmax(0,1fr); justify-items:center; gap:.2rem; }
+  .arena .matchSecondary button, .arena .matchSecondary button.cardsButton { grid-template-columns:minmax(0,1fr); justify-items:center; gap:.2rem; }
 }
-.arena .activeGuide button { flex:1; min-height:48px; }
+.arena .activeGuide button { flex:1; min-height:48px; grid-template-columns:2rem minmax(0,auto); gap:.4rem; align-items:center; }
 
 /* En paysage court, conserver les commandes en premier sans déplacer Loïc devant elles. */
-@media (orientation:landscape) and (max-height:450px) { .matchChoices { gap:.4rem; } .matchSecondary { grid-template-columns:repeat(4,minmax(0,1fr)); } .arena .matchSecondary button { min-block-size:54px; grid-template-columns:minmax(0,1fr); justify-items:center; } }
+@media (orientation:landscape) and (max-height:450px) { .matchChoices { gap:.4rem; } .matchSecondary { grid-template-columns:repeat(4,minmax(0,1fr)); } .arena .matchSecondary button, .arena .matchSecondary button.cardsButton { min-block-size:54px; grid-template-columns:minmax(0,1fr); justify-items:center; } }

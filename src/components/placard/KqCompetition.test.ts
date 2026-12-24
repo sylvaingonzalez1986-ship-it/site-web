@@ -11,6 +11,11 @@ describe("Direct arena menu", () => {
     expect(html).toContain('data-sylvain-target="arena-table"');
     expect(html).toContain('data-sylvain-target="arena-board"');
     expect(html).toContain('data-arena-training="true"');
+    for (const art of ["daily", "ranking", "duel", "training", "guide"]) {
+      expect(html).toContain(`/placard/ui/competition/menu-v1/${art}.webp`);
+    }
+    expect(html).toContain("tcg-card-back-sylvain-v2.webp");
+    expect(html).not.toContain("menu-v1/cards.webp");
     expect(html).not.toContain('data-arena-hall');
     expect(html).not.toContain('data-arena-table-art');
     expect(html).not.toContain('<canvas');

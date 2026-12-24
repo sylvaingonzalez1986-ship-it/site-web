@@ -123,6 +123,11 @@ try {
         const r=el.getBoundingClientRect();return {text:el.textContent.trim(),height:r.height,top:r.top,bottom:r.bottom,visible:r.width>0};
       }));
       assert.equal(controls.length,6);
+      await page.waitForFunction(()=>{
+        const images=[...document.querySelectorAll('[data-loic-arena-modes] button img, [data-kq-competition] nav[aria-label="Guide"] button img')];
+        const backs=images.filter(img=>img.getAttribute('src')?.includes('tcg-card-back-sylvain-v2.webp'));
+        return images.length===8&&backs.length===3&&images.every(img=>img.complete&&img.naturalWidth>0)&&new Set(images.map(img=>img.getAttribute('src'))).size===6;
+      });
       assert.ok(controls.every(c=>c.visible&&c.height>=44),JSON.stringify(controls));
       assert.ok(controls[0].top>=0&&controls[0].bottom<=height,JSON.stringify(controls[0]));
       if(height>=640) assert.ok(controls.slice(0,5).every(c=>c.bottom<=height),JSON.stringify(controls));
