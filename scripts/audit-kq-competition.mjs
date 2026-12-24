@@ -35,7 +35,7 @@ try {
     await page.setViewport({ width, height, isMobile: width < 1000, hasTouch: width < 1000 });
     if(width===1440) await page.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
     const faults = [];
-    const noLegacy = process.argv.includes("--no-legacy");
+    const noLegacy = !loic && !process.argv.includes("--legacy-fixture");
     const tableDa = noLegacy || process.argv.includes("--table-da");
     let legacyCalls = 0;
     let boardReads = 0;
@@ -104,38 +104,49 @@ try {
     const assertFit = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
     await page.goto(origin);
     if (noLegacy) {
-      const openHall = async () => {
+      const openMenu = async () => {
         await page.goto(origin);
-        await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
+        await page.waitForSelector('[data-loic-arena-modes]',{visible:true});
+        assert.equal(await page.$('[data-kq-competition] canvas, [data-hall-scene], [data-hall-hotspot], [data-arena-table-art]'),null);
         assert.ok(!await page.evaluate(()=>/Historique de l.ancienne table|Ancienne table de dés/i.test(document.body.innerText)));
+        assert.deepEqual(await page.$$eval("[data-loic-arena-modes] button", nodes=>nodes.map(n=>n.textContent.trim())),["Partie du jour","Classement des duels","Mes cartes","Duel à deux","Entraînement"]);
+        assert.ok(await assertFit());
       };
-      await openHall();
-      const guide = await page.waitForFunction(()=>[...document.querySelectorAll("button")].find(el=>el.textContent.trim()==="Entraînement guidé avec Loïc"));
-      await page.waitForFunction(()=>["fallback","live"].includes(document.querySelector("[data-hall-scene]")?.dataset.hallScene));
-      await guide.asElement().evaluate(el=>el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"}));
-      await page.waitForFunction(()=>{const el=[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="Entraînement guidé avec Loïc"); const r=el?.getBoundingClientRect();return r&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
-      await choose("Entraînement guidé avec Loïc");
-      await page.waitForSelector("[data-loic-v9-launch]",{visible:true}).catch(async error => {
-        await page.screenshot({path:resolve(out,`arene-guide-refus-${width}x${height}.png`)});
-        throw new Error(JSON.stringify({message:error.message,width,height,body:await page.evaluate(()=>document.body.innerText),faults}));
+      if (process.argv.includes("--context-cycle")) await page.evaluateOnNewDocument(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function(kind,...args) {
+          return String(kind).startsWith("webgl") ? null : original.call(this,kind,...args);
+        };
       });
-      assert.ok(await page.evaluate(()=>[...document.querySelectorAll("h1,h2,h3")].some(el=>el.textContent.trim()==="La Table de dés avec Loïc")));
-      await choose("Retour à l’Arène");
-      await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
-      const station = await page.$('[data-arena-station="competition-table"]');
-      if(width<1000) await station.tap(); else { await station.focus(); await page.keyboard.press("Enter"); }
-      await page.waitForSelector("[data-arena-table-art]",{visible:true});
-      assert.deepEqual(await page.$$eval("[data-loic-arena-modes] button", nodes=>nodes.map(n=>n.textContent.trim())),["Partie du jour","Classement des duels","Mes cartes","Duel à deux","Entraînement"]);
-      assert.ok(!await page.evaluate(()=>/Historique de l.ancienne table|Ancienne table de dés/i.test(document.body.innerText)));
-      assert.ok(await assertFit());
-      await page.screenshot({path:resolve(out,`arene-sans-historique-${width}x${height}.png`)});
-      await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose("Classement des duels")]);
-      assert.equal(new URL(page.url()).pathname,"/kanab-quest/arene-v9/index.html");
-      assert.equal(new URL(page.url()).searchParams.get("vue"),"classement");
+      await openMenu();
+      const controls = await page.evaluate(() => [...document.querySelectorAll('[data-loic-arena-modes] button, [data-kq-competition] nav[aria-label="Guide"] button')].map(el => {
+        const r=el.getBoundingClientRect();return {text:el.textContent.trim(),height:r.height,top:r.top,bottom:r.bottom,visible:r.width>0};
+      }));
+      assert.equal(controls.length,6);
+      assert.ok(controls.every(c=>c.visible&&c.height>=44),JSON.stringify(controls));
+      assert.ok(controls[0].top>=0&&controls[0].bottom<=height,JSON.stringify(controls[0]));
+      if(height>=640) assert.ok(controls.slice(0,5).every(c=>c.bottom<=height),JSON.stringify(controls));
+      await page.screenshot({path:resolve(out,`arene-menu-direct-${width}x${height}.png`)});
+      const guide = async () => {
+        await choose("Entraînement guidé avec Loïc");
+        await page.waitForSelector("[data-loic-v9-launch]",{visible:true});
+        assert.ok(await page.evaluate(()=>[...document.querySelectorAll("h1,h2,h3")].some(el=>el.textContent.trim()==="La Table de dés avec Loïc")));
+        await choose("Retour à l’Arène");
+        await page.waitForSelector('[data-loic-arena-modes]',{visible:true});
+        await page.waitForFunction(()=>document.activeElement?.textContent.trim()==="Entraînement guidé avec Loïc");
+        assert.equal(await page.$('[data-kq-competition] canvas'),null);
+      };
+      for(let i=0;i<(process.argv.includes("--context-cycle")?3:1);i++) await guide();
+      for(const [label,path,view] of [["Partie du jour","/kanab-quest/arene-v9/index.html",null],["Classement des duels","/kanab-quest/arene-v9/index.html","classement"],["Mes cartes","/kanab-quest/bottes-v10/index.html",null],["Duel à deux","/kanab-quest/arene-v9/index.html","duel-local"],["Entraînement","/kanab-quest/arene-v9/index.html","entrainement"]]) {
+        await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),choose(label)]);
+        assert.equal(new URL(page.url()).pathname,path);
+        assert.equal(new URL(page.url()).searchParams.get("vue"),view);
+        await openMenu();
+      }
       assert.equal(legacyCalls,0); assert.equal(boardWrites,0);
       assert.deepEqual(faults,[]);
       await context.close();
-      console.log(`${width}×${height} · Arène actuelle, Loïc, classement V9 et zéro appel legacy`);
+      console.log(`${width}×${height} · Menu direct, 5 destinations, Loïc, retour de focus, aucune mutation`);
       continue;
     }
     if (tableDa) {
@@ -381,63 +392,22 @@ try {
       continue;
     }
     const station = id => page.waitForSelector(`[data-arena-station="${id}"]`, {visible:true});
-    const pickScene = async id => {
-      const canv = await page.$('[data-hall-scene="live"] canvas');
-      await canv.evaluate(el=>el.scrollIntoView({block:"center"}));
-      const b = await canv.boundingBox();
-      for (let y=27;y<=64;y+=4) for(let x=28;x<=80;x+=4) {
-        const px=b.x+b.width*x/100,py=b.y+b.height*y/100;
-        await page.mouse.move(px,py);
-        if (await canv.evaluate((el,wanted)=>el.closest('[data-hall-scene]').dataset.hallHover===wanted,id)) {
-          if(width<1000) await page.touchscreen.tap(px,py); else await page.mouse.click(px,py);
-          return;
-        }
-      }
-      throw new Error(`La géométrie ${id} n’est pas sélectionnable à ${width}×${height}`);
-    };
     const openFromHall = async id => {
       const el = await station(id);
       if (width<1000 && process.env.KQ_COMPETITION_TOUCH==="1") await el.tap();
       else { await el.focus(); await page.keyboard.press("Enter"); }
     };
-    await page.waitForSelector('[data-hall-scene="live"] canvas',{timeout:8500}).catch(async error=>{console.log(await page.evaluate(()=>[document.body.innerText,document.querySelector("[data-hall-scene]")?.dataset.hallScene]),faults);throw error;});
-    await page.waitForSelector('canvas[data-granite="illustrated"]');
+    await page.waitForSelector('[data-arena-hall]',{visible:true});
+    assert.equal(await page.$('[data-arena-hall] canvas'),null);
     assert.ok(await assertFit());
-    if (process.argv.includes("--context-cycle")) {
-      const selector = '[data-hall-scene="live"] canvas';
-      await page.$eval(selector, canvas => {
-        const extension = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
-        if (!extension) throw new Error("WEBGL_lose_context indisponible");
-        canvas.auditRestoreContext = () => extension.restoreContext();
-        extension.loseContext();
-      });
-      const fallback = '[data-hall-scene="fallback"]';
-      await page.waitForSelector(fallback);
-      assert.ok(await page.$(`${fallback} button[data-hall-hotspot="competition-board"]`));
-      await page.$eval(`${fallback} canvas`, canvas => canvas.auditRestoreContext());
-      await page.waitForSelector(selector);
-      for (let cycle = 0; cycle < 3; cycle++) {
-        await openFromHall("competition-board");
-        await wait("Classement des sept dernières journées closes");
-        assert.equal(await page.$('canvas[data-granite="illustrated"]'), null);
-        await choose("Retour à l’intérieur");
-        await page.waitForSelector(selector);
-        assert.equal(await page.$$(selector).then(nodes => nodes.length), 1);
-      }
-      assert.deepEqual(faults, []);
-      assert.equal(retries.length, 0);
-      console.log(JSON.stringify({width,height,webglLostAndRestored:true,sceneCycles:3,gameWrites:0}));
-      await context.close();
-      continue;
-    }
     await page.screenshot({path:resolve(out,`arene-${width}x${height}.png`),fullPage:true});
-    if (width===390) await pickScene("competition-board"); else await openFromHall("competition-board");
+    await openFromHall("competition-board");
     await wait("Classement des sept dernières journées closes");
     assert.equal(retries.length,0);
     await choose("Retour à l’intérieur");
     await page.waitForFunction(()=>document.activeElement?.dataset.arenaStation==="competition-board");
-    await page.waitForSelector('[data-hall-scene="live"] canvas');
-    if (width===390) await pickScene("competition-table"); else await openFromHall("competition-table");
+    await page.waitForSelector('[data-arena-hall]');
+    await openFromHall("competition-table");
     await wait("Pas encore disponible.");
     await choose("Duel classé");
     await wait("Une tentative classée par cycle");
@@ -553,14 +523,12 @@ try {
         };
       });
       await page.reload();
-      await page.waitForSelector('[data-hall-scene="fallback"]');
-      assert.ok(await page.evaluate(async () => (await fetch("/placard/ui/competition/arene-estran-plein-air-v2.webp")).ok));
-      const illustratedBoard = await page.waitForSelector('button[data-hall-hotspot="competition-board"]', {visible:true});
-      await illustratedBoard.tap();
+      await page.waitForSelector('[data-arena-hall]');
+      assert.equal(await page.$('[data-arena-hall] canvas'),null);
+      await openFromHall("competition-board");
       await wait("Classement des sept dernières journées closes");
       await choose("Retour à l’intérieur");
-      const illustratedTable = await page.waitForSelector('button[data-hall-hotspot="competition-table"]', {visible:true});
-      await illustratedTable.tap();
+      await openFromHall("competition-table");
       await wait("Pas encore disponible.");
     }
     assert.deepEqual(faults, []);

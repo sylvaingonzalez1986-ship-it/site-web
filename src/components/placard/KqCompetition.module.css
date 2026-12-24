@@ -85,35 +85,11 @@
 .arena{grid-template-columns:minmax(0,1fr);min-inline-size:0}
 .sheet{min-inline-size:0}
 
-.hall { display:grid; gap:.65rem; }
-.hallStage { position:relative; isolation:isolate; min-width:0; height:clamp(16rem,72vw,27rem); overflow:hidden; border-radius:.6rem; border:1px solid #769286; background:radial-gradient(ellipse at 50% 38%,#e0e6cd,#91aa97); }
-.hallStage canvas { inline-size:100%; block-size:100%; display:block; touch-action:pan-y pinch-zoom; }
-.hall[data-hall-scene="fallback"] .hallStage { height:auto; }
-.arena button.hallMotion { justify-self:center; font-size:.875rem; }
-.arena .hall:not([data-hall-scene="live"]) .hallMotion { display:none; }
-@media (prefers-reduced-motion:reduce) { .arena button.hallMotion { display:none; } }
-.hallSigns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem; }
-.arena .hallSigns button { grid-template-columns:clamp(1.7rem,9vw,3rem) minmax(0,1fr); align-items:center; justify-content:stretch; gap:.35rem; min-height:60px; padding:.32rem .35rem; text-align:start; line-height:1.15; }
-.hallSigns strong,.hallSigns small { display:block; }
-.hallSigns small { font-size:.875rem; font-weight:500; margin-block-start:.22rem; }
-.hall[data-hall-hover="competition-table"] button[data-arena-station="competition-table"],.hall[data-hall-hover="competition-board"] button[data-arena-station="competition-board"] { border-image-source:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
 .modes { display:grid; gap:.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
 .modes > div { min-width:0; }
 .modes button { width:100%; }
 .modes p { font-size:.92rem; }
-@media (max-width:390px) { .arena .hallSigns button { grid-template-columns:minmax(0,1fr); justify-items:center; text-align:center; } }
-@media (orientation:landscape) and (max-height:450px) { .hallStage { height:clamp(10rem,52svh,14rem); } }
-.hallSignArt { display:grid; place-items:center; inline-size:2rem; block-size:2rem; color:#24544b; }
-.hallSignArt :is(svg,img,span) { inline-size:100%; block-size:100%; object-fit:contain; }
 
-.hallIllustration { position:relative; display:none; width:min(100%,36rem); margin-inline:auto; aspect-ratio:4/3; background:url("/placard/ui/competition/arene-estran-plein-air-v2.webp") center / contain no-repeat; }
-/* Keep a sized canvas so the renderer can redraw on WebGL restoration. */
-.hall[data-hall-scene="fallback"] canvas { position:absolute; inset:0; visibility:hidden; pointer-events:none; }
-.hall[data-hall-scene="fallback"] .hallIllustration { display:block; }
-.arena button.hallHotspot { position:absolute; border:0; border-image:none; background:none; border-radius:.25rem; padding:0; min-height:44px; }
-.hallHotspot[data-hall-hotspot="competition-table"] { left:34%; top:43%; width:26%; height:24%; }
-.hallHotspot[data-hall-hotspot="competition-board"] { left:75%; top:36%; width:13%; height:28%; }
-.arena button.hallHotspot:hover,.arena button.hallHotspot:focus-visible { outline:3px solid #fff1ca; box-shadow:0 0 0 3px #1c5752; }
 
 /* Loïc's assistance stays in flow: it cannot cover a rolled result, a cost or a button. */
 .loicDiceGuide {
@@ -151,30 +127,27 @@
 }
 
 
-/* Table du jour : illustration dédiée, commandes sur papier, texte HTML lisible. */
-.tableMenu { min-inline-size:0; border:11px solid transparent; border-image:var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
-.tableBanner { display:grid; align-items:end; min-block-size:clamp(7.5rem,32vw,12rem); padding:.45rem clamp(.55rem,3vw,1.3rem); color:#fff5da; border:1px solid #2e574d; border-radius:.4rem; background:linear-gradient(0deg,#071d19f7 0%,#071d195c 47%,#071d1900 72%),#163e36 url("/kanab-quest/arene-v9/table-joueur-estran-v1.webp") center 58% / cover no-repeat; }
-.tableBanner h3 { margin:.12rem 0; width:fit-content; font-size:clamp(1.32rem,5vw,2.1rem); line-height:1.04; color:inherit; }
-.arena .tableBanner :focus-visible { outline-color:#fff0b6; }
-.matchChoices { display:grid; gap:.68rem; padding:.45rem clamp(.22rem,2.35vw,.9rem) .3rem; }
-.matchDay { display:grid; gap:.36rem; }
-.matchDay p { margin:0; display:grid; gap:.15rem; }
-.matchDay p strong { font-size:.92rem; }
-.matchDay p span { font-size:.87rem; line-height:1.28; }
+/* Direct mode menu: no decorative scene, no empty banner. */
+.tableMenu { min-inline-size:0; display:grid; gap:.3rem; padding:.15rem clamp(.1rem,1.3vw,.6rem); }
+.arena .modeHeading { margin:0; font-size:clamp(1.05rem,4vw,1.3rem); color:#28594f; }
+.matchChoices { display:grid; gap:.72rem; }
+.matchDay { display:grid; gap:.3rem; padding:.5rem; border:1px solid #c8a05a; background:#fff0c6; }
+.matchDay p { margin:0; display:grid; gap:.13rem; }
+.matchDay p strong { font-size:clamp(1rem,4vw,1.2rem); }
+.matchDay p span { font-size:.86rem; line-height:1.28; }
 .matchDay button { justify-self:stretch; }
-.matchSecondary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; }
-.matchSecondary > div { min-inline-size:0; display:grid; align-content:start; }
-.arena .matchDay button, .arena .matchSecondary button { grid-template-columns:1.38rem minmax(0,auto); column-gap:.33rem; align-items:center; min-block-size:48px; }
-.arena .matchSecondary button { min-block-size:54px; padding-inline:.2rem; font-size:clamp(.83rem,3.8vw,1rem); line-height:1.1; text-wrap:balance; }
-.matchSecondary p { margin:.18rem .15rem 0; font-size:.78rem; line-height:1.25; text-align:center; }
-.matchStamp { width:1.38rem; height:1.38rem; }
+.matchSecondary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.48rem .5rem; }
+.matchSecondary > div { min-inline-size:0; display:grid; grid-template-rows:1fr auto; align-content:start; }
+.arena .matchDay button { grid-template-columns:1.6rem minmax(0,auto); column-gap:.4rem; align-items:center; min-block-size:56px; font-size:clamp(1.12rem,4.6vw,1.35rem); }
+.arena .matchSecondary button { grid-template-columns:1.45rem minmax(0,1fr); gap:.32rem; align-items:center; min-block-size:62px; padding-inline:.25rem; font-size:clamp(.88rem,3.8vw,1.05rem); line-height:1.1; text-wrap:balance; }
+.matchSecondary p { margin:.12rem .15rem 0; font-size:.78rem; line-height:1.25; text-align:center; }
+.matchStamp { width:1.5rem; height:1.5rem; }
 .tableRules { border-block-start:1px solid #64817868; font-size:.85rem; }
 .tableRules summary { min-block-size:44px; padding-inline:.1rem; }
 @media (max-width:380px) {
-  .arena .matchSecondary button { grid-template-columns:minmax(0,1fr); justify-items:center; gap:0; }
-  .matchSecondary .matchStamp { width:1.15rem; height:1.15rem; }
+  .arena .matchSecondary button { grid-template-columns:minmax(0,1fr); justify-items:center; gap:.2rem; }
 }
-@media (orientation:landscape) and (max-height:450px) { .tableBanner { min-block-size:6.25rem; } }
+.arena .activeGuide button { flex:1; min-height:48px; }
 
-/* En paysage court le guide reste accessible avant la scène 3D. */
-@media (orientation:landscape) and (max-height:450px) { .arena > .activeGuide { grid-row:2; } }
+/* En paysage court, conserver les commandes en premier sans déplacer Loïc devant elles. */
+@media (orientation:landscape) and (max-height:450px) { .matchChoices { gap:.4rem; } .matchSecondary { grid-template-columns:repeat(4,minmax(0,1fr)); } .arena .matchSecondary button { min-block-size:54px; grid-template-columns:minmax(0,1fr); justify-items:center; } }

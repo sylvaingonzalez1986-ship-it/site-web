@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { BUILDING_TUTORIALS, tutorialForLocation } from "./kq-building-tutorial";
 
 describe("L’aide de l’Arène", () => {
-  it("guide vers les deux commandes sans exiger d’engager un duel", () => {
+  it("guide vers les trois actions directes sans exiger d’engager un duel", () => {
     expect(tutorialForLocation({ view: "competition" })).toBe("competition");
     const { moves } = BUILDING_TUTORIALS.competition;
     expect(moves.map(move => move.target)).toEqual([
-      "[data-arena-station=competition-table]",
+      "[data-arena-training]",
       "[data-arena-station=competition-table]",
       "[data-arena-station=competition-board]",
     ]);

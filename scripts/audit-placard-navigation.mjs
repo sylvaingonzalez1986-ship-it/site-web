@@ -39,7 +39,8 @@ const buildingRooms=buildingRoomsNight||bankOfficeOnly||process.argv.includes('-
 const hudClearance=process.argv.includes('--hud-clearance');
 const warehousePlayer=process.argv.includes('--warehouse-player');
 const quarterMenu=process.argv.includes('--quarter-menu');
-const competitionRoute=process.argv.includes('--competition-route');
+const competitionMenuOnly=process.argv.includes('--competition-menu');
+const competitionRoute=competitionMenuOnly||process.argv.includes('--competition-route');
 const world3d=hudClearance||resumeOnce||coast||quarterTeam||buildingRooms||warehousePlayer||quarterMenu||competitionRoute||process.argv.includes('--world-3d');
 const motionOnly=process.argv.includes('--motion-only');
 const focusOnly=process.argv.includes('--focus-only');
@@ -612,23 +613,27 @@ else try {
     await page.tap('[data-village-building="collection"]');
     await page.waitForSelector('[data-building="collection"] a[href$="view=competition"]',{visible:true});
     await page.tap('[data-building="collection"] a[href$="view=competition"]');
-    await page.waitForSelector('[data-kq-competition][data-competition-ready="true"] [data-arena-station="competition-table"]',{visible:true});
+    await page.waitForSelector('[data-kq-competition][data-competition-ready="true"] [data-loic-arena-modes]',{visible:true});
     assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
-    await page.$eval('[data-arena-station="competition-board"]', node=>node.click());
-    await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Classement des sept dernières journées closes'));
-    await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Retour à l’intérieur').click());
-    await page.waitForSelector('[data-arena-station="competition-table"]',{visible:true});
-    await page.$eval('[data-arena-station="competition-table"]', node=>node.click());
-    await page.waitForSelector('[data-kq-competition] #competition-modes-heading');
-    await page.evaluate(()=>[...document.querySelectorAll('[data-kq-competition] button')].find(node=>node.textContent.trim()==='Entraînement').click());
-    await page.waitForSelector('[data-kq-competition] [aria-label="Préparer ma partie"]',{visible:true});
-    await page.screenshot({path:resolve(output,`competition-preparation-${w}.png`)});
+    assert.equal(await page.$('[data-kq-competition] canvas, [data-arena-hall], [data-hall-scene], [data-arena-table-art]'),null);
+    assert.deepEqual(await page.$$eval('[data-loic-arena-modes] button',nodes=>nodes.map(node=>node.textContent.trim())),['Partie du jour','Classement des duels','Mes cartes','Duel à deux','Entraînement']);
+    await assertNoOverflow('Menu direct de l’Arène');
+    await page.screenshot({path:resolve(output,`competition-menu-direct-${w}.png`)});
+    await page.$eval('[data-kq-competition] nav[aria-label="Guide"] button',node=>node.click());
+    await page.waitForSelector('[data-loic-v9-launch]',{visible:true});
+    await page.evaluate(()=>[...document.querySelectorAll('button')].find(node=>node.textContent.trim()==='Retour à l’Arène').click());
+    await page.waitForSelector('[data-loic-arena-modes]',{visible:true});
+    await page.waitForFunction(()=>document.activeElement?.textContent.trim()==='Entraînement guidé avec Loïc');
     assert.equal(await page.$$eval('[data-village-toolbar-return], [data-placard-back="hub"]', nodes=>nodes.length),1);
     await page.focus('[data-village-toolbar-return]');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-placard-view="hub"]');
     await page.waitForSelector('canvas[data-village-ready="true"]');
     await page.waitForFunction(()=>document.activeElement?.matches('[data-building="collection"] a[href$="view=competition"]'));
+    if(competitionMenuOnly){
+      results.push({scenario:'competition-menu',width:w,height:h,direct:true,loicReturn:true,quarterReturn:true});
+      continue;
+    }
     const previousDestination = await page.$('[data-building="collection"] button[aria-label="Fermer les activités du bâtiment"]');
     if (previousDestination) {
       await previousDestination.evaluate(node => node.click());

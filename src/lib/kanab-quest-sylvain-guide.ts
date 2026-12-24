@@ -225,7 +225,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   arenaTable: {
     title: "Choisir un mode à la Table de dés",
-    instruction: "Ouvre la Table de dés pour comparer les modes sans lancer de partie.",
+    instruction: "Les modes de la Table de dés sont affichés dès l’arrivée. Repère-les sans lancer de partie.",
     body: LOIC_POINT_PATHS[1].detail,
     action: "Repérer la Table de dés", targets: ["arena-table"], destination: { view: "competition" },
   },
@@ -236,7 +236,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   arenaBoard: {
     title: "Retrouver les résultats des duels",
-    instruction: "Ouvre le Classement des duels depuis le tableau de l’Arène.",
+    instruction: "Ouvre « Classement des duels » directement dans le menu de l’Arène.",
     body: "Après les six étapes, Aujourd’hui affiche ton rang provisoire. Dans Cette semaine, tes cinq meilleurs scores sur les sept dernières journées closes comptent sur 500. Ouvre Mes duels pour revoir le critère décisif, ou Ma division pour suivre ta qualification. Tu peux consulter la semaine et ta division avant de jouer.",
     action: "Repérer le tableau de l’Arène", targets: ["arena-board"], destination: { view: "competition" },
   },
