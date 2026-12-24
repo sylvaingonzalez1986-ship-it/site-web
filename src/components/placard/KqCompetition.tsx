@@ -88,7 +88,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
               </button><p id="kq-board-note">Scores, division et replays.</p></div>
               <div><button type="button" className={styles.cardsButton} aria-describedby="kq-cards-note" onClick={() => window.location.assign("/kanab-quest/bottes-v10/index.html")}>
                 <KqPrintedArt kind="buddies-cards" className={`${styles.matchStamp} ${styles.cardStamp}`} sizes="40px" /> <span>Mes cartes</span>
-              </button><p id="kq-cards-note">Ta collection de Bottes.</p></div>
+              </button><p id="kq-cards-note">Packs et album de l’Arène.</p></div>
               <div><button type="button" aria-describedby="kq-duo-note" onClick={() => window.location.assign(championship + "?vue=duel-local")}>
                 <MenuIllustration kind="duel" /> <span>Duel à deux</span>
               </button><p id="kq-duo-note">Sur le même appareil, hors classement.</p></div>

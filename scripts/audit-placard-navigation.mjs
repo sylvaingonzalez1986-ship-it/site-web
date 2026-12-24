@@ -89,6 +89,7 @@ function fixturePayload(path,scenario){
    if(scenario==='resume-inspect')return {cultureActivity:{kind:'inspect',runId:inspectedRunId}};
    if(scenario==='resume-sale'||scenario==='resume-wait')return {cultureActivity:{kind:'waiting',runId:inspectedRunId,until:'2026-10-11T13:00:00.000Z',waitingFor:'dice'}};
  }
+ if(competitionMenuOnly&&path==='/api/arena/placard/bottes-v10')return {album:[34],foil:[],pack:[34,34,34,34,34],available:2,compensation:1,days:2,weekPacks:1,copies:4,protect:false,nextId:'11111111-2222-4333-8444-000000000001',nextKind:'replay',isNew:[true,false,false,false,false],gift:-1};
  if(world3d){const worldPayload=world3dFixturePayload(path);if(worldPayload)return worldPayload;}
  if(path==='/api/arena/placard/staff')return baseStaffSnapshot;
  if(path==='/api/arena/placard/equipment')return {tentNumber:1,tents:[{tentNumber:1,equippedCodes:[],levels:{}}],productionUnits:scenario==='active'?4:1,ownedCodes:[],purchasedCodes:[],equippedCodes:[],cashCents:scenario==='investment'?500000:0,levels:{},reputation:0,activeRun:scenario.startsWith('resume-')&&scenario!=='resume-first'||scenario==='active'||scenario==='motion'||scenario.startsWith('overflow')||scenario==='storage-error',readyLotCount:scenario==='resume-inspect'||scenario==='resume-sale'||scenario==='lots'||scenario==='motion'?2:0,availableFlowerCount:scenario==='jury'||scenario==='motion'?1:0,routeMasteries:[],routePlan:null};
@@ -619,6 +620,33 @@ else try {
     assert.deepEqual(await page.$$eval('[data-loic-arena-modes] button',nodes=>nodes.map(node=>node.textContent.trim())),['Partie du jour','Classement des duels','Mes cartes','Duel à deux','Entraînement']);
     await assertNoOverflow('Menu direct de l’Arène');
     await page.screenshot({path:resolve(output,`competition-menu-direct-${w}.png`)});
+    if(competitionMenuOnly){
+      // Follow the actual menu, not a hand-built URL for the return target.
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.$eval('[data-loic-arena-modes] button[aria-describedby="kq-cards-note"]',node=>node.click())]);
+      await page.waitForSelector('.home .collectionExit [data-a="exit"]',{visible:true});
+      assert.equal(await page.$eval('.collectionExit button',node=>node.textContent),'Retour à l’Arène');
+      await page.screenshot({path:resolve(output,`competition-packs-${w}.png`)});
+      await page.tap('[data-a="album"]');
+      await page.waitForSelector('.album .collectionExit [data-a="exit"]',{visible:true});
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.tap('.collectionExit [data-a="exit"]')]);
+      await page.waitForSelector('[data-kq-competition] [data-loic-arena-modes]',{visible:true});
+      assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
+      assert.equal(await page.$('[data-cards-tab], [data-shop-page]'),null);
+      // Replacing the standalone collection leaves no pack page behind.
+      await page.goBack({waitUntil:'domcontentloaded'});
+      await page.waitForSelector('[data-loic-arena-modes]',{visible:true});
+      assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
+      await page.screenshot({path:resolve(output,`competition-return-${w}.png`)});
+      results.push({scenario:'competition-packs-return',width:w,height:h,albumReturn:true,noShop:true,noPackInBackHistory:true});
+      // Restore real village entry for the existing focus / quarter return check.
+      await visit('starter','view=hub');
+      await page.waitForSelector('canvas[data-village-ready="true"]');
+      await page.tap('[data-village-building="collection"]');
+      await page.waitForSelector('[data-building="collection"] a[href$="view=competition"]',{visible:true});
+      await page.tap('[data-building="collection"] a[href$="view=competition"]');
+      await page.waitForSelector('[data-loic-arena-modes]',{visible:true});
+    }
+
     await page.$eval('[data-kq-competition] nav[aria-label="Guide"] button',node=>node.click());
     await page.waitForSelector('[data-loic-v9-launch]',{visible:true});
     await page.evaluate(()=>[...document.querySelectorAll('button')].find(node=>node.textContent.trim()==='Retour à l’Arène').click());

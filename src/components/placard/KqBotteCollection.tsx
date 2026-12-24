@@ -117,8 +117,8 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
           data-sylvain-target="cards" data-sylvain-seen={!api.isTutorial && inventory && !loading && !error ? "cards" : undefined} tabIndex={-1}>
         {!api.isTutorial ? <div className={styles.footer}>
           <span>En duel, tu gardes toutes tes cartes.</span>
-          <Link href="/kanab-quest/bottes-v10/index.html?vue=album" prefetch={false} className={styles.shopLink}>
-            <BookOpen size={18} aria-hidden="true" /><span>Album de l’Arène <small>24 cartes à collectionner</small></span>
+          <Link href="/kanab-quest/bottes-v10/index.html?origine=maison&vue=album" prefetch={false} className={styles.shopLink}>
+            <BookOpen size={18} aria-hidden="true" /><span>Album de l’Arène <small>Collection distincte du stock de culture</small></span>
           </Link>
         </div> : null}
         <KqAlbumSummary label={api.isTutorial ? "Cartes différentes en stock" : "Cartes de culture en stock"} owned={inventory ? owned : null} total={KQ_CARDS.length} quantity={inventory ? copies : null} quantityLabel="Exemplaires disponibles" />

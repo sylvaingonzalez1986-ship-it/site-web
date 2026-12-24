@@ -19,7 +19,7 @@ import styles from "./KqSupportBoosterShop.module.css";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
 import { KqAllocationBar } from "./KqVisuals";
 
-const arenaPacks = "/kanab-quest/bottes-v10/index.html";
+const arenaPacks = "/kanab-quest/bottes-v10/index.html?origine=maison";
 
 type ShopSection = "botte" | "buddies";
 type ShopPayload = {
@@ -269,7 +269,7 @@ function KqSupportBoosterCounter({
                   <div className={styles.ready} data-cards-next={availableCount ? "open" : "album"}>
                     <span aria-live="polite"><PackageOpen size={20} aria-hidden="true" /><strong>{shop ? availableCount : "…"}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
                     <button type="button" data-support-pack-open disabled={busy} onClick={() => window.location.assign(arenaPacks)}>
-                      {availableCount ? "Ouvrir un pack" : "Mes packs de l’Arène"}
+                      {availableCount ? "Ouvrir un pack de Bottes" : "Voir mes packs de Bottes"}
                     </button>
                   </div>
                   {arena && arena.compensation > 0 ? <p className={styles.notice}>
@@ -280,7 +280,7 @@ function KqSupportBoosterCounter({
                     {arena.weekPacks < 2 ? ` Prochain pack à ${arena.weekPacks === 0 ? 2 : 4} journées (${arena.days} terminée${arena.days > 1 ? "s" : ""}).` : ""}
                   </p> : null}
                   {welcomeAvailable ? <button type="button" className={styles.welcome} disabled={!canAct} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Pack de bienvenue · 5 cartes offertes</button> : null}
-                  <button type="button" className={styles.welcome} disabled={busy} onClick={() => window.location.assign(arenaPacks + "?vue=album")}><BookOpen size={17} aria-hidden="true" />Album de l’Arène</button>
+                  <button type="button" className={styles.welcome} disabled={busy} onClick={() => window.location.assign(arenaPacks + "&vue=album")}><BookOpen size={17} aria-hidden="true" />Album de Bottes · Arène</button>
                 </> : openingRetry ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void openEntitlement(openingRetry)}>Retrouver mon pack</button>
                   : primaryPack ? <div className={styles.ready} data-cards-next="open">
                     <span><PackageOpen size={20} aria-hidden="true" /><strong>{availableCount}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
