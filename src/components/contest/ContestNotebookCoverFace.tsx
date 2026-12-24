@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ContestNotebookIllustration } from "./ContestNotebookIllustration";
 import type { ReactNode } from "react";
 import styles from "./ContestTastingBook.module.css";
 
@@ -10,9 +10,7 @@ export function ContestNotebookCoverFace({ decorative = false, children }: {
   return (
     <span className={styles.coverBorder}>
       <span className={styles.coverEmblem}>
-        <Image src="/contest/mascot/tasting/tasting-start.png"
-          alt={decorative ? "" : "La mascotte avec son carnet"} width={390} height={463}
-          sizes={decorative ? "110px" : "(max-width: 600px) 140px, 190px"} preload={!decorative} />
+        <ContestNotebookIllustration decorative={decorative} />
       </span>
       <span className={styles.coverTitle}>Mon carnet<span>de dégustation</span></span>
       {children}

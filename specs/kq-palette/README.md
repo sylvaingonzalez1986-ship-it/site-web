@@ -1,0 +1,11 @@
+# Palette de navigation Ardoise & estran — 24 décembre 2026
+
+À la demande de Sylvain, différencier les options voisines dans **tout Kanab Quest**, pas uniquement Objectifs et Carnet.
+
+- Une palette partagée de douze faces de base : pétrole, ardoise, abricot, mûre, sauge, bleu ciel, violet, terre cuite, ocre, rose, mousse, bleu marin. Doré réservé à la sélection actuelle et aux actions principales déjà identifiées ; crème réservée aux panneaux et actions neutres. Les teintes supplémentaires reprennent la géométrie SVG, le contour encre et le relief du matériau Ardoise & estran.
+- Les groupes de choix explicitement annotés avec `data-kq-palette="choices"` bénéficient d'une face distincte par option (jusqu'à douze) ; `families` est prévu pour les choix enveloppés dans des rangées. Pas de recoloration globale de tous les éléments HTML. Les listes de cartes, dés, jauges, graphiques, boutons d'urgence, confirmations, pagination, zoom et textes de statut ne sont pas transformés en choix chromatiques. Les badges indépendants gardent leur propre contraste.
+- La sélection réelle reste indiquée par ARIA, l'or et le soulignement. Les options désactivées conservent leurs traitements et leurs droits d'accès. Les marqueurs 3D du village conservent leur forme spécifique et prennent une couleur stable par bâtiment.
+- Les groupes sont annotés dans le JSX, sans dépendance au libellé traduit, au navigateur, à une requête ou au compte. Aucun changement de logique métier, de montant, de sauvegarde ou de migration. La boutique marchande et le profil client ne sont pas ciblés.
+
+## Recette
+`scripts/audit-kq-choice-palette-components.mjs` vérifie les vrais composants avec données fictives, sans accès distant, sur 320/390/844/1440. Contrôle des couleurs uniques par groupe, de la sélection, du contraste de texte 4,5:1 et du débordement. Les tests Carnet et Objectifs conservent les parcours fonctionnels existants et ajoutent le contrôle des six étapes et cinq familles sans doublon. Le script `scripts/audit-kq-choice-palette.mjs` inspecte le shell de recette ; une coque chargée sans contenu est explicitement distinguée (contentGroups=0). Lancer aussi les parcours authentifiés fictifs et la recette Safari avant publication ; l'iPhone physique n'est pas couvert par Chromium.

@@ -1,0 +1,44 @@
+.panel { --kq-objective-face:var(--game-control-teal); --kq-objective-ink:var(--kq-paper); min-width:0; color:#172923; padding:16px; border:2px solid transparent; border-image:var(--game-panel-paper) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
+.heading { display:flex; align-items:start; justify-content:space-between; gap:8px; }
+.heading h2 { margin:0; font:900 1.65rem/1.1 var(--font-display),sans-serif; }
+.heading p { margin:5px 0 12px; font-size:14px; line-height:1.35; }
+.panel :is(button,a) { border:2px solid transparent; border-radius:0; background:transparent; color:var(--kq-objective-ink); box-shadow:none; border-image:var(--kq-objective-face) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; font:750 14px/1.3 var(--font-body),sans-serif; cursor:pointer; }
+.panel :is(button,a):focus-visible { outline:3px solid #126757; outline-offset:3px; }
+.refresh { flex:none; width:44px; height:44px; display:grid; place-items:center; }
+.refresh:disabled { opacity:.55; cursor:wait; }
+.paths { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.paths button { min-width:0; min-height:92px; padding:6px 2px 8px; display:flex; flex-direction:column; align-items:center; gap:4px; justify-content:center; text-align:center; }
+.paths button [class*="menuArt"] { width:44px; height:44px; }
+.notebookArt { display:block; width:44px; height:44px; object-fit:contain; }
+.paths button strong { font-size:14px; overflow-wrap:anywhere; }
+.paths button small { font-size:11.5px; line-height:1.15; font-weight:650; color:inherit; overflow-wrap:anywhere; }
+.paths button[aria-pressed="true"],.action { --kq-objective-face:var(--game-control-gold); --kq-objective-ink:var(--kq-ink); }
+.detail { display:grid; gap:9px; border-top:1px solid #757b5e; margin-top:12px; padding-top:12px; min-width:0; }
+.detail h3 { margin:0; font-size:18px; line-height:1.25; }
+.detail p { margin:0; font-size:14px; line-height:1.45; }
+.status { color:#405c4f; font-size:12px; font-weight:750; }
+.status[data-state="ready"],.status[data-state="complete"] { color:#15634f; }
+.action { display:flex; align-items:center; justify-content:center; gap:10px; min-height:48px; text-decoration:none; padding:9px 12px; }
+.action svg { flex:none; }
+@media (max-width:360px) { .panel { padding:12px; } .paths { gap:4px; } .paths button strong { font-size:12.5px; } }
+.more { min-width:0; border-top:1px solid #a9ac8d; padding-top:4px; }
+.more summary { min-height:44px; display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:800; font-size:14px; }
+.more summary::before { content:"▸"; }
+.more[open] summary::before { content:"▾"; }
+.more summary:focus-visible { outline:3px solid #126757; outline-offset:2px; }
+.steps { list-style:none; margin:0; padding:0; display:grid; }
+.steps li { display:grid; gap:5px; padding:10px 0; border-top:1px solid #a9ac8d; }
+.stepHead { display:flex; align-items:baseline; gap:8px; justify-content:space-between; }
+.stepHead strong { font-size:14px; line-height:1.35; min-width:0; }
+.stepHead small { font-size:12px; font-weight:750; text-align:right; color:#405c4f; }
+.stepHead small[data-done="true"] { color:#15634f; }
+.steps button { min-height:44px; padding:7px; }
+.steps li p { font-size:12px; line-height:1.35; }
+.secondary { --kq-objective-face:var(--game-control-ink); --kq-objective-ink:var(--kq-paper); }
+
+/* The three universes have a distinct existing palette colour. Gold is
+   reserved for the selected universe and the main next action. */
+.paths button[data-objective-path="arena"]:not([aria-pressed="true"]) { --kq-objective-face:var(--game-control-ink); }
+.paths button[data-objective-path="notebook"]:not([aria-pressed="true"]) { --kq-objective-face:var(--game-control-apricot); --kq-objective-ink:var(--kq-ink); }
+.paths button[aria-pressed="true"] strong { text-decoration:underline; text-underline-offset:.14em; }
+@media (hover:hover) { .panel :where(button,a):not(:disabled,[aria-pressed="true"],.action):hover { --kq-objective-face:var(--game-control-apricot); --kq-objective-ink:var(--kq-ink); } }

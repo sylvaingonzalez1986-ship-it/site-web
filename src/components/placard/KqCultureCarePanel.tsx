@@ -229,7 +229,7 @@ export function KqCultureCarePanel({ state, request, storage, runId, disabled, c
     <div id={contentId} hidden={!expanded} data-care-content>
       {expanded ? <div className={styles.content}>
         {carousel ? <div className={styles.sectionNav}>
-        <div className={styles.sectionTabs} data-sections={careSections.length} role="tablist" aria-label="Suivi de la santé">
+        <div className={styles.sectionTabs} data-sections={careSections.length} role="tablist" data-kq-palette="choices" aria-label="Suivi de la santé">
           {careSections.map((section, index, sections) => <button key={section} type="button" role="tab" id={`${contentId}-tab-${section}`} aria-controls={`${contentId}-${section}`} aria-selected={visibleSection === section} tabIndex={visibleSection === section ? 0 : -1} data-care-section={section} disabled={busyNow} onClick={() => setCareSection(section)} onKeyDown={event => {
             const next = event.key === "ArrowRight" ? (index + 1) % sections.length : event.key === "ArrowLeft" ? (index + sections.length - 1) % sections.length : event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : null;
             if (next === null) return;

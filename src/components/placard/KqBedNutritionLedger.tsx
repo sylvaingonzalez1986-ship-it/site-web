@@ -7,6 +7,7 @@ import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
 import {KQ_DIAL_MINERALS as nutrients,KQ_DIAL_STATUS,getKqDialAttention,getKqDialReadings,type KqDialReadings,type KqDialMineral} from "@/lib/kq-bed-nutrient-dial";
 import {kqBedRootTransfer} from "./KqBedResourceReading";
 
+import type {KqNutritionForecast} from "@/lib/kq-bed-nutrition-forecast";
 import type {KqLivingBed} from "@/lib/kq-medium-recipes";
 import styles from "./KqBedHabitatPanel.module.css";
 
@@ -19,7 +20,8 @@ export const mycorrhizaLabels={
  stalled:"Installation ralentie par le milieu",ended:"Culture terminée",
 } as const;
 
-export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="report",onReport,onHabitat}:{
+export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="report",onReport,onHabitat,forecast,finished,waterBlocked,pending}:{
+ forecast?:KqNutritionForecast;finished?:boolean;waterBlocked?:boolean;pending?:boolean;
  bed:KqLivingBed;stage?:string;mode?:"menu"|"action"|"report";onReport?:()=>void;onHabitat?:()=>void;
  readings?:KqDialReadings;renderActions?:(next:KqNutritionNext,focus:KqNutritionFocus)=>ReactNode}){
  const attention=getKqDialAttention(readings);
@@ -38,24 +40,44 @@ export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="
  const calculation=useId();
  const [expanded,setExpanded]=useState(false);
  const hasN=nitrogen&&(nitrogen.tracking||nitrogen.released>0);
- const selected=selection??attention?.first??"n";
+ const gap=forecast?.state==="next"?forecast.gap:null;
+ const predicted=nutrients.find(({id})=>gap?.[id])?.id;
+ const selected=selection??attention?.first??predicted??"n";
  const reading=readings[selected];
  const status=reading?.status??"unknown";
  const shortage=status==="short"||status==="deficient";
  const soilTaken=selected==="n"?nitrogenStage?.surfaceTaken:undefined;
  const surfaceFocus=selected==="p"||selected==="k"||soilTaken!==undefined;
  const current=nutrients.find(item=>item.id===selected)!;
- const next:KqNutritionNext=status==="access-limited"?"habitat":shortage?surfaceFocus?"surface":status==="deficient"?"liquid":null:status==="unknown"?"examine":null;
- const reason=status==="access-limited"?"Eau ou aération limitante au relevé."
-  :shortage?surfaceFocus?"Réserve accessible trop basse. Le dépôt agit en se décomposant.":status==="deficient"?"Correction possible. Effet au prochain relevé.":"Premier manque. À vérifier au prochain relevé."
+ const access=nitrogenStage?.access;
+ const period=access?.period;
+ const blocked=waterBlocked??(status==="access-limited");
+ const done=finished||forecast?.state==="finished";
+ const waiting=pending||forecast?.state==="pending";
+ const missing=done||waiting||blocked?0:forecast?.state==="next"?gap?.[selected]??0:shortage&&reading?reading.demand-reading.taken:0;
+ const next:KqNutritionNext=blocked?"habitat":done||waiting?null:
+  missing>0?surfaceFocus?"surface":status==="deficient"?"liquid":null:status==="unknown"?"examine":null;
+ const excluded=period?[period.dry&&period.dry+" au sec",period.wet&&period.wet+" en excès d’eau",
+  period.lowAir&&period.lowAir+" avec trop peu d’air"].filter(Boolean).join(" · "):"";
+ const cause=access?[access.water<42?"Manque d’eau":access.water>=90?"Excès d’eau":null,
+  access.air<30?"Air insuffisant":null].filter(Boolean).join(" · "):"";
+ const reason=status==="access-limited"?period
+  ?"Accès limité à "+reading?.accessLimit+" sur "+reading?.demand+" points. "+(blocked?"Vérifie l’eau et l’air.":"Accès favorable maintenant.")
+  :(cause||"Eau ou aération limitante")+" au dernier relevé."+(blocked?"":" Accès favorable maintenant.")
+  :done||waiting?""
+  :gap?gap[selected]>0
+   ?selected==="mg"?"Le complément liquide fournit du Mg. Le TCO au magnésium traite un incident sans créditer le stock."
+    :surfaceFocus?"Vérifie ce que le dépôt peut libérer avant le bilan.":"Vérifie les délais de distribution."
+   :shortage?"Le stock actuel couvre déjà le prochain besoin estimé.":""
+  :shortage?surfaceFocus?"Réserve accessible trop basse. Le dépôt agit en se décomposant.":"Vérifie la date du bilan avant tout apport."
   :"";
- const actions=renderActions?.(next,{mineral:selected,missing:shortage&&reading?reading.demand-reading.taken:0});
+ const actions=renderActions?.(next,{mineral:selected,missing});
  if(mode==="action")return <>{actions}</>;
  const compact=mode==="menu";
  const fold=!compact&&!!reading&&!!renderActions;
  const allCovered=fold&&nutrients.every(({id})=>readings[id]?.status==="covered"||readings[id]?.status==="recovering");
  return <section aria-label="Nutrition des racines" data-bed-nutrition-ledger data-mode={mode} data-loic-nutrient-read={selection && reading ? selection : undefined} className={`${styles.galleries} ${styles.nutrition} ${styles.visualNutrition}`}>
-  {allCovered&&<div data-all-covered><Check size={22} aria-hidden="true"/>Les 4 besoins sont couverts</div>}
+  {allCovered&&<div data-all-covered><Check size={22} aria-hidden="true"/>4 besoins couverts au dernier bilan</div>}
   <div className={styles.mineralPicker} role="group" aria-label="Explorer les nutriments">
    {nutrients.map(item=>{
     const report=readings[item.id],state=report?.status??"unknown";
@@ -84,6 +106,10 @@ export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="
     </div>
     {!!soilTaken&&<figcaption className={styles.uptakeSoilKey} data-soil-nitrogen-taken>Dont {soilTaken} du sol vivant</figcaption>}
    </figure>}
+   {period&&<small data-root-period>Eau et air favorables sur {period.open} relevé{period.open===1?"":"s"} sur {period.samples}.
+    {excluded&&<> {excluded}.</>}</small>}
+   {access&&<small data-root-access>Au bilan · Eau {Number(access.water.toFixed(1))}/100 · Air {access.air}/100
+    {access.galleryBonus>0&&<> ({access.rawAir} + {access.galleryBonus} grâce aux galeries)</>}</small>}
    {fold&&<div data-remaining>Solde de l’étape<b>{reading.remaining} point{reading.remaining>1?"s":""}</b></div>}
    {reason&&<div className={styles.snapshotReason}>{status==="access-limited"?<Wind size={17} aria-hidden="true"/>:<Leaf size={17} aria-hidden="true"/>}<span>{reason}</span></div>}
    </>}
@@ -109,7 +135,7 @@ export function KqBedNutritionLedger({bed,stage,readings={},renderActions,mode="
    {selected==="p"&&<p data-bed-ledger-p>{indicator(layer?.p,restitution)}{transfer ? <><br/>Phosphore prélevé grâce aux mycorhizes depuis le semis · {transfer.points} P</>
     : bed.resources===undefined&&fungi&&<><br/>{indicator(fungi.mobilizedP,"mis à portée par les mycorhizes")}</>}</p>}
    {selected==="k"&&<p data-bed-ledger-k>{indicator(layer?.k,restitution)}</p>}
-   {selected==="mg"&&<p data-bed-ledger-mg>Le jeu ne mesure pas de restitution de magnésium par le paillage.</p>}
+   {selected==="mg"&&<p data-bed-ledger-mg>Le complément liquide distribué fournit du Mg. {bed.recyclingV3?"Le TCO agit sur un incident. Le paillage générique n’apporte pas de Mg ; les résidus suivis peuvent restituer ce qu’ils contiennent déjà.":"Le TCO agit sur un incident et le paillage ne restitue pas de Mg."}</p>}
    <small className={styles.dialNote}>Les restitutions du paillage seules ne diagnostiquent pas une carence.</small>
   </div>}
  </section>;

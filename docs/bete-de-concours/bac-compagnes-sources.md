@@ -15,6 +15,14 @@ La taille dépose exactement la masse retirée dans la litière. En bac commun, 
 
 Ce sont exclusivement des paramètres d'équilibrage fictifs : achat direct du jeu, pot +3 €, arrosage du petit pot à 0 € avec réserve plafonnée à 72 points, aucune conversion en litres, aucun taux d'effet réel. Le jeu peut dater les interventions exactes ; sans relevé intermédiaire, on ne date pas une floraison observée après une absence. Aucun bonus aromatique ni lien marché.
 
+## Prévention par le basilic en intérieur
+
+Pour les nouveaux semis individuels avec suivi des incidents en intérieur, le jeu attribue au scénario spontané de pucerons l’espèce *Myzus persicae*. Sa fréquence et son calendrier restent inchangés. Le serveur fixe la date en privé au semis, indépendamment des compagnes. Une ancienne partie conserve son scénario initial, y compris les pucerons sans espèce précisée.
+
+Au début du jour prévu, le serveur vérifie la présence d’un basilic déjà établi dans la zone, en croissance ou en fleurs, avec au moins 30 points de biomasse. Le pot doit avoir entre 38 et 88 points d’eau. En pleine terre dans le bac, ces seuils s’appliquent à l’eau de surface et l’indice d’air doit atteindre 30. Le relevé à cette date fait foi, même si la plante est taillée ensuite.
+
+Si l’arrivée reste possible après la préparation de la zone, un relevé favorable donne une seule chance de prévention de 15 %, quel que soit le nombre de basilics. Ce pourcentage est un réglage fictif du jeu. Sans relevé favorable, aucun effet. Un foyer installé ou une propagation depuis un autre bac ne bénéficie jamais de cette prévention.
+
 ## Matrice des preuves et des relations non activées
 
 - **Chanvre de plein champ, Connelly et al. (2025).** Basilic, aneth, coriandre, sauge et œillet testés, vs témoin sans compagne. Plusieurs effets sur couverture adventice et diversité des insectes observés au cours de l'essai, pas d'effet significatif sur biomasse de chanvre ni cannabinoïdes. Mesure sur le système étudié, pas validation en bac intérieur ni d'un effet aromatique. [Article](https://doi.org/10.1002/sae2.70055).

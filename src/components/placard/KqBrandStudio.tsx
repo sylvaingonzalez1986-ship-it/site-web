@@ -104,7 +104,7 @@ export function KqBrandStudio(props: Props) {
 
   return <section className={styles.studio} data-brand-studio aria-label="Atelier photo et identité de marque">
     <header className={styles.heading}><h2>Photos et marque</h2><span>{stateKnown ? <><strong>{total} / 9</strong> paliers acquis</> : "Paliers à confirmer"}</span></header>
-    <div className={styles.tracks} role="group" aria-label="Choisir un atelier">{KQ_STUDIO_TRACKS.map((item, index) => <button type="button" key={item.code} ref={node => { tracks.current[index] = node; }} data-studio-track={item.code} aria-pressed={track === item.code} onClick={() => chooseTrack(item.code)} onKeyDown={event => navigate(event, index, "tracks")}>
+    <div className={styles.tracks} role="group" data-kq-palette="choices" aria-label="Choisir un atelier">{KQ_STUDIO_TRACKS.map((item, index) => <button type="button" key={item.code} ref={node => { tracks.current[index] = node; }} data-studio-track={item.code} aria-pressed={track === item.code} onClick={() => chooseTrack(item.code)} onKeyDown={event => navigate(event, index, "tracks")}>
       <AtelierArt track={item.code} level={levels[item.code]} /><span><strong>{item.name}</strong><small>{stateKnown ? `Niveau ${levels[item.code]} / 3` : "À confirmer"}</small><span className={styles.steps} aria-hidden="true">{[1, 2, 3].map(value => <i key={value} data-owned={stateKnown && levels[item.code] >= value} />)}</span></span>
     </button>)}</div>
     {stateKnown ? <div className={styles.workbench}>

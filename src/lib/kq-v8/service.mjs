@@ -186,4 +186,4 @@ async function run(db, me, cmd, now = Date.now()) {
     game: state.over ? null : A.view(state), finished: state.over};
 }
 
-export {run};
+export {run, fixedBuddyPowersFor};

@@ -174,3 +174,27 @@ it("illustre le brassage des épigés sans leur attribuer un effet des collembol
  expect(page(boostedBySpringtails)).not.toContain("brassage illustré");
  expect(page({...bed,mulchNutrients:{...bed.mulchNutrients!,layer:{...bed.mulchNutrients!.layer!,decomposedPercent:100}}})).toContain("Couvert transformé.");
 });
+
+it("affiche les jours de culture sur les offres et conserve la date réelle des poses",()=>{
+ expect(page(bare)).toContain("Protection jusqu’à 60 jours de culture");
+ expect(page({...bare,colonies:{...bare.colonies!,mulchFast:true}})).toContain("Protection jusqu’à 48 jours de culture");
+ const installed=page({...leaves,colonies:{...bare.colonies!,mulchFast:true}});
+ expect(installed).toContain("Protection jusqu’au 20");
+ expect(installed).not.toContain("48 jours de culture");
+});
+
+it("avertit de la rétention avant de couvrir un bac humide ou peu aéré",()=>{
+ const preview=(water:number,airIndex:number)=>page({...bare,colonies:{...bare.colonies!,habitat:{...active,water,airIndex}}});
+ expect(preview(88,27)).toContain("Air insuffisant.");
+ expect(preview(90,31)).toContain("Excès d’eau.");
+ expect(preview(89,30)).not.toContain("data-mulch-caution");
+ expect(page(leaves)).not.toContain("data-mulch-caution");
+});
+
+it("précise qu’un bac au repos ne montre que le dernier relevé",()=>{
+ const bed={...bare,colonies:{...bare.colonies!,habitat:{...active,active:false,water:88,airIndex:27}}};
+ const living:NonNullable<KqMediumSnapshot["livingSoil"]>={mlPerM2:250000,springtailPriceCents:450,compostFree:0,beds:{bac:bed},
+  mulchOptions,mulchDuringCulture:true,mulchWorkMinutes:720};
+ const html=renderToStaticMarkup(createElement(KqBedMulchPanel,{bed,living,zoneId:"bac",running:false,cash:9000,busy:false,choose:()=>{},refresh:()=>{}}));
+ expect(html).toMatch(/data-mulch-caution.*Dernier relevé.*Air insuffisant/);
+});

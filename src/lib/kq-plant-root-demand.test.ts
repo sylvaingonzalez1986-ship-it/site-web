@@ -4,7 +4,7 @@ import { createKqCultureCycle, isKqCultureCycle } from "./kanab-quest-culture-cy
 import { getKqCultureCycleBoundary } from "./kanab-quest-culture-cycle-engine";
 import { startKqGame, type KqGameState } from "./kanab-quest-game";
 import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "./kanab-quest-warehouse";
-import { getKqPlantView, prepareKqPlantCommand, type KqPlantCommand } from "./kq-plant-care";
+import { getKqPlantView, getKqRootDemandPermille, prepareKqPlantCommand, type KqPlantCommand } from "./kq-plant-care";
 
 const origin="2026-01-02T03:04:05.000Z";
 const profile=getKqBuddieCultivationProfile("HH2026-022",2);
@@ -32,8 +32,10 @@ it("la coupe ajuste le prochain bilan autorisé, pas les relevés ni les stocks 
   const cut=command(command(open,growth,{kind:"defoliate",id:"base@0"}),growth,{kind:"defoliate",id:"base@1"});
   const before=until(cut,bloom-1);
   expect(before.cultureCycle!.events[2].rootDemandPermille).toBeUndefined();
+  const forecast=getKqRootDemandPermille(before.cultureCycle!,before.plantCare!,2,bloom);
   const settled=until(cut,bloom+1);
   const factor=settled.cultureCycle!.events[2].rootDemandPermille;
+  expect(forecast).toBe(factor);
   expect(factor).toBeGreaterThanOrEqual(250);
   expect(factor).toBeLessThan(990);
   expect(settled.cultureCycle!.events[0]).toEqual(until(open,bloom+1).cultureCycle!.events[0]);

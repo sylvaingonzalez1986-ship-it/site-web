@@ -1,0 +1,1902 @@
+{
+  "scope": "isolated fictitious three-cycle fixture; no external or production data",
+  "clock": "forward fixture clock",
+  "provenance": "rpc-verified",
+  "snapshots": [
+    {
+      "cycle": 1,
+      "run": "cycle-1",
+      "before": {
+        "label": "before-sow",
+        "at": "2026-12-24 10:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 690,
+        "reserve": 3,
+        "revision": 3,
+        "cycles": 0,
+        "activeRun": null,
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 15,
+            "n": 18,
+            "p": 9,
+            "mg": 6
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 2,
+          "observed": {
+            "k": 0,
+            "p": 0
+          },
+          "available": {
+            "k": 15,
+            "n": 18,
+            "p": 9,
+            "mg": 6
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 0
+        },
+        "markers": [],
+        "lots": []
+      },
+      "sow": {
+        "label": "sow",
+        "at": "2026-12-24 10:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 690,
+        "reserve": 3,
+        "revision": 4,
+        "cycles": 0,
+        "activeRun": "cycle-1",
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 15,
+            "n": 18,
+            "p": 9,
+            "mg": 6
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 2,
+          "observed": {
+            "k": 0,
+            "p": 0
+          },
+          "available": {
+            "k": 15,
+            "n": 18,
+            "p": 9,
+            "mg": 6
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 0
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          }
+        ],
+        "lots": []
+      },
+      "picked": {
+        "label": "close",
+        "at": "2026-12-30 21:19:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 3,
+        "revision": 4,
+        "cycles": 0,
+        "activeRun": "cycle-1",
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 15,
+            "n": 18,
+            "p": 9,
+            "mg": 6
+          },
+          "plant": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 5,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 2,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 5,
+            "n": 0,
+            "p": 0,
+            "mg": 6
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 5
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          }
+        ],
+        "lots": []
+      },
+      "complete": {
+        "label": "before-store",
+        "at": "2026-12-30 23:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 2,
+        "revision": 5,
+        "cycles": 1,
+        "activeRun": null,
+        "careDue": true,
+        "resources": {
+          "slow": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 2
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 5,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 1,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 15,
+            "n": 12,
+            "p": 6,
+            "mg": 10
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 5
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          }
+        ],
+        "lots": []
+      },
+      "stored": {
+        "label": "stored",
+        "at": "2026-12-30 23:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 2,
+        "revision": 5,
+        "cycles": 1,
+        "activeRun": null,
+        "careDue": true,
+        "resources": {
+          "slow": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 2
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 5,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 1,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 15,
+            "n": 12,
+            "p": 6,
+            "mg": 10
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 5
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "ready": {
+        "label": "ready",
+        "at": "2026-12-30 23:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 2,
+        "revision": 6,
+        "cycles": 1,
+        "activeRun": null,
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 2
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 5,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 1,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 15,
+            "n": 12,
+            "p": 6,
+            "mg": 10
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 5
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "receipt": {
+        "units": 941,
+        "replayed": false
+      },
+      "tidyReceipts": 1
+    },
+    {
+      "cycle": 2,
+      "run": "cycle-2",
+      "before": {
+        "label": "before-sow",
+        "at": "2026-12-30 23:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 2,
+        "revision": 6,
+        "cycles": 1,
+        "activeRun": null,
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 2
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 5,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 1,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 15,
+            "n": 12,
+            "p": 6,
+            "mg": 10
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 5
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "sow": {
+        "label": "sow",
+        "at": "2026-12-30 23:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 2,
+        "revision": 7,
+        "cycles": 1,
+        "activeRun": "cycle-2",
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 2
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 5,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 1,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 15,
+            "n": 12,
+            "p": 6,
+            "mg": 10
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 5
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "picked": {
+        "label": "close",
+        "at": "2027-01-06 10:19:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 2,
+        "revision": 7,
+        "cycles": 1,
+        "activeRun": "cycle-2",
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 2
+          },
+          "plant": {
+            "k": 15,
+            "n": 13,
+            "p": 6,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 17,
+            "n": 23,
+            "p": 12,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 1,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 10
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "complete": {
+        "label": "before-store",
+        "at": "2027-01-06 12:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 1,
+        "revision": 8,
+        "cycles": 2,
+        "activeRun": null,
+        "careDue": true,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 32,
+            "n": 36,
+            "p": 18,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "stored": {
+        "label": "stored",
+        "at": "2027-01-06 12:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 1,
+        "revision": 8,
+        "cycles": 2,
+        "activeRun": null,
+        "careDue": true,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 32,
+            "n": 36,
+            "p": 18,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "ready": {
+        "label": "ready",
+        "at": "2027-01-06 12:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 1,
+        "revision": 9,
+        "cycles": 2,
+        "activeRun": null,
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 32,
+            "n": 36,
+            "p": 18,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "receipt": {
+        "units": 941,
+        "replayed": false
+      },
+      "tidyReceipts": 1
+    },
+    {
+      "cycle": 3,
+      "run": "cycle-3",
+      "before": {
+        "label": "before-sow",
+        "at": "2027-01-06 12:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 1,
+        "revision": 9,
+        "cycles": 2,
+        "activeRun": null,
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 32,
+            "n": 36,
+            "p": 18,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "sow": {
+        "label": "sow",
+        "at": "2027-01-06 12:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 1,
+        "revision": 10,
+        "cycles": 2,
+        "activeRun": "cycle-3",
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 32,
+            "n": 36,
+            "p": 18,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          },
+          {
+            "at": "2027-01-06T12:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-3",
+            "water": 70
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "picked": {
+        "label": "close",
+        "at": "2027-01-12 23:19:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 1,
+        "revision": 10,
+        "cycles": 2,
+        "activeRun": "cycle-3",
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 5,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 32,
+            "n": 36,
+            "p": 18,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          },
+          {
+            "at": "2027-01-06T12:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-3",
+            "water": 70
+          },
+          {
+            "at": "2027-01-12T23:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-3",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "complete": {
+        "label": "before-store",
+        "at": "2027-01-13 01:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 0,
+        "revision": 11,
+        "cycles": 3,
+        "activeRun": null,
+        "careDue": true,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 37,
+            "n": 42,
+            "p": 21,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          },
+          {
+            "at": "2027-01-06T12:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-3",
+            "water": 70
+          },
+          {
+            "at": "2027-01-12T23:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-3",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "stored": {
+        "label": "stored",
+        "at": "2027-01-13 01:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 0,
+        "revision": 11,
+        "cycles": 3,
+        "activeRun": null,
+        "careDue": true,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 37,
+            "n": 42,
+            "p": 21,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          },
+          {
+            "at": "2027-01-06T12:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-3",
+            "water": 70
+          },
+          {
+            "at": "2027-01-12T23:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-3",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-3",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-13T01:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "ready": {
+        "label": "ready",
+        "at": "2027-01-13 01:39:30.526+01",
+        "cashCents": 185850,
+        "workMinutes": 720,
+        "reserve": 0,
+        "revision": 12,
+        "cycles": 3,
+        "activeRun": null,
+        "careDue": false,
+        "resources": {
+          "slow": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "plant": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 0
+          },
+          "inputs": {
+            "k": 7,
+            "n": 6,
+            "p": 3,
+            "mg": 0
+          },
+          "legacy": false,
+          "savedN": 0,
+          "exports": {
+            "k": 37,
+            "n": 42,
+            "p": 21,
+            "mg": 0
+          },
+          "opening": {
+            "k": 30,
+            "n": 36,
+            "p": 18,
+            "mg": 12
+          },
+          "version": 1,
+          "nextStep": 0,
+          "observed": {
+            "k": 7,
+            "p": 3
+          },
+          "available": {
+            "k": 0,
+            "n": 0,
+            "p": 0,
+            "mg": 12
+          },
+          "projected": true,
+          "mycoTakenP": 0,
+          "compostSteps": 0,
+          "surfaceTakenN": 6
+        },
+        "markers": [
+          {
+            "at": "2026-12-24T10:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-1",
+            "water": 70
+          },
+          {
+            "at": "2026-12-30T21:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-1",
+            "water": 69
+          },
+          {
+            "at": "2026-12-30T23:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-2",
+            "water": 70
+          },
+          {
+            "at": "2027-01-06T10:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-2",
+            "water": 69
+          },
+          {
+            "at": "2027-01-06T12:39:30.526+01:00",
+            "kind": "sow",
+            "runId": "cycle-3",
+            "water": 70
+          },
+          {
+            "at": "2027-01-12T23:19:30.526+01:00",
+            "kind": "close",
+            "runId": "cycle-3",
+            "water": 69
+          }
+        ],
+        "lots": [
+          {
+            "flower_id": "lot-1",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2026-12-30T23:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-3",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-13T01:39:30.526+01:00"
+            }
+          },
+          {
+            "flower_id": "lot-2",
+            "original_units": 941,
+            "receipt": {
+              "units": 941,
+              "transferredAt": "2027-01-06T12:39:30.526+01:00"
+            }
+          }
+        ]
+      },
+      "receipt": {
+        "units": 941,
+        "replayed": false
+      },
+      "tidyReceipts": 1
+    }
+  ],
+  "final": {
+    "label": "final",
+    "at": "2027-01-13 01:39:30.526+01",
+    "cashCents": 185850,
+    "workMinutes": 720,
+    "reserve": 0,
+    "revision": 12,
+    "cycles": 3,
+    "activeRun": null,
+    "careDue": false,
+    "resources": {
+      "slow": {
+        "k": 0,
+        "n": 0,
+        "p": 0,
+        "mg": 0
+      },
+      "plant": {
+        "k": 0,
+        "n": 0,
+        "p": 0,
+        "mg": 0
+      },
+      "inputs": {
+        "k": 7,
+        "n": 6,
+        "p": 3,
+        "mg": 0
+      },
+      "legacy": false,
+      "savedN": 0,
+      "exports": {
+        "k": 37,
+        "n": 42,
+        "p": 21,
+        "mg": 0
+      },
+      "opening": {
+        "k": 30,
+        "n": 36,
+        "p": 18,
+        "mg": 12
+      },
+      "version": 1,
+      "nextStep": 0,
+      "observed": {
+        "k": 7,
+        "p": 3
+      },
+      "available": {
+        "k": 0,
+        "n": 0,
+        "p": 0,
+        "mg": 12
+      },
+      "projected": true,
+      "mycoTakenP": 0,
+      "compostSteps": 0,
+      "surfaceTakenN": 6
+    },
+    "markers": [
+      {
+        "at": "2026-12-24T10:39:30.526+01:00",
+        "kind": "sow",
+        "runId": "cycle-1",
+        "water": 70
+      },
+      {
+        "at": "2026-12-30T21:19:30.526+01:00",
+        "kind": "close",
+        "runId": "cycle-1",
+        "water": 69
+      },
+      {
+        "at": "2026-12-30T23:39:30.526+01:00",
+        "kind": "sow",
+        "runId": "cycle-2",
+        "water": 70
+      },
+      {
+        "at": "2027-01-06T10:19:30.526+01:00",
+        "kind": "close",
+        "runId": "cycle-2",
+        "water": 69
+      },
+      {
+        "at": "2027-01-06T12:39:30.526+01:00",
+        "kind": "sow",
+        "runId": "cycle-3",
+        "water": 70
+      },
+      {
+        "at": "2027-01-12T23:19:30.526+01:00",
+        "kind": "close",
+        "runId": "cycle-3",
+        "water": 69
+      }
+    ],
+    "lots": [
+      {
+        "flower_id": "lot-1",
+        "original_units": 941,
+        "receipt": {
+          "units": 941,
+          "transferredAt": "2026-12-30T23:39:30.526+01:00"
+        }
+      },
+      {
+        "flower_id": "lot-3",
+        "original_units": 941,
+        "receipt": {
+          "units": 941,
+          "transferredAt": "2027-01-13T01:39:30.526+01:00"
+        }
+      },
+      {
+        "flower_id": "lot-2",
+        "original_units": 941,
+        "receipt": {
+          "units": 941,
+          "transferredAt": "2027-01-06T12:39:30.526+01:00"
+        }
+      }
+    ]
+  },
+  "missing": [
+    "Semis public non testé : le scénario insère une culture fictive puis utilise les transitions du jeu.",
+    "Équipement de séchage et bocaux de test installés par le témoin : leur prix et leur achat ne sont pas inclus.",
+    "Aucune vente jouée. Les masses sont celles des reçus d’origine, pas une projection de stock vendable.",
+    "Même graine et scénario de secours fictif pour les trois cultures : un rendement identique ne démontre pas que la réserve reste suffisante.",
+    "Pilotes V4 de traçabilité minérale et sénescence non activés dans cette chaîne ; recyclage V3 non enrôlé. Leurs tests sont distincts.",
+    "Horloge de recette contrôlée et graines de jeu synthétiques ; aucune donnée physique ou réelle."
+  ]
+}

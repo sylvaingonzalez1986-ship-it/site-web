@@ -204,6 +204,20 @@ try{
    await press('dialog[data-warehouse-unified-zone="starter"][open] [data-zone-section=soil]');
    await press('[data-living-bed="starter"] [data-bed-ecosystem-open]');
    await page.waitForFunction(()=>window.__soilMatrix?.length===6);
+   await page.evaluate(()=>document.fonts.ready);
+   await page.waitForFunction(sel=>{
+    const c=document.querySelector(sel),r=c?.getBoundingClientRect();
+    if(!r||!window.__soilMatrix)return false;
+    const frame=JSON.stringify([window.__soilMatrix,r.x,r.y,r.width,r.height,c.width,c.height]);
+    window.__soilStable=window.__soilFrame===frame?(window.__soilStable??0)+1:0;
+    window.__soilFrame=frame;
+    return window.__soilStable>=4;
+   },{},canvas);
+   await page.evaluate(()=>{window.__soilEvents=[];for(const type of ["pointerdown","pointerup","click"])document.addEventListener(type,e=>window.__soilEvents.push([type,e.target.tagName,e.target.closest?.("[data-bed-layer]")?.dataset.bedLayer,e.clientY,e.detail]),true);});
+   await page.$eval(canvas,c=>c.addEventListener("pointerup",e=>{
+    const r=c.getBoundingClientRect(),[a,,,d,x,y]=window.__soilMatrix;
+    window.__lastSoilPointer={matrix:window.__soilMatrix,rect:[r.x,r.y,r.width,r.height],input:[e.clientX,e.clientY],world:[((e.clientX-r.left)*c.width/r.width-x)/a,((e.clientY-r.top)*c.height/r.height-y)/d]};
+   },{capture:true}));
    const soilPoint=await page.$eval(canvas,c=>{
     const r=c.getBoundingClientRect(),[a,, ,d,e,f]=window.__soilMatrix;
     return [700,650,550,450,350].map(x=>[r.left+(a*x+e)*r.width/c.width,r.top+(d*145+f)*r.height/c.height])
@@ -213,16 +227,34 @@ try{
    const openSoil=async()=>{
     await (touch?page.touchscreen.tap(...soilPoint):page.mouse.click(...soilPoint));
     await page.waitForSelector(note,{visible:true});
-    assert.match(await page.$eval(note,el=>el.textContent),/Couche : Surface/);
+    assert.match(await page.$eval(note,el=>el.textContent),/Couche : Surface/,JSON.stringify({soilPoint,pointer:await page.evaluate(()=>window.__lastSoilPointer),events:await page.evaluate(()=>window.__soilEvents.slice(-8))}));
    };
    await openSoil();
+   assert.equal(await page.$eval(note+' [data-bed-layer="0"]',el=>el.getAttribute("aria-pressed")),"true");
    const geometry=await page.$eval(close,el=>{
     const r=el.getBoundingClientRect();
     return {hit:r.width>=44&&r.height>=44&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el,
       inside:r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth};
    });
    assert.deepEqual(geometry,{hit:true,inside:true});
+   const layout=await page.$$eval(dialog+" [data-cutaway-dashboard] button",els=>els.map(e=>{
+    const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+   }));
+   assert.ok(layout.length===4&&layout.every(Boolean),"Les quatre cadrans restent visibles et tactiles");
+   assert.equal(await page.$eval(note,e=>e.scrollWidth<=e.clientWidth+1),true,"Relevé sans débordement horizontal");
    await page.screenshot({path:resolve(out,`releve-surface-${width}x${height}.png`)});
+   const bottom=note+' [data-bed-layer="2"]';
+   const layerButtons=await page.$$eval(note+' [data-bed-layer]',els=>els.map(e=>({height:e.getBoundingClientRect().height,measured:e.dataset.measured})));
+   assert.equal(layerButtons.length,3);assert.ok(layerButtons.every(e=>e.height>=44));
+   await page.$eval(bottom,e=>e.scrollIntoView({block:"nearest"}));
+   await press(bottom);
+   await page.waitForFunction(sel=>document.querySelector(sel)?.textContent==="Couche : Fond",{},note+" header strong");
+   assert.equal(await page.$eval(bottom,e=>e.getAttribute("aria-pressed")),"true");
+   assert.equal(await page.$$eval(note+' [data-bed-layer][aria-pressed=true]',els=>els.length),1);
+   await page.focus(note+' [data-bed-layer="1"]');await page.keyboard.press("Enter");
+   await page.waitForFunction(sel=>document.querySelector(sel)?.textContent==="Couche : Milieu",{},note+" header strong");
+   assert.equal(await page.evaluate(()=>window.__mediumWrites),0);
+   await page.screenshot({path:resolve(out,`releve-milieu-${width}x${height}.png`)});
    const camera=await page.evaluate(()=>window.__soilMatrix);
    if(width===320){
     const scrolled=await page.$eval(note,el=>{
@@ -261,16 +293,22 @@ try{
    page.on("pageerror",error=>errors.push(error.message));
    await page.setViewport({width,height,hasTouch:true,isMobile:true});
    await page.evaluateOnNewDocument(()=>{
-    const paint=CanvasRenderingContext2D.prototype.fillRect;
+    const paint=CanvasRenderingContext2D.prototype.fillRect,transform=CanvasRenderingContext2D.prototype.setTransform;
+    const painted=new WeakSet();
     window.bedFrameTimes=[];window.wetPaint=[];window.plantPaint=new Set();
+    CanvasRenderingContext2D.prototype.setTransform=function(...args){
+     if(painted.delete(this))window.__placementMatrix=args;
+     return transform.apply(this,args);
+    };
     const draw=CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage=function(asset,...args){
      if(asset instanceof HTMLImageElement&&asset.src.includes("/bed-companions/"))window.plantPaint.add(new URL(asset.src).pathname.split("/").at(-1));
      return draw.call(this,asset,...args);
     };
     CanvasRenderingContext2D.prototype.fillRect=function(...args){
-     if(this.canvas.matches('dialog[data-bed-ecosystem] canvas')&&this.fillStyle==="#101b15"&&window.bedFrameTimes.length<240)
-      window.bedFrameTimes.push(performance.now());
+     if(this.canvas.matches('dialog[data-bed-ecosystem] canvas')&&this.fillStyle==="#101b15"){
+      painted.add(this);if(window.bedFrameTimes.length<240)window.bedFrameTimes.push(performance.now());
+     }
      if(this.canvas.matches('dialog[data-bed-ecosystem] canvas')&&this.fillStyle==="#8ac4c3")
       window.wetPaint.push(args[1]);
      return paint.apply(this,args);
@@ -308,15 +346,30 @@ try{
    }
    if(placements){
     const footer=async(text)=>{
+     if(text==="Indices"&&await page.$(selector+" [data-bed-command-carousel]")){
+      for(let i=0;i<3&&!await page.$(selector+' [data-bed-command="indices"]');i++)await tap(selector+" [data-bed-command-next]");
+     }
      const buttons=await page.$$(selector+" footer button");
      const idx=await page.$$eval(selector+" footer button",(els,text)=>els.findIndex(e=>e.textContent===text),text);
      assert(idx>=0);await buttons[idx].tap();
     };
     const field=selector+" [data-cutaway-action-panel]";
     const pickWorld=async(x,y)=>{
+     // The Soil jump may refit/zoom the view. Read the actual world transform
+     // rather than assuming the initial camera, which targeted a different cell.
+     await page.waitForFunction(sel=>{
+      const c=document.querySelector(sel),r=c?.getBoundingClientRect();
+      if(!r||!window.__placementMatrix)return false;
+      const frame=JSON.stringify([window.__placementMatrix,r.x,r.y,r.width,r.height,c.width,c.height]);
+      window.__placementStable=window.__placementFrame===frame?(window.__placementStable??0)+1:0;
+      window.__placementFrame=frame;return window.__placementStable>=4;
+     },{},selector+" canvas");
      const xy=await page.$eval(selector+" canvas",(c,p)=>{
-      const r=c.getBoundingClientRect(),s=Math.min(r.width/1000,r.height/520);
-      return [r.left+r.width/2+(p.x-500)*s,r.top+r.height/2+(p.y-260)*s];
+      const r=c.getBoundingClientRect(),[a,,,d,e,f]=window.__placementMatrix;
+      const xy=[r.left+(a*p.x+e)*r.width/c.width,r.top+(d*p.y+f)*r.height/c.height];
+      const hit=document.elementFromPoint(...xy);
+      if(hit!==c)throw new Error("Point de placement masqué par "+hit?.outerHTML.slice(0,200));
+      return xy;
      },{x,y});
      await page.touchscreen.tap(...xy);
     };
@@ -364,16 +417,30 @@ try{
     const worm=await page.evaluate(()=>window.__bedOrders[1]);
     assert.equal(worm.action,"bed-worms");assert.equal(worm.guild,"endogeic");
     assert(Math.abs(worm.placement.x-606)<=4);assert.equal(worm.placement.layer,1);assert(Math.abs(worm.placement.y-415)<=8);
-    await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes("introduits dans le bac"),{},field);
+    // Current UI confirms the exact family and distinguishes introduction
+    // from its first measured population. Check the persisted family state too.
+    await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes("Endogés : ajout confirmé"),{},field);
+    await page.waitForFunction(sel=>document.querySelector(sel+' [data-worm-guild="endogeic"]')?.textContent.includes("Colonie installée · premier relevé en attente"),{},field);
+    assert.equal(await page.$(field+' [data-worm-guild="endogeic"] [data-bed-worms]'),null);
+    await tap(field+' [data-menu-back]');
+    await page.waitForSelector(field,{hidden:true});
     await footer("Indices");
+    await tap(selector+" [data-bed-soil-details] summary");
     assert.match(await page.$eval(selector+" [data-bed-release-sites]",e=>e.textContent),/Endogés.*Milieu.*61 %/i);
     assert.equal(await page.$eval(selector,d=>d.open),true);
     await page.screenshot({path:resolve(out,`depot-direct-${width}x${height}.png`)});
-    await tap(selector+" header button:last-child");
+    const exit=await page.waitForFunction(sel=>Array.from(document.querySelectorAll(sel+' header [data-bed-playback-actions] button')).find(e=>e.textContent.trim()==="Fermer ×"),{},selector);
+    await exit.asElement().tap();
     await page.waitForSelector(selector,{hidden:true});
-    await tap('[data-living-bed="starter"] [data-bed-ecosystem-open]');
+    const reopen='[data-living-bed="starter"] [data-bed-ecosystem-open]';
+    await page.waitForFunction(sel=>{
+      const e=document.querySelector(sel),r=e?.getBoundingClientRect();
+      return !!e&&!e.disabled&&r.width>0&&r.height>0&&document.activeElement===e;
+    },{},reopen);
+    await tap(reopen);
     const overlayAlreadyOpen=await page.$$eval(selector+" footer button",buttons=>buttons.find(b=>b.textContent==="Indices")?.getAttribute("aria-pressed")==="true");
     if(!overlayAlreadyOpen)await footer("Indices");
+    await tap(selector+" [data-bed-soil-details] summary");
     await page.waitForSelector(selector+" [data-bed-release-sites]",{visible:true});
     assert.match(await page.$eval(selector+" [data-bed-release-sites]",e=>e.textContent),/Endogés.*Milieu.*61 %/i);
     assert.equal(await page.evaluate(()=>window.__bedOrders.length),2);
@@ -743,7 +810,7 @@ try{
     await indices.asElement().tap();
     const profile=await page.$eval(coupe+" [data-bed-water-profile]",e=>e.textContent);
     ["Surface","Milieu","Fond"].forEach((label,i)=>assert.match(profile,new RegExp(label+" "+read.pockets.water[i])));
-    paired.push(await page.$eval(coupe+' aside[aria-label="Indices du sol"] p:nth-of-type(2)',el=>el.textContent.split(" · ")[0]));
+    paired.push(await page.$eval(coupe+' aside[aria-label="Indices du sol"] [aria-label="Humidité par profondeur"] p:first-of-type',el=>el.textContent.split(" · ")[0]));
     await page.screenshot({path:resolve(out,`refuges-${width}x${height}-${id}.png`)});
     await tap(coupe+" header button:last-child");
     await tap(m+' button[aria-label="Fermer"]');

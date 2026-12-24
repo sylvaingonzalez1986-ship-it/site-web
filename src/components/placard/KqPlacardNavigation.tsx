@@ -140,7 +140,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   const directory = (mobile = false) => <div className={styles.directoryBody}>
     <nav aria-label={mobile ? "Toutes les activités de Kanab Quest" : "Navigation de Kanab Quest"}>
       {destination("hub")}
-      {activityGroups.map(group => <div className={styles.navGroup} role="group" aria-label={group.label} key={group.label}>
+      {activityGroups.map(group => <div className={styles.navGroup} data-kq-palette="choices" role="group" aria-label={group.label} key={group.label}>
         <p className={styles.navGroupLabel}>{group.label}</p>
         {group.keys.filter(key => (key !== "arena" || !localNavigation) && (!unifiedWarehouse || key !== "game")).map(key => destination(key))}
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
@@ -172,7 +172,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
         {directory()}
         <div className={styles.navFooter}>{arenaLink()}</div>
       </aside>
-      <nav className={styles.mobileNav} aria-label="Accès rapides de Kanab Quest">
+      <nav className={styles.mobileNav} data-kq-palette="choices" aria-label="Accès rapides de Kanab Quest">
         {mobileKeys.map(key => destination(unifiedWarehouse && key === "game" ? "workshop" : key, true))}{menuTrigger(true)}{arenaLink(true)}
       </nav>
     </>}

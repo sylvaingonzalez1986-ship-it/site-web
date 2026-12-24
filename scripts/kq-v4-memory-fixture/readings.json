@@ -1,0 +1,1585 @@
+{
+  "neuf": {
+    "mix": null,
+    "area": 1,
+    "mulch": null,
+    "worms": false,
+    "cycles": 0,
+    "careDue": false,
+    "covered": false,
+    "reserve": 3,
+    "colonies": {
+      "worms": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": false,
+      "wormGuilds": {
+        "anecic": false,
+        "epigeic": false,
+        "endogeic": false
+      },
+      "canRelocate": false,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": null,
+        "breakdownUntil": null
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "absent",
+        "epigeic": "absent",
+        "endogeic": "absent",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 0,
+      "tracking": false,
+      "available": 0,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 1,
+    "timeline": {
+      "events": []
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 0,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": null,
+      "returned": {
+        "k": 0,
+        "n": 0,
+        "p": 0
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "vers": {
+    "mix": null,
+    "area": 1,
+    "mulch": null,
+    "worms": true,
+    "cycles": 0,
+    "careDue": false,
+    "covered": false,
+    "reserve": 3,
+    "colonies": {
+      "worms": {
+        "points": 3,
+        "status": "excess",
+        "capacity": 1
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": true,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": true,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": null,
+        "breakdownUntil": null
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "introduced",
+        "epigeic": "introduced",
+        "endogeic": "introduced",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 0,
+      "tracking": false,
+      "available": 0,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 4,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        }
+      ],
+      "checkpoint": {
+        "at": "2026-12-24T01:18:35.425+01:00"
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 0,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": null,
+      "returned": {
+        "k": 0,
+        "n": 0,
+        "p": 0
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "semis": {
+    "mix": null,
+    "area": 1,
+    "mulch": null,
+    "worms": true,
+    "cycles": 0,
+    "careDue": false,
+    "covered": false,
+    "reserve": 3,
+    "colonies": {
+      "worms": {
+        "points": 3,
+        "status": "excess",
+        "capacity": 1
+      },
+      "habitat": {
+        "air": 0,
+        "dry": 0,
+        "water": 70,
+        "active": true,
+        "airNow": false,
+        "dryNow": false,
+        "pockets": null,
+        "samples": 0,
+        "airIndex": 42,
+        "balanced": 0,
+        "mycelium": null,
+        "pressure": "none",
+        "wormLife": null,
+        "galleries": {
+          "mid": 0,
+          "top": 0,
+          "deep": 0
+        },
+        "structure": 50,
+        "waterExact": 70,
+        "pocketWater": null,
+        "restSamples": null,
+        "wormAirBonus": 0,
+        "arthropodLife": null,
+        "restWateredAt": null,
+        "restWaterMinutes": null
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": true,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": true,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": null,
+        "breakdownUntil": null
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "introduced",
+        "epigeic": "introduced",
+        "endogeic": "introduced",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 0,
+      "tracking": false,
+      "available": 0,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 5,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "sow",
+          "water": 70
+        }
+      ],
+      "checkpoint": {
+        "at": "2026-12-24T01:18:35.425+01:00",
+        "water": 70
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 0,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": null,
+      "returned": {
+        "k": 0,
+        "n": 0,
+        "p": 0
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "coupe": {
+    "mix": null,
+    "area": 1,
+    "mulch": {
+      "code": "leaves",
+      "since": "2026-12-24T01:18:35.425+01:00",
+      "until": "2026-12-26T17:18:35.425+01:00",
+      "active": false
+    },
+    "worms": true,
+    "cycles": 0,
+    "careDue": false,
+    "covered": false,
+    "reserve": 3,
+    "colonies": {
+      "worms": {
+        "points": 1,
+        "status": "low",
+        "capacity": 1
+      },
+      "habitat": {
+        "air": 0,
+        "dry": 0,
+        "water": 46,
+        "active": false,
+        "airNow": false,
+        "dryNow": false,
+        "pockets": {
+          "water": [
+            48,
+            46,
+            44
+          ],
+          "worms": [
+            2,
+            2,
+            2
+          ],
+          "woodlice": [
+            0,
+            0,
+            0
+          ],
+          "wormLayers": {
+            "anecic": [
+              0,
+              0,
+              2
+            ],
+            "epigeic": [
+              2,
+              0,
+              0
+            ],
+            "endogeic": [
+              0,
+              2,
+              0
+            ]
+          },
+          "springtails": [
+            0,
+            0,
+            0
+          ]
+        },
+        "samples": 77,
+        "airIndex": 54,
+        "balanced": 2,
+        "mycelium": [
+          0,
+          0,
+          0
+        ],
+        "pressure": "none",
+        "wormLife": {
+          "anecic": {
+            "births": 0,
+            "deaths": 0,
+            "serial": 2,
+            "animals": [
+              {
+                "id": 1,
+                "age": 101,
+                "layer": 2,
+                "stage": "adult",
+                "health": 37
+              },
+              {
+                "id": 2,
+                "age": 106,
+                "layer": 2,
+                "stage": "adult",
+                "health": 37
+              }
+            ],
+            "cooldown": 0
+          },
+          "epigeic": {
+            "births": 0,
+            "deaths": 0,
+            "serial": 2,
+            "animals": [
+              {
+                "id": 1,
+                "age": 93,
+                "layer": 0,
+                "stage": "adult",
+                "health": 37
+              },
+              {
+                "id": 2,
+                "age": 98,
+                "layer": 0,
+                "stage": "adult",
+                "health": 37
+              }
+            ],
+            "cooldown": 0
+          },
+          "endogeic": {
+            "births": 0,
+            "deaths": 0,
+            "serial": 2,
+            "animals": [
+              {
+                "id": 1,
+                "age": 97,
+                "layer": 1,
+                "stage": "adult",
+                "health": 100
+              },
+              {
+                "id": 2,
+                "age": 102,
+                "layer": 1,
+                "stage": "adult",
+                "health": 100
+              }
+            ],
+            "cooldown": 0
+          }
+        },
+        "galleries": {
+          "mid": 24,
+          "top": 12,
+          "deep": 12
+        },
+        "structure": 50,
+        "waterExact": 46,
+        "pocketWater": 46,
+        "restSamples": 0,
+        "wormAirBonus": null,
+        "arthropodLife": null,
+        "restWateredAt": null,
+        "restWaterMinutes": 30
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": false,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": false,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": "fungi",
+        "breakdownUntil": "2026-12-26T04:30:35.425+01:00"
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "tracked",
+        "epigeic": "tracked",
+        "endogeic": "tracked",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 6,
+      "tracking": true,
+      "available": 6,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 6,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "sow",
+          "water": 70
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "mulch",
+          "water": 70,
+          "detail": "leaves"
+        },
+        {
+          "at": "2026-12-30T11:18:35.425+01:00",
+          "from": "2026-12-24T03:18:35.425+01:00",
+          "kind": "water",
+          "count": 78,
+          "water": 69,
+          "worms": 6,
+          "detail": "crop"
+        },
+        {
+          "at": "2026-12-30T11:58:35.425+01:00",
+          "kind": "close",
+          "water": 46,
+          "worms": 6
+        }
+      ],
+      "checkpoint": {
+        "at": "2026-12-30T11:58:35.425+01:00",
+        "water": 46,
+        "worms": 6
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 2,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": {
+        "reactive": true,
+        "released": {
+          "k": 7,
+          "n": 6,
+          "p": 3
+        },
+        "remaining": {
+          "k": 0,
+          "n": 0,
+          "p": 0
+        },
+        "decomposedPercent": 100
+      },
+      "returned": {
+        "k": 7,
+        "n": 6,
+        "p": 3
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "repos": {
+    "mix": null,
+    "area": 1,
+    "mulch": {
+      "code": "leaves",
+      "since": "2026-12-24T01:18:35.425+01:00",
+      "until": "2026-12-26T17:18:35.425+01:00",
+      "active": false
+    },
+    "worms": true,
+    "cycles": 1,
+    "careDue": true,
+    "covered": false,
+    "reserve": 2,
+    "colonies": {
+      "worms": {
+        "points": 1,
+        "status": "low",
+        "capacity": 1
+      },
+      "habitat": {
+        "air": 0,
+        "dry": 0,
+        "water": 46,
+        "active": false,
+        "airNow": false,
+        "dryNow": false,
+        "pockets": {
+          "water": [
+            48,
+            46,
+            44
+          ],
+          "worms": [
+            2,
+            2,
+            2
+          ],
+          "woodlice": [
+            0,
+            0,
+            0
+          ],
+          "wormLayers": {
+            "anecic": [
+              0,
+              0,
+              2
+            ],
+            "epigeic": [
+              2,
+              0,
+              0
+            ],
+            "endogeic": [
+              0,
+              2,
+              0
+            ]
+          },
+          "springtails": [
+            0,
+            0,
+            0
+          ]
+        },
+        "samples": 77,
+        "airIndex": 54,
+        "balanced": 2,
+        "mycelium": [
+          0,
+          0,
+          0
+        ],
+        "pressure": "none",
+        "wormLife": {
+          "anecic": {
+            "births": 0,
+            "deaths": 0,
+            "serial": 2,
+            "animals": [
+              {
+                "id": 1,
+                "age": 101,
+                "layer": 2,
+                "stage": "adult",
+                "health": 37
+              },
+              {
+                "id": 2,
+                "age": 106,
+                "layer": 2,
+                "stage": "adult",
+                "health": 37
+              }
+            ],
+            "cooldown": 0
+          },
+          "epigeic": {
+            "births": 0,
+            "deaths": 0,
+            "serial": 2,
+            "animals": [
+              {
+                "id": 1,
+                "age": 93,
+                "layer": 0,
+                "stage": "adult",
+                "health": 37
+              },
+              {
+                "id": 2,
+                "age": 98,
+                "layer": 0,
+                "stage": "adult",
+                "health": 37
+              }
+            ],
+            "cooldown": 0
+          },
+          "endogeic": {
+            "births": 0,
+            "deaths": 0,
+            "serial": 2,
+            "animals": [
+              {
+                "id": 1,
+                "age": 97,
+                "layer": 1,
+                "stage": "adult",
+                "health": 100
+              },
+              {
+                "id": 2,
+                "age": 102,
+                "layer": 1,
+                "stage": "adult",
+                "health": 100
+              }
+            ],
+            "cooldown": 0
+          }
+        },
+        "galleries": {
+          "mid": 24,
+          "top": 12,
+          "deep": 12
+        },
+        "structure": 50,
+        "waterExact": 46,
+        "pocketWater": 46,
+        "restSamples": 0,
+        "wormAirBonus": null,
+        "arthropodLife": null,
+        "restWateredAt": null,
+        "restWaterMinutes": 30
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": false,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": false,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": "fungi",
+        "breakdownUntil": "2026-12-26T04:30:35.425+01:00"
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "tracked",
+        "epigeic": "tracked",
+        "endogeic": "tracked",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 6,
+      "tracking": true,
+      "available": 6,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 7,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "sow",
+          "water": 70
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "mulch",
+          "water": 70,
+          "detail": "leaves"
+        },
+        {
+          "at": "2026-12-30T11:18:35.425+01:00",
+          "from": "2026-12-24T03:18:35.425+01:00",
+          "kind": "water",
+          "count": 78,
+          "water": 69,
+          "worms": 6,
+          "detail": "crop"
+        },
+        {
+          "at": "2026-12-30T11:58:35.425+01:00",
+          "kind": "close",
+          "water": 46,
+          "worms": 6
+        }
+      ],
+      "checkpoint": {
+        "at": "2026-12-30T11:58:35.425+01:00",
+        "water": 46,
+        "worms": 6
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 2,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": {
+        "reactive": true,
+        "released": {
+          "k": 7,
+          "n": 6,
+          "p": 3
+        },
+        "remaining": {
+          "k": 0,
+          "n": 0,
+          "p": 0
+        },
+        "decomposedPercent": 100
+      },
+      "returned": {
+        "k": 7,
+        "n": 6,
+        "p": 3
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "absence": {
+    "mix": null,
+    "area": 1,
+    "mulch": {
+      "code": "leaves",
+      "since": "2026-12-24T01:18:35.425+01:00",
+      "until": "2026-12-26T17:18:35.425+01:00",
+      "active": false
+    },
+    "worms": true,
+    "cycles": 1,
+    "careDue": true,
+    "covered": false,
+    "reserve": 2,
+    "colonies": {
+      "worms": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "habitat": {
+        "air": 0,
+        "dry": 0,
+        "water": 0,
+        "active": false,
+        "airNow": false,
+        "dryNow": true,
+        "pockets": {
+          "water": [
+            0,
+            0,
+            0
+          ],
+          "worms": [
+            0,
+            0,
+            0
+          ],
+          "woodlice": [
+            0,
+            0,
+            0
+          ],
+          "wormLayers": {
+            "anecic": [
+              0,
+              0,
+              0
+            ],
+            "epigeic": [
+              0,
+              0,
+              0
+            ],
+            "endogeic": [
+              0,
+              0,
+              0
+            ]
+          },
+          "springtails": [
+            0,
+            0,
+            0
+          ]
+        },
+        "samples": 77,
+        "airIndex": 50,
+        "balanced": 2,
+        "mycelium": [
+          0,
+          0,
+          0
+        ],
+        "pressure": "dry",
+        "wormLife": {
+          "anecic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          },
+          "epigeic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          },
+          "endogeic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          }
+        },
+        "galleries": {
+          "mid": 0,
+          "top": 0,
+          "deep": 0
+        },
+        "structure": 50,
+        "waterExact": 0,
+        "pocketWater": 0,
+        "restSamples": 160,
+        "wormAirBonus": null,
+        "arthropodLife": null,
+        "restWateredAt": null,
+        "restWaterMinutes": 30
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": false,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": false,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": "fungi",
+        "breakdownUntil": "2026-12-26T04:30:35.425+01:00"
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "extinct",
+        "epigeic": "extinct",
+        "endogeic": "extinct",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 6,
+      "tracking": true,
+      "available": 6,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 7,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "sow",
+          "water": 70
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "mulch",
+          "water": 70,
+          "detail": "leaves"
+        },
+        {
+          "at": "2026-12-30T11:18:35.425+01:00",
+          "from": "2026-12-24T03:18:35.425+01:00",
+          "kind": "water",
+          "count": 78,
+          "water": 69,
+          "worms": 6,
+          "detail": "crop"
+        },
+        {
+          "at": "2026-12-30T11:58:35.425+01:00",
+          "kind": "close",
+          "water": 46,
+          "worms": 6
+        }
+      ],
+      "checkpoint": {
+        "at": "2026-12-30T11:58:35.425+01:00",
+        "water": 46,
+        "worms": 6
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 2,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": {
+        "reactive": true,
+        "released": {
+          "k": 7,
+          "n": 6,
+          "p": 3
+        },
+        "remaining": {
+          "k": 0,
+          "n": 0,
+          "p": 0
+        },
+        "decomposedPercent": 100
+      },
+      "returned": {
+        "k": 7,
+        "n": 6,
+        "p": 3
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "arrose": {
+    "mix": null,
+    "area": 1,
+    "mulch": {
+      "code": "leaves",
+      "since": "2026-12-24T01:18:35.425+01:00",
+      "until": "2026-12-26T17:18:35.425+01:00",
+      "active": false
+    },
+    "worms": true,
+    "cycles": 1,
+    "careDue": true,
+    "covered": false,
+    "reserve": 2,
+    "colonies": {
+      "worms": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "habitat": {
+        "air": 0,
+        "dry": 0,
+        "water": 24,
+        "active": false,
+        "airNow": false,
+        "dryNow": true,
+        "pockets": {
+          "water": [
+            69,
+            2,
+            1
+          ],
+          "worms": [
+            0,
+            0,
+            0
+          ],
+          "woodlice": [
+            0,
+            0,
+            0
+          ],
+          "wormLayers": {
+            "anecic": [
+              0,
+              0,
+              0
+            ],
+            "epigeic": [
+              0,
+              0,
+              0
+            ],
+            "endogeic": [
+              0,
+              0,
+              0
+            ]
+          },
+          "springtails": [
+            0,
+            0,
+            0
+          ]
+        },
+        "samples": 77,
+        "airIndex": 50,
+        "balanced": 2,
+        "mycelium": [
+          0,
+          0,
+          0
+        ],
+        "pressure": "dry",
+        "wormLife": {
+          "anecic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          },
+          "epigeic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          },
+          "endogeic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          }
+        },
+        "galleries": {
+          "mid": 0,
+          "top": 0,
+          "deep": 0
+        },
+        "structure": 50,
+        "waterExact": 24,
+        "pocketWater": 24,
+        "restSamples": 160,
+        "wormAirBonus": null,
+        "arthropodLife": null,
+        "restWateredAt": "2027-01-12T19:58:35.425+01:00",
+        "restWaterMinutes": 30
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": false,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": false,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": "fungi",
+        "breakdownUntil": "2026-12-26T04:30:35.425+01:00"
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "extinct",
+        "epigeic": "extinct",
+        "endogeic": "extinct",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 6,
+      "tracking": true,
+      "available": 6,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 8,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "sow",
+          "water": 70
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "mulch",
+          "water": 70,
+          "detail": "leaves"
+        },
+        {
+          "at": "2026-12-30T11:18:35.425+01:00",
+          "from": "2026-12-24T03:18:35.425+01:00",
+          "kind": "water",
+          "count": 78,
+          "water": 69,
+          "worms": 6,
+          "detail": "crop"
+        },
+        {
+          "at": "2026-12-30T11:58:35.425+01:00",
+          "kind": "close",
+          "water": 46,
+          "worms": 6
+        },
+        {
+          "at": "2027-01-12T19:58:35.425+01:00",
+          "kind": "water",
+          "water": 24,
+          "worms": 0,
+          "detail": "rest"
+        }
+      ],
+      "checkpoint": {
+        "at": "2027-01-12T19:58:35.425+01:00",
+        "water": 24,
+        "worms": 0
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 2,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": {
+        "reactive": true,
+        "released": {
+          "k": 7,
+          "n": 6,
+          "p": 3
+        },
+        "remaining": {
+          "k": 0,
+          "n": 0,
+          "p": 0
+        },
+        "decomposedPercent": 100
+      },
+      "returned": {
+        "k": 7,
+        "n": 6,
+        "p": 3
+      }
+    },
+    "wormHabitatReady": false
+  },
+  "reprise": {
+    "mix": null,
+    "area": 1,
+    "mulch": {
+      "code": "leaves",
+      "since": "2026-12-24T01:18:35.425+01:00",
+      "until": "2026-12-26T17:18:35.425+01:00",
+      "active": false
+    },
+    "worms": true,
+    "cycles": 1,
+    "careDue": false,
+    "covered": false,
+    "reserve": 2,
+    "colonies": {
+      "worms": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "habitat": {
+        "air": 0,
+        "dry": 0,
+        "water": 70,
+        "active": true,
+        "airNow": false,
+        "dryNow": false,
+        "pockets": {
+          "water": [
+            69,
+            2,
+            1
+          ],
+          "worms": [
+            0,
+            0,
+            0
+          ],
+          "woodlice": [
+            0,
+            0,
+            0
+          ],
+          "wormLayers": {
+            "anecic": [
+              0,
+              0,
+              0
+            ],
+            "epigeic": [
+              0,
+              0,
+              0
+            ],
+            "endogeic": [
+              0,
+              0,
+              0
+            ]
+          },
+          "springtails": [
+            0,
+            0,
+            0
+          ]
+        },
+        "samples": 0,
+        "airIndex": 42,
+        "balanced": 0,
+        "mycelium": [
+          0,
+          0,
+          0
+        ],
+        "pressure": "dry",
+        "wormLife": {
+          "anecic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          },
+          "epigeic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          },
+          "endogeic": {
+            "births": 0,
+            "deaths": 2,
+            "serial": 2,
+            "animals": [],
+            "cooldown": 0
+          }
+        },
+        "galleries": {
+          "mid": 0,
+          "top": 0,
+          "deep": 0
+        },
+        "structure": 50,
+        "waterExact": 70,
+        "pocketWater": null,
+        "restSamples": null,
+        "wormAirBonus": 0,
+        "arthropodLife": null,
+        "restWateredAt": null,
+        "restWaterMinutes": null
+      },
+      "woodlice": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "mulchFast": false,
+      "wormGuilds": {
+        "anecic": true,
+        "epigeic": true,
+        "endogeic": true
+      },
+      "canRelocate": false,
+      "decomposers": {
+        "fungi": "absent",
+        "canIntroduce": false,
+        "breakdownMode": "fungi",
+        "breakdownUntil": "2026-12-26T04:30:35.425+01:00"
+      },
+      "fastCompost": false,
+      "observation": {
+        "anecic": "extinct",
+        "epigeic": "extinct",
+        "endogeic": "extinct",
+        "woodlice": "absent",
+        "springtails": "absent"
+      },
+      "springtails": {
+        "points": 0,
+        "status": "absent",
+        "capacity": 1
+      },
+      "recycleSteady": false
+    },
+    "nitrogen": {
+      "absorbed": 0,
+      "released": 6,
+      "tracking": true,
+      "available": 6,
+      "lastSaved": false,
+      "threshold": 12
+    },
+    "revision": 10,
+    "timeline": {
+      "events": [
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "epigeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "endogeic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "introduce",
+          "detail": "anecic"
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "sow",
+          "water": 70
+        },
+        {
+          "at": "2026-12-24T01:18:35.425+01:00",
+          "kind": "mulch",
+          "water": 70,
+          "detail": "leaves"
+        },
+        {
+          "at": "2026-12-30T11:18:35.425+01:00",
+          "from": "2026-12-24T03:18:35.425+01:00",
+          "kind": "water",
+          "count": 78,
+          "water": 69,
+          "worms": 6,
+          "detail": "crop"
+        },
+        {
+          "at": "2026-12-30T11:58:35.425+01:00",
+          "kind": "close",
+          "water": 46,
+          "worms": 6
+        },
+        {
+          "at": "2027-01-12T19:58:35.425+01:00",
+          "kind": "water",
+          "water": 24,
+          "worms": 0,
+          "detail": "rest"
+        },
+        {
+          "at": "2027-01-12T19:58:35.425+01:00",
+          "kind": "sow",
+          "water": 70,
+          "worms": 0
+        }
+      ],
+      "checkpoint": {
+        "at": "2027-01-12T19:58:35.425+01:00",
+        "water": 70,
+        "worms": 0
+      }
+    },
+    "volumeMl": 250000,
+    "feedCredit": null,
+    "feedSource": null,
+    "feedReadyAt": null,
+    "mulchMatter": 2,
+    "springtails": false,
+    "residueUnits": 0,
+    "mulchNutrients": {
+      "layer": {
+        "reactive": true,
+        "released": {
+          "k": 7,
+          "n": 6,
+          "p": 3
+        },
+        "remaining": {
+          "k": 0,
+          "n": 0,
+          "p": 0
+        },
+        "decomposedPercent": 100
+      },
+      "returned": {
+        "k": 7,
+        "n": 6,
+        "p": 3
+      }
+    },
+    "wormHabitatReady": false
+  }
+}

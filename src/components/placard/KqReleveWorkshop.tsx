@@ -89,7 +89,7 @@ export function KqReleveWorkshop({ onComplete }: { onComplete?: () => void }) {
   const otherVisit = () => setNotice('Cette activité possède sa propre rencontre dans le quartier.');
   const openCatalog = (code?: string) => { setEquipmentCode(code ?? 'SIFT-TRAY'); setPlace('catalog'); };
   return <KqTutorialApiProvider api={api}><div ref={workspace} className={styles.visit} data-releve-workshop={guidePhase} data-releve-workshop-place={place} onClickCapture={localLink} onAuxClickCapture={localLink}>
-    <nav className={styles.toolbar} aria-label="Parcours de l’essai d’atelier">
+    <nav className={styles.toolbar} data-kq-palette="choices" aria-label="Parcours de l’essai d’atelier">
       <button type="button" data-releve-guide="workshop-counter" aria-pressed={place === 'counter'} onClick={() => setPlace('counter')}>Transformer le lot</button>
       <button type="button" data-releve-guide="workshop-maintenance" aria-pressed={place === 'machines'} onClick={() => { setEquipmentCode('SIFT-TRAY'); setPlace('machines'); }}>Mes machines</button>
       {progress.processing ? <button type="button" data-releve-guide="workshop-finish" disabled={busy} onClick={() => void finishProcessing()}><Clock3 size={19} aria-hidden="true" />Avancer jusqu’à la fin · {remainingMinutes} min</button> : null}

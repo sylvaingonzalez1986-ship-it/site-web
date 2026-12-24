@@ -79,7 +79,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
   </div>;
   return <div className={styles.school} data-school>
     <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>{section === 'home' ? 'École' : section === 'learn' ? 'Encyclopédie du chanvre' : section === 'ranking' ? 'Archives du QuizShow' : 'Tournoi du chanvre'}</span>
-    {section !== 'home' ? <nav className={styles.tabs} aria-label="Les espaces de l’École">
+    {section !== 'home' ? <nav className={styles.tabs} data-kq-palette="choices" aria-label="Les espaces de l’École">
       {!hasHallReturn ? <button type="button" className={styles.hallReturn} onClick={() => navigate('home')} data-school-home-return><ArrowLeft size={16} aria-hidden/>La salle</button> : null}
       {schoolDestinations.map(({ id, title, icon: Icon }) => id === section
         ? <span key={id} className={retro.sectionSign} data-school-nav-section={id} aria-current="page"><Icon size={17} aria-hidden/>{title}</span>

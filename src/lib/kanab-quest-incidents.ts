@@ -1,7 +1,8 @@
 import {kqPbiDemand,kqPbiPerCharge} from "./kq-pbi-population";
-import { KQ_PBI_CYCLE_V2, advanceKqPbiRation, canKqPbiRelay, KQ_PBI_RELAY_PRESSURE, endKqPbiAtHarvest, isKqPbiCohort, kqPbiReleaseReceipt, MAX_KQ_PBI_COHORTS, needsKqPbiRation, recordKqPbiCohort, type KqPbiCohort } from "./kq-pbi-cohort";
+import { isKqPbiPursuitDay, KQ_PBI_PURSUIT, KQ_PBI_CYCLE_V2, advanceKqPbiRation, canKqPbiRelay, KQ_PBI_RELAY_PRESSURE, endKqPbiAtHarvest, isKqPbiCohort, kqPbiReleaseReceipt, MAX_KQ_PBI_COHORTS, needsKqPbiRation, recordKqPbiCohort, type KqPbiCohort } from "./kq-pbi-cohort";
 import { KQ_TERRALBA_EFFECTS } from "./kq-terralba-effects";
 import { getKqLivingInterventionDelay } from "./kanab-quest-incident-delays";
+import {isKqIncidentCalendarV2,type KqIncidentCalendarV2} from "./kq-incident-calendar-v2";
 import type { KqCareSector } from "./kanab-quest-care-spatial";
 
 /**
@@ -58,6 +59,7 @@ export type KqIncidentState = {
    * not a prey census. Only a different outbreak can open another pool. */
   preyV1?: {focusId:string; initial:number; remaining:number}[];
   basilArrival?: {day:number;at:string;blocked?:true};
+  calendarV2?: KqIncidentCalendarV2;
 };
 export const KQ_INCIDENT_RULES = rules;
 export const KQ_INCIDENT_BALANCE = {
@@ -148,6 +150,10 @@ export function isKqIncidentState(value: unknown): value is KqIncidentState {
       || (value.basilArrival.blocked !== undefined && (value.basilArrival.blocked !== true
         || Number(value.basilArrival.day)>Number(value.day)))))
     || (value.seedKey !== undefined && !inRange(value.seedKey, 0, 0xffffffff))
+    || (value.calendarV2 !== undefined && (value.soilSchedule !== true || value.nutritionNeedsEvidence !== true
+      || !isKqIncidentCalendarV2(value.calendarV2,value.seedKey)
+      || Number(value.day)<value.calendarV2.startDay
+      || (value.calendarV2.arrivals.find(a=>a.cause==="APHIDS")?.day !== (objectRecord(value.basilArrival)?value.basilArrival.day:undefined))))
     || (value.recapFrom !== undefined && !inRange(value.recapFrom, 1, Number(value.day) - 2))
     || !Array.isArray(value.interventions) || value.incidents.length > B.maxIncidents
     || (value.unfocusedInterventions !== undefined && !Array.isArray(value.unfocusedInterventions))
@@ -229,16 +235,17 @@ export function createKqIncidentState(day: number): KqIncidentState {
   if (!dayIsValid(day)) throw new Error("Jour de culture invalide.");
   return { version: 1, day, incidents: [], interventions: [], lastGeneratedId: 0 };
 }
-function newIncident(id: string, zoneId: string, cause: KqIncidentCause, day: number, sourceId?: string, pestSpecies?: KqIncident["pestSpecies"]): KqIncident {
-  return { id, zoneId, cause, appearedDay: day, lastDay: day, ...(sourceId === undefined ? {} : { sourceId }), ...(pestSpecies?{pestSpecies}:{}), pressure: B.startPressure,
+function newIncident(id: string, zoneId: string, cause: KqIncidentCause, day: number, sourceId?: string, pestSpecies?: KqIncident["pestSpecies"],initialPressure?:15|30): KqIncident {
+  return { id, zoneId, cause, appearedDay: day, lastDay: day, ...(sourceId === undefined ? {} : { sourceId }), ...(pestSpecies?{pestSpecies}:{}), pressure: initialPressure??B.startPressure,
     trend: "new", isolationUntil: -1, protectUntil: -1, permanent: { ...zero }, recoverableStress: 0 };
 }
 
-export function seedKqIncident(state: KqIncidentState, input: { id: string; zoneId: string; cause: KqIncidentCause; day: number; pestSpecies?:KqIncident["pestSpecies"] }): KqIncidentState {
+export function seedKqIncident(state: KqIncidentState, input: { id: string; zoneId: string; cause: KqIncidentCause; day: number; pestSpecies?:KqIncident["pestSpecies"];initialPressure?:15|30 }): KqIncidentState {
   if (input.day !== state.day || !hasId(input.id) || !hasId(input.zoneId) || !isKqIncidentCause(input.cause)
+    || (input.initialPressure!==undefined&&input.initialPressure!==15&&input.initialPressure!==30)
     || (input.pestSpecies && input.cause!=="APHIDS") || state.incidents.length >= B.maxIncidents
     || state.incidents.some(i => i.id === input.id || (i.zoneId === input.zoneId && i.cause === input.cause && i.pressure > 0))) return state;
-  return { ...state, incidents: [...state.incidents, newIncident(input.id, input.zoneId, input.cause, state.day,undefined,input.pestSpecies)] };
+  return { ...state, incidents: [...state.incidents, newIncident(input.id, input.zoneId, input.cause, state.day,undefined,input.pestSpecies,input.initialPressure)] };
 }
 export function queueKqIncidentIntervention(
   state: KqIncidentState,
@@ -336,7 +343,7 @@ export function getKqIncidentZoneImpact(state: KqIncidentState, zoneId: string) 
     ...addLoss(total, i.permanent), recoverableStress: Math.min(B.maxStress, total.recoverableStress + i.recoverableStress),
   }), { ...zero, recoverableStress: 0 });
 }
-function applyDailyUpdate(incident: KqIncident, day: number, interventions: Intervention[], result: Map<string, Intervention["effect"]>, relay: boolean): KqIncident {
+function applyDailyUpdate(incident: KqIncident, day: number, interventions: Intervention[], result: Map<string, Intervention["effect"]>, relay: boolean, pursuit=false): KqIncident {
   const rule = rules[incident.cause];
   const age = day - incident.appearedDay;
   const before = incident.pressure;
@@ -362,7 +369,10 @@ function applyDailyUpdate(incident: KqIncident, day: number, interventions: Inte
     before + (recoveringFromTreatment ? 0 : rule.growth) - reduction + addedPressure));
   // Relay slows a surviving, confirmed focus. It is not a second dose,
   // never clears a focus on its own and never adds to a dose on the same day.
-  const pressure = relay && !recoveringFromTreatment && directPressure>0
+  // Rationed adult pursuit uses yesterday's residual, never the projected
+  // rebound. Recalculate this day from the original focus so loss is booked once.
+  const pressure = pursuit ? Math.max(0,before-KQ_PBI_PURSUIT.reduction)
+    : relay && !recoveringFromTreatment && directPressure>0
     ? Math.max(1,directPressure-KQ_PBI_RELAY_PRESSURE) : directPressure;
   const irreversible = age >= B.dayLossStartsAt && pressure >= B.pressureLossStartsAt;
   const permanent = irreversible ? addLoss(incident.permanent, rule.damage) : incident.permanent;
@@ -436,6 +446,7 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
       }
       const rationed=new Map<KqPbiCohort,number>(),limited=new Set<KqPbiCohort>();
       const newRelay=new Set<string>();
+      const pursued=new Set<string>(),hunters=new Set<KqPbiCohort>();
       for(const [focusId,group] of [...candidates].sort(([a],[b])=>byStableId(a,b))){
         const focus=currentFoci.get(focusId)!;
         const contenders=[...group].sort((a,b)=>a.day-b.day||byStableId(a.receipt,b.receipt));
@@ -455,15 +466,28 @@ export function advanceKqIncidents(state: KqIncidentState, throughDay: number, e
              portions*kqPbiPerCharge(cohort.code)>=kqPbiDemand(cohort,KQ_PBI_CYCLE_V2[cohort.code].young))continue;
           if(servings===0){limited.add(cohort);continue;}
           servings--; pool.remaining--; rationed.set(cohort,portions+1);
-          if(!relayed&&!usedCohorts.has(cohort)&&canKqPbiRelay(cohort,day)
-            &&!due.get(focusId)?.some(j=>actions[j.action]?.strength&&actions[j.action].causes.includes(focus.cause))){
+          if(relayed||usedCohorts.has(cohort)||hunters.has(cohort)||
+             due.get(focusId)?.some(j=>actions[j.action]?.strength&&actions[j.action].causes.includes(focus.cause)))continue;
+          const previous=focusById.get(focusId)!;
+          if(cohort.pursuitVersion===1&&cohort.relayEnabled&&cohort.energy>0&&cohort.population?.parents&&
+             previous.pressure>0&&previous.pressure<=KQ_PBI_PURSUIT.maxPressure&&isKqPbiPursuitDay(cohort.code,cohort.day,day)){
+            pursued.add(focusId);hunters.add(cohort);relayed=true;
+            // Capturing the last prey spends its share without funding another
+            // brood. Other foci can still feed this cohort within its coverage.
+            if(previous.pressure<=KQ_PBI_PURSUIT.reduction){
+              if(portions)rationed.set(cohort,portions);
+              else rationed.delete(cohort);
+              break;
+            }
+          }else if(canKqPbiRelay(cohort,day)){
             newRelay.add(focusId);usedCohorts.add(cohort);relayed=true;
           }
         }
       }
-      if(newRelay.size)continued=continued.map(i=>newRelay.has(i.id)
-        ?applyDailyUpdate(focusById.get(i.id)!,day,due.get(i.id)??[],result,true):i);
-      pbiCohorts=pbiCohorts.map(c=>advanceKqPbiRation(usedCohorts.has(c)?{...c,lastRelayDay:day}:c,day,
+      if(newRelay.size||pursued.size)continued=continued.map(i=>newRelay.has(i.id)||pursued.has(i.id)
+        ?applyDailyUpdate(focusById.get(i.id)!,day,due.get(i.id)??[],result,newRelay.has(i.id),pursued.has(i.id)):i);
+      pbiCohorts=pbiCohorts.map(c=>advanceKqPbiRation(hunters.has(c)?{...c,lastPursuitDay:day}:
+        usedCohorts.has(c)?{...c,lastRelayDay:day}:c,day,
         c.foodBudgetVersion===1?rationed.has(c):legacyFood.has(c),
         limited.has(c)&&!rationed.has(c)||rationed.has(c)&&!!c.population&&
         (rationed.get(c)??0)*kqPbiPerCharge(c.code)<kqPbiDemand(c,KQ_PBI_CYCLE_V2[c.code].young),

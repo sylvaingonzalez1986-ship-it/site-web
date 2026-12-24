@@ -60,7 +60,7 @@ export function KqCultureCarousel({ panels, activeId, onChange, disabled = false
   return <section ref={root} className={styles.carousel} data-culture-carousel aria-label="Parcourir la culture" aria-roledescription={farmObservation ? undefined : "carrousel"}
     onTouchStart={farmObservation ? undefined : startTouch} onTouchEnd={farmObservation ? undefined : endTouch} onTouchCancel={() => { touch.current = null; }}>
     <div data-culture-navigation>
-      <div className={styles.tabs} role="tablist" aria-label="Panneaux de la culture" style={{ "--culture-panel-count": panels.length } as CSSProperties}>
+      <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Panneaux de la culture" style={{ "--culture-panel-count": panels.length } as CSSProperties}>
         {panels.map((panel, index) => <button key={panel.id} type="button" role="tab" id={`${id}-tab-${panel.id}`} aria-controls={`${id}-panel-${panel.id}`}
           aria-selected={index === currentIndex} tabIndex={index === currentIndex ? 0 : -1} disabled={disabled}
           data-culture-tab={panel.id} data-sylvain-target={panel.id === "care" && panel.id !== current.id ? "care" : undefined}

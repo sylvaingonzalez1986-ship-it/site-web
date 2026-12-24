@@ -1,7 +1,7 @@
 import {baseLeaves,branches,type Study} from "../components/placard/kq-four-study";
 import {nodalAttachments,nodalValue} from "../components/placard/kq-plant-nodal";
 import type {KqGameState} from "./kanab-quest-game";
-import {getKqHarvestStudyForResidues} from "./kq-plant-care";
+import {getKqHarvestStudyForResidues,getKqHarvestStudyForRecyclingV3} from "./kq-plant-care";
 
 type Evidence={
   zoneId:string;
@@ -46,13 +46,13 @@ export function previewKqHarvestMagnesium(state:KqGameState,evidence:Evidence) {
 
 /** Only the server uses this transport. SQL reads Mg from the same locked
  * bed as the successful dryer release and strips this candidate. */
-export function kqHarvestMgCandidate(state:KqGameState,pilotFrom:string|undefined){
+export function kqHarvestMgCandidate(state:KqGameState,pilotFrom:string|undefined,v3=false){
   const cutoff=pilotFrom && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(pilotFrom)
     ? Date.parse(pilotFrom) : NaN;
   const planted=Date.parse(state.cultureCycle?.plantedAt??"");
   if(!Number.isFinite(cutoff)||!Number.isFinite(planted)||planted<cutoff)return;
-  const study=getKqHarvestStudyForResidues(state);
+  const study=v3?getKqHarvestStudyForRecyclingV3(state):getKqHarvestStudyForResidues(state);
   if(!study)return;
   const {leaves,structure,flowers}=countTissues(study);
-  return {version:1 as const,leaves,total:leaves+structure+flowers};
+  return {version:v3?2 as const:1 as const,leaves,total:leaves+structure+flowers};
 }

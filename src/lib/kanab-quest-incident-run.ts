@@ -1,11 +1,11 @@
-import {kqPbiReleaseReceipt} from "./kq-pbi-cohort";
+import {isKqBedPbiCode,kqPbiReleaseReceipt} from "./kq-pbi-cohort";
 import {getKqCareSectors} from "./kanab-quest-care-spatial";
 import { getKqBusinessClock } from "./kanab-quest-business";
 import { closeKqIncidentsAtHarvest, getKqIncidentZoneImpact, inspectKqIncident, isKqIncidentState, type KqIncidentState } from "./kanab-quest-incidents";
 import type { KqGameState } from "./kanab-quest-game";
 import type { KqCareSector } from "./kanab-quest-care-spatial";
 
-type Observation = ReturnType<typeof inspectKqIncident> & { sector: KqCareSector | null; awaitingEffect?: boolean; effectDueDay?: number };
+type Observation = ReturnType<typeof inspectKqIncident> & { sector: KqCareSector | null; awaitingEffect?: boolean; effectDueDay?: number; afterRelease?: "watch" | "rising"; intensity?: "limited"|"marked"|"strong" };
 export type KqIncidentView = {
   day: number;
   catchup?: { days: number; newObservations: number };
@@ -104,7 +104,16 @@ export function publicKqIncidentRun(state: KqGameState): KqGameState {
     } } : {}),
     observations: simulation.incidents.slice(-12).map(i => {
       const pending = simulation.interventions.find(action => action.incidentId === i.id && action.effect === "pending");
+      // Relate the warning to the same treated focus. A recent action on a
+      // neighbour, an order, or a zero-pressure focus must not trigger it.
+      const watch = !pending && state.stageIndex < 5 && state.phase !== "complete" && !state.cultureDead
+        && i.pressure > 0 && simulation.interventions.some(action => action.incidentId === i.id
+          && action.effect === "effective" && action.dueDay <= simulation.day && isKqBedPbiCode(action.action));
+      const afterRelease = i.trend === "worsening" ? "rising" as const : "watch" as const;
+      const intensity=i.pressure<=22?"limited" as const:i.pressure<48?"marked" as const:"strong" as const;
       return { ...inspectKqIncident(i), sector: kqIncidentSector(state, i.id),
+        ...(simulation.calendarV2&&i.pressure>0?{intensity}:{}),
+        ...(watch ? { afterRelease } : {}),
         ...(pending ? { awaitingEffect: true, effectDueDay: pending.dueDay } : {}) };
     }), impact, recent, pendingSectors: getKqPendingIncidentSectors({ ...state, incidentSimulation: simulation }),
   } } : publicState;

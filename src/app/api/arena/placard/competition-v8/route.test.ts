@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient:fake.db }))
 vi.mock("@/lib/kq-v8/depot.mjs", () => ({ createStore:vi.fn() }));
 vi.mock("@/lib/kq-v8/service.mjs", () => ({ run:fake.run }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const url = "https://tests.example/api/arena/placard/competition-v8";
 const owner = "05eb3ec2-b39c-456e-a6ac-aa0f84517241";
@@ -41,4 +41,12 @@ it("journalise la limite du championnat et ne lance pas de deuxième coup",async
   });
   expect(fake.db).not.toHaveBeenCalled();
   expect(fake.run).not.toHaveBeenCalled();
+});
+
+it("refuse une lecture issue d’un onglet d’un autre compte",async()=>{
+ const result=await GET(new Request(url+"?action=pulse",{headers:{"X-Kq-Objective-Owner":"other"}}));
+ expect(result.status).toBe(409);expect(fake.db).not.toHaveBeenCalled();expect(fake.run).not.toHaveBeenCalled();
+ fake.run.mockResolvedValue({day:"2026-12-24",total:null,now:0});
+ const own=await GET(new Request(url+"?action=pulse",{headers:{"X-Kq-Objective-Owner":owner}}));
+ expect(own.status).toBe(200);expect(own.headers.get("X-Kq-Objective-Owner")).toBe(owner);
 });

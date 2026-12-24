@@ -77,7 +77,7 @@ const baseline=process.argv.includes('--baseline');
 const results=[],errors=[];let browser;
 try {
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});
-  const page=await browser.newPage();page.setDefaultTimeout(26000);page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage();page.setDefaultTimeout(Number(process.env.KQ_ROOM_TIMEOUT_MS??26000));page.on('pageerror',e=>errors.push(e.message));
   await page.setRequestInterception(true);
   page.on('request',req=>{const url=new URL(req.url());if(url.protocol==='data:'||url.protocol==='blob:'||url.origin===origin&&!url.pathname.startsWith('/api/'))void req.continue();else void req.abort();});
   const closeBanner=async()=>{const el=await page.$('[data-kq-beta-close]');if(el&&await el.isVisible())await el.click();};
@@ -215,8 +215,14 @@ try {
       const poor=await page.waitForSelector('[data-commerce-computer-buy]',{visible:true});assert.equal(await poor.evaluate(e=>e.disabled),true);
       assert.deepEqual(await page.evaluate(()=>window.__purchases),[]);
       await go('view=market&section=management&ownedComputer');
-      await page.waitForSelector('[data-shop-view]',{visible:true});
+      // The current Commerce exposes the site under Boutique > Site internet,
+      // not the old standalone manager tabs. Verify both active destinations
+      // and the loaded progression, not just a visible shell.
+      await page.waitForSelector('[data-commerce-space="boutique"][aria-current="page"]',{visible:true});
+      await page.waitForSelector('[data-market-section="management"][aria-current="page"]',{visible:true});
+      await page.waitForSelector('[data-online-progression]',{visible:true});
       assert.equal(await page.$('[data-commerce-computer-buy]'),null);
+      assert.deepEqual(await page.evaluate(()=>window.__purchases),[]);
     }
     results.push({width,...layout,cancelNoPurchase:true,retrySameRequest:width===390,contextualReturn:true,oldLink:true});
   }

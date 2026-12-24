@@ -5,6 +5,10 @@ export function getKqCultureFollowup(state: Pick<KqGameState, "phase" | "stageIn
   if (!care || cultureDead || phase === "complete" || stageIndex >= 5) return null;
   const live = incidentView?.observations.filter(item => item.stage !== "controlled");
   const needsInspection = live ? live.some(item => !item.awaitingEffect || item.observedDay === undefined) : care.problems.length > 0;
+  if (live?.some(item => item.afterRelease === "rising" && !item.awaitingEffect))
+    return { tone: "notice" as const, label: "Le foyer progresse après le lâcher", action: "Examiner", vitality: care.vitality };
+  if (live?.some(item => item.afterRelease === "watch" && !item.awaitingEffect))
+    return { tone: "notice" as const, label: "Foyer encore actif après le lâcher", action: "Examiner", vitality: care.vitality };
   if (needsInspection) return { tone: "notice" as const, label: "Des signes à examiner", action: "Examiner", vitality: care.vitality };
   if (live?.some(item => item.awaitingEffect) || care.interventions.length > 0)
     return { tone: "waiting" as const, label: "Soin appliqué · effet à vérifier", action: "Voir le suivi", vitality: care.vitality };
@@ -20,7 +24,9 @@ export function getKqCultureFollowup(state: Pick<KqGameState, "phase" | "stageIn
 export function getKqCultureVisibleClue(view: KqGameState["incidentView"]) {
   const active = view?.observations.filter(item => item.stage !== "controlled") ?? [];
   const first = active.find(item => (!item.awaitingEffect || item.observedDay === undefined) && item.symptoms[0]?.trim());
-  return first?.symptoms[0] ?? null;
+  const alert = active.find(item => !item.awaitingEffect && item.afterRelease === "rising" && item.symptoms[0]?.trim())
+    ?? active.find(item => !item.awaitingEffect && item.afterRelease && item.symptoms[0]?.trim());
+  return (alert ?? first)?.symptoms[0] ?? null;
 }
 
 export function getKqCultureHealthGauge(vitality: number) {

@@ -8,7 +8,7 @@ export function KqRootNitrogenStatus({reading,compact=false,mineral="n",visual=f
  const label=mineral==="n"?KQ_ROOT_N_LABEL[reading.status]:KQ_ROOT_N_LABEL[reading.status].replace(/d’azote/g,"de "+name).replace("Azote",name[0].toUpperCase()+name.slice(1));
  const explanation = <>
    <p>{reading.status==="access-limited"?"Vérifie l’état de l’eau et de l’air avant d’ajouter un apport."
-     :reading.status==="short"||reading.status==="deficient"?(mineral==="n"?(fromSoil===undefined?"Un apport de base réellement distribué pourra compter au prochain relevé.":"Un dépôt libère de l’azote en se décomposant. Les racines en prélèvent au relevé."):mineral==="mg"?"Un complément de nutrition compte après sa distribution dans ce bac, pas à l’achat.":"Regarde ce que le paillage libère. Sa restitution compte au prochain relevé, pas dès la pose.")
+     :reading.status==="short"||reading.status==="deficient"?(mineral==="n"?(fromSoil===undefined?"La distribution doit précéder un bilan racinaire pour compter dans la culture.":"Un dépôt libère de l’azote en se décomposant. Les racines en prélèvent au relevé."):mineral==="mg"?"Un complément de nutrition compte après sa distribution dans ce bac, pas à l’achat.":"Le paillage doit libérer les nutriments avant le bilan racinaire.")
      :reading.status==="recovering"?"Le besoin est à nouveau couvert. Le manque des relevés précédents reste dans le journal."
      :"La réserve à portée des racines couvre ce stade."}</p>
    <details><summary>Détails du prélèvement</summary>

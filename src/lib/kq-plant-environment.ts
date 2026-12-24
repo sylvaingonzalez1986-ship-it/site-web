@@ -22,7 +22,8 @@ export function kqPlantEnvironment(cycle: KqCultureCycle, at: number): Environme
     if (!reading || Date.parse(reading.at) > at) continue;
     signals[mineral] = reading.status;
     const share = Math.max(0, Math.min(1, reading.taken / reading.demand));
-    const factor = reading.status === "access-limited" ? (reading.deficiencyActive ? .58 : .72)
+    const impeded = reading.deficiencyActive ? .58 : .72;
+    const factor = reading.status === "access-limited" ? impeded + (1-impeded)*share
       : reading.status === "deficient" ? .48 + .42 * share
       : reading.status === "short" ? .84 + .16 * share
       : reading.status === "recovering" ? .95 : 1;

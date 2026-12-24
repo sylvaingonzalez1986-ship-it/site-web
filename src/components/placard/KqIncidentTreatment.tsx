@@ -6,6 +6,7 @@ import { useId, useRef, useState } from "react";
 import { canApplyKqCareProduct, KQ_CARE_PRODUCTS } from "@/lib/kanab-quest-care";
 import { formatKqCareDelivery, hasKqCareDelivery, isKqSoilPreparationProduct, KQ_CARE_DELIVERY_HOURS } from "@/lib/kq-care-delivery";
 import { getKqWarehouseInputPack } from "@/lib/kanab-quest-warehouse-preparations";
+import { getKqLivingInterventionDelay } from "@/lib/kanab-quest-incident-delays";
 import { getKqCareProductArtwork } from "@/lib/kanab-quest-care-artwork";
 import { getKqCareSectorLabel, getKqCareZoneStock, type KqCareReserveSnapshot } from "@/lib/kanab-quest-care-reserve";
 import { getKqCareSectors, sectorKey, type KqCareSector } from "@/lib/kanab-quest-care-spatial";
@@ -142,6 +143,8 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
           <ul className={styles.incidentTreatmentList} aria-label={kind === "input" ? "Intrants du bac" : "Auxiliaires du bac"}>
           {categoryProducts.map(p => {
             const stock = stockOf(p.code);
+            const delay = p.kind === "pbi" ? getKqLivingInterventionDelay(p.code) : undefined;
+            const timing = delay && <small data-pbi-delay>Bilan {delay} jour{delay > 1 ? "s" : ""} de jeu après le lâcher</small>;
             const price = reserve.prices[p.code];
             const delivery = reserve.deliveries?.[p.code];
             const art = getKqCareProductArtwork(p.code);
@@ -155,7 +158,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
                   {art && <Image src={art.src} alt="" width={42} height={42} />}
                   <div className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong>
                     <small>{productUse(p.targets) || "Usage polyvalent"}</small>
-                    <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>
+                    <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>{timing}
                     {onApplyReserve && p.kind === "input" && zoneId && <KqReserveInputAction state={state} zoneId={zoneId} code={p.code} reserve={reserve}
                       disabled={disabled || sending || !!order} onChoose={cell => { setError(""); setChoice({ code: p.code, key: createClientRequestKey(), sector: cell }); moveFocus("[data-incident-treatment-quote]"); }} />}
                   </div>
@@ -165,7 +168,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
                   {art && <Image src={art.src} alt="" width={42} height={42} />}
                   <span className={styles.incidentTreatmentIdentity}><strong>{p.name}</strong><small>{productUse(p.targets) || "Usage polyvalent"}</small>
                     {p.pbi && <small>{p.pbi.role}</small>}
-                    <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>
+                    <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>{timing}
                     {permission && !permission.allowed && <small>{permission.reason}</small>}
                   </span>{permission?.allowed && <ChevronRight size={17} aria-hidden="true" />}
                 </button>}
@@ -175,6 +178,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
                 <div className={styles.incidentTreatmentIdentity}>
                   <strong>{p.name}</strong>
                   <small>{productUse(p.targets) || "Usage polyvalent"}</small>
+                  {timing}
                   {delivery && <><p role="status" tabIndex={-1} data-incident-delivery={p.code}>En livraison · arrivée le {formatKqCareDelivery(delivery)} (heure locale)</p>
                     <button type="button" className={styles.basicCare} disabled={disabled || sending} onClick={onLoad}>Actualiser la réserve</button></>}
                   {!delivery && order?.code !== p.code && <small>{canOrder(p.code) && !orderable ? "Hors stock · tarif à vérifier" : "Hors stock"}</small>}

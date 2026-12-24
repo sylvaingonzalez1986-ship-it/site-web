@@ -1,3 +1,4 @@
+import {paintKqBedSoilTone} from "./kq-bed-soil-tone";
 import {kqGalleryPoint,kqWormGalleryRoute,kqWormGalleryBody,kqWormGalleryGrowth,type KqGalleryGrowth} from "./kq-bed-worm-route";
 import {kqBedUptakePaths,paintKqBedUptake,paintKqBedCompanionUptake,type kqBedUptake,type kqBedCompanionUptake} from "./kq-bed-uptake";
 import {createMealPainter} from "./kq-bed-meals";
@@ -58,7 +59,7 @@ export type KqEcosystemScene = {
   visualFreeCut?:{state:PlantCutState;preview:PlantCut|null;loss:readonly string[];gains:readonly string[];retained:readonly string[];strip?:{line:number;after:PlantCutState};guides?:{selected:string|null;before:PlantCutState}};
   visualLightTrial?:{state:LightTrial;pick:string|null;show:boolean};
   foliageTone?:KqFoliageTone;
-  seed:number; wetPulse?:number; wetBands?:readonly number[]; moisture?:number|null; roots?:number; branches?:number; shoot?:number;
+  seed:number; waterProfile?:readonly number[]; wetPulse?:number; wetBands?:readonly number[]; moisture?:number|null; roots?:number; branches?:number; shoot?:number;
   mulch?:Cover|null; decay?:number|null; topdress?:{code:Cover;decay:number}; fungi?:number; worms:number; springtails:number; woodlice:number;
   activity?:number; mix?:{verm?:number; structure?:number; compost?:number; biochar?:number};
   zones?:ReadonlyArray<Patch>;
@@ -502,7 +503,8 @@ function mycelium(c:Pen,s:KqEcosystemScene,r:Random,targets:KqEcosystemHit[]){
       const segs=5;
       for(let i=0;i<segs;i++){
         const nx=x+cos(a)*length/segs,ny=y+sin(a)*length/segs;
-        line(c,x,y,nx,ny,depth>0?'#f8e6bfaf':'#ffe6c57f',.28+depth*.21);
+        // Fine ivory strands organised by the existing density, not a new colony.
+        line(c,x,y,nx,ny,depth>0?'#fff0cec7':'#f9e6bd9c',.48+depth*.24);
         if(i%2&&depth>0)branch(nx,ny,a+(sub()>.5?1:-1)*(.5+sub()*.62),length*.45,depth-1);
         trace?.push({x:nx,y:ny});
         x=nx;y=ny;a+=(sub()-.5)*.62;
@@ -640,10 +642,18 @@ function drawCompanion(c:Pen,p:KqBedCompanion,sprite?:KqCompanionSprite):KqEcosy
 function drawGallery(c:Pen,g:KqBedGallerySegment):KqEcosystemHit{
   const a=kqGalleryPoint(g,0),b=kqGalleryPoint(g,g.progress),o=kqGalleryPoint(g,g.open);
   line(c,a.x,a.y,b.x,b.y,"#392821bb",8);
-  line(c,a.x,a.y,b.x,b.y,"#a377503c",3);
+  // A real historical trace stays visible even when the passage closes.
+  // The particulate seam is limited to the exact closed portion.
+  if(g.open<g.progress){
+    line(c,o.x,o.y,b.x,b.y,"#956f4e9f",4.4);
+    c.save();c.lineCap="butt";c.setLineDash([2.4,3.8]);
+    line(c,o.x,o.y,b.x,b.y,"#d1a3788a",1.2);
+    c.restore();
+  }
   if(g.open>0){
-    line(c,a.x,a.y,o.x,o.y,"#21100dbc",6.5);
-    line(c,a.x,a.y,o.x,o.y,"#140c09cc",3.9);
+    line(c,a.x,a.y,o.x,o.y,"#a77b5055",8.6);
+    line(c,a.x,a.y,o.x,o.y,"#21100de8",6.5);
+    line(c,a.x,a.y,o.x,o.y,"#140c09eb",3.9);
   }
   const action=g.open<g.progress?"Une partie du passage s’est comblée.":g.inherited?"Ce passage existait déjà.":"Passage ouvert dans ce relevé.";
   return {...kqGalleryPoint(g,g.progress*.58),id:"gallery:"+g.id,kind:"gallery",label:g.inherited?"Galerie héritée":"Galerie du bac",action,detail:action};
@@ -778,6 +788,7 @@ function foreground(c:Pen,s:KqEcosystemScene,r:Random){
   }
   clod(c,r,366,125,23,17,1);
   clod(c,r,287,145,9,7,0);
+  paintKqBedSoilTone(c,s.waterProfile);
   if(s.mulch==='leaves'){
     const d=unit(s.decay??0);
     if(d>.14&&d<1){
@@ -1110,6 +1121,7 @@ export function createKqEcosystemRenderer(onSpriteReady?:()=>void){
       for(const con of [c,f]){con.scale(size,size);con.lineCap='round';con.lineJoin='round';}
       const seed=scene.seed;
       humus(c,scene,rng(seed+187),size);minerals(c,scene,rng(seed+235));
+      paintKqBedSoilTone(c,scene.waterProfile);
       stationaryHits.length=0;
       if(scene.gallerySegments){
         for(const g of scene.gallerySegments)if(!tips.has(g.id))stationaryHits.push(drawGallery(c,g));

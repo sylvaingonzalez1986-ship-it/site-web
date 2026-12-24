@@ -1,0 +1,30 @@
+.memory{margin:.5rem 0;padding:.4rem .5rem;background:#233b30;border-inline-start:2px solid #c8b47d;min-width:0;color:#fff4d9}
+.memory>header,.chapter>header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.25rem .4rem}
+.memory>header span,.chapter>header span{font-size:.77rem;color:#e4d7b6}
+.chapter{border-top:1px solid #88745588;margin:.4rem 0;padding:.4rem 0}
+.dates{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.45rem;align-items:center;margin:.45rem 0}
+.dates div{display:grid;min-width:0;font-size:.84rem;overflow-wrap:anywhere}
+.dates div:last-child{text-align:right}
+.readings{display:grid;gap:.35rem}
+.reading{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.45rem;align-items:center;font-size:.79rem;min-width:0;font-variant-numeric:tabular-nums}
+.reading:has(.track){grid-template-columns:minmax(0,1fr) auto minmax(2rem,4rem) auto}
+.track{display:grid;gap:2px;height:.85rem;position:relative;background:#574f40}
+.track i{display:block;height:5px;background:#b9c9b2}
+.track i+ i{background:#e5b34a}
+.memory summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:700}
+.memory summary::before{content:"▸";margin-inline-end:.4rem}
+.memory details[open] summary::before{content:"▾"}
+.memory summary:focus-visible{outline:2px solid #ffdc8a}
+.memory{padding:.5rem .55rem;border:1px solid #829875;border-inline-start:3px solid #c8b47d}
+.chapter>header strong{font-size:.95rem}
+.dates{padding:.35rem;background:#172e28;border:1px solid #748b70}
+.dates small{display:flex;align-items:center;gap:.25rem;font-weight:700}
+.dates div:last-child small{justify-content:flex-end}
+.readings{gap:.3rem}
+.reading{grid-template-columns:minmax(0,1fr) 2rem 2rem;font-size:.86rem;background:#193029;padding:.3rem;border:1px solid #58735d}
+.reading b{display:flex;align-items:center;gap:.2rem;overflow-wrap:anywhere}
+.reading span{text-align:right;font-size:.92rem;font-weight:700}
+.reading:has(.track){grid-template-columns:minmax(0,1fr) 2rem minmax(1.7rem,3.8rem) 2rem}
+.track{grid-template-rows:5px 5px;height:12px}
+.track i[data-boundary=before]{grid-row:1;background:#a5c9b0}.track i[data-boundary=after]{grid-row:2;background:#e5b34a}
+.legendBefore,.legendAfter{display:inline-block;width:.7rem;height:.3rem;background:#a5c9b0}.legendAfter{background:#e5b34a}

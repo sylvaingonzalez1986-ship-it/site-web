@@ -54,7 +54,7 @@ export function KqBedAirPanel({bed,notice,onBack,onMix,onWorms}:Props){
 
  return <section className={css.panel} data-cutaway-action-panel data-cutaway-panel="air" aria-label="Aération">
   <header><h2>Aération</h2><button type="button" onClick={onBack} data-air-back><Sprout size={19} aria-hidden="true"/>Voir le bac</button></header>
-  <nav aria-label="Aération du bac">
+  <nav data-kq-palette="choices" aria-label="Aération du bac">
    {(Object.keys(sections) as Array<keyof typeof sections>).map(key=>
     <button type="button" key={key} data-air-tab={key} ref={active===key?selectedTab:undefined}
      aria-current={active===key?"page":undefined} onClick={()=>setPage(key)}>{sections[key]}</button>)}

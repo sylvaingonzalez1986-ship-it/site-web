@@ -2593,7 +2593,7 @@ export function ContestHubClient({
         description={isNotebookSurface && !isFlowerRankingSurface ? "Tes fleurs. Tes notes. Ta collection." : isFlowerRankingSurface ? "Les meilleurs de la saison." : "Déguste, cultive et fais grandir ton entreprise."}
       />
       {activeArenaView === "classement" || isFlowerRankingSurface ? (
-        <nav className={flowerRankingStyles.rankingNavigation} aria-label="Classements de l’Arène">
+        <nav className={flowerRankingStyles.rankingNavigation} data-kq-palette="choices" aria-label="Classements de l’Arène">
           <Link href="/arene?vue=classement" aria-current={!isFlowerRankingSurface ? "page" : undefined}>
             <Award aria-hidden="true" /><span>Joueurs</span>
           </Link>
@@ -2604,7 +2604,7 @@ export function ContestHubClient({
       ) : null}
       {isNotebookSurface && !isFlowerRankingSurface ? (
         <div className={flowerRankingStyles.notebookNavigation}>
-            <nav className={flowerRankingStyles.notebookSections} aria-label="Sections du Carnet">
+            <nav className={flowerRankingStyles.notebookSections} data-kq-palette="choices" aria-label="Sections du Carnet">
               <Link href={getNotebookTrackHref("regular")} data-active={isNotebookDetailSurface && selectedTrack === "regular" || undefined}>
                 <BookOpen aria-hidden="true" />
                 <span><strong>Regular</strong></span>
@@ -2882,7 +2882,7 @@ export function ContestHubClient({
             </div>
           </div>
           {!isNotebookSurface ? (
-            <nav className={arenaStyles.notebookTrackTabs} aria-label="Choisir le carnet de dégustation">
+            <nav className={arenaStyles.notebookTrackTabs} data-kq-palette="choices" aria-label="Choisir le carnet de dégustation">
               {CONTEST_ENTRY_TRACKS.map((track) => (
                 <button
                   key={track}

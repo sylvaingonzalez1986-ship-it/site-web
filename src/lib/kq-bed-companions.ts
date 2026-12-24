@@ -15,7 +15,7 @@ export type KqBedCompanion = {
 export type KqBedCompanionOptions = {potCents:number;prices:Partial<Record<KqBedCompanionSpecies,number>>};
 export const KQ_BED_COMPANION_POSITION = ["Bord gauche","À gauche","À droite","Bord droit"] as const;
 export const KQ_BED_COMPANION_HINTS:Record<KqBedCompanionSpecies,string>={
- basil:"Couvert souple et feuillage à tailler. N’active pas de traitement contre les pucerons.",
+ basil:"Nouveaux semis en intérieur · Dès 30 points de biomasse, un basilic en croissance ou en fleurs peut prévenir une arrivée de pucerons si l’humidité convient. Effet non cumulable, sans action sur un foyer installé.",
  alyssum:"Couvre la surface en s’étalant. Les fleurs ne font pas apparaître d’auxiliaire.",
  thyme:"Petit couvert persistant. Aucun effet antipuceron activé.",
  marigold:"Couvert dressé. Pas d’effet contre un ravageur absent du jeu.",

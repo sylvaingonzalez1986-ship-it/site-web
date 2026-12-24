@@ -1,5 +1,8 @@
 "use client";
 import {getKqDialSoilStock} from "@/lib/kq-bed-nutrient-dial";
+import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
+import {getKqNutritionForecast,hasKqFinalNutritionReading} from "@/lib/kq-bed-nutrition-forecast";
+import {KqBedNutritionForecast} from "./KqBedNutritionForecast";
 import {kqLiquidAdvice} from "@/lib/kq-bed-liquid-advice";
 
 import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
@@ -11,6 +14,7 @@ import type {KqRootDiagnosis} from "@/lib/kq-bed-root-diagnosis";
 import type {KqDialReadings} from "@/lib/kq-bed-nutrient-dial";
 import {KQ_MULCH_LABELS} from "@/lib/kq-bed-mulch";
 import {KqBedNutritionLedger,mycorrhizaLabels} from "./KqBedNutritionLedger";
+import {getKqTopdressChoices,getKqTopdressSurface,recommendKqTopdress} from "@/lib/kq-bed-topdress-choice";
 import {KqBedTopdressPanel} from "./KqBedTopdressPanel";
 import {KqWarehouseInputPurchase} from "./KqWarehouseInputCatalog";
 import {KqBedResourceReading} from "./KqBedResourceReading";
@@ -24,7 +28,7 @@ export type KqNutritionLinks={
 };
 type Register=ReturnType<typeof useWarehousePreparations>;
 type Props={
- need?:KqWarehouseCareNeed;lastNutritionAt?:string|null;
+ need?:KqWarehouseCareNeed;lastNutritionAt?:string|null;cycle?:KqCultureCycle;serverNow?:number;
  bed:KqLivingBed; living:NonNullable<KqMediumSnapshot["livingSoil"]>; zoneId:string; cash:number;
  running:boolean; stage?:string; readings:KqDialReadings; rootDiagnosis?:KqRootDiagnosis|null;
  links:KqNutritionLinks; openMulch:()=>void; preparations?:Register; blocked:boolean;
@@ -56,7 +60,7 @@ function Sample({item}:{item:keyof typeof artwork}){
   width={112} height={112} sizes="112px" alt="" draggable={false}/>;
 }
 
-export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash,running,stage,readings,rootDiagnosis,links,
+export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash,running,stage,readings,rootDiagnosis,links,cycle,serverNow,
  openMulch,preparations,blocked,choose,confirmation,reserveActions,savedReserve}:Props){
  const [page,setPage]=useState<Page>("menu");
  const panel=useRef<HTMLDivElement>(null);
@@ -65,11 +69,23 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
  const fungi=bed.mycorrhiza, litter=bed.companionLitter;
  const progress=bed.topdress?.layer.decomposedPercent;
  const habitat=bed.colonies?.habitat;
- const advice=kqLiquidAdvice(readings,{
-  lastNutritionAt,pending:!!need?.pending||need?.nutritionStatus==="recent",
-  waterBlocked:need?.status==="care"||need?.status==="excess"||!!(habitat?.active&&(habitat.dryNow||habitat.airNow)),
- });
- const maySuggest=need?.nutritionStatus==="due"&&!!(advice.correction||advice.both);
+ const forecast=running?getKqNutritionForecast(bed,cycle,serverNow):null;
+ const finished=running&&hasKqFinalNutritionReading(cycle);
+ // The last stage may describe yesterday’s dry bed. A complete live
+ // reading wins; partial or missing telemetry must not invent a recovery.
+ const water=habitat?.waterExact??habitat?.water;
+ const air=habitat?.airIndex;
+ const accessKnown=!!habitat?.active&&water!=null&&air!=null&&Number.isFinite(water)&&Number.isFinite(air);
+ const waterBlocked=need?.status==="care"||need?.status==="excess"||
+  !!(habitat?.active&&(habitat.dryNow||habitat.airNow||air!=null&&air<30||water!=null&&(water<42||water>=90)))||
+  !accessKnown&&Object.values(readings).some(r=>r?.status==="access-limited");
+ const advice=kqLiquidAdvice(readings,{finished,waterBlocked,accessKnown,lastNutritionAt,
+  pending:!!need?.pending||need?.nutritionStatus==="recent"||forecast?.state==="pending"});
+ const gap=forecast?.state==="next"?forecast.gap:null;
+ const liquidLabel=gap&&!waterBlocked&&!need?.pending&&need?.nutritionStatus==="due"
+   ?gap.mg&&gap.n?"Prévoir N et Mg":gap.mg?"Prévoir du Mg":gap.n?"Prévoir de l’azote":"Stock N et Mg suffisant"
+   :advice.label;
+ const maySuggest=need?.nutritionStatus==="due"&&!!gap&&!!(advice.correction||advice.both);
  const waiting=progress!==undefined&&progress<100;
  const stockRI=preparations?.state?.items.find(i=>i.code===inoculant)?.availableQuantity;
  const soilStock=getKqDialSoilStock(readings,bed.resources);
@@ -96,7 +112,7 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
  return <div ref={panel} className={css.panel} data-nutrition-page={page} onKeyDown={event=>{
   if(event.key==="Escape"&&page!=="menu"&&!confirmation){event.preventDefault();event.stopPropagation();setPage("menu");}
  }}>
-  {section?<nav className={css.tabs} aria-label="Nutrition">
+  {section?<nav className={css.tabs} data-kq-palette="choices" aria-label="Nutrition">
     <button type="button" disabled={!!confirmation} data-nutrition-back={page!=="menu"||undefined} aria-pressed={page==="menu"} onClick={()=>setPage("menu")}>Actions</button>
     {(["report","roots","stocks"] as const).map(key=>
       <button key={key} type="button" disabled={!!confirmation} data-nutrition-open={key==="report"?"report":undefined}
@@ -113,16 +129,23 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
    {soilStock.projected?"Stock disponible":"Stock au dernier relevé"} · points de jeu<br/>
    N {soilStock.available.n} · P {soilStock.available.p} · K {soilStock.available.k} · Mg {soilStock.available.mg}
   </p>}
-  <KqBedNutritionLedger bed={bed} stage={stage} readings={readings}
+  {(page==="menu"||page==="report")&&<KqBedNutritionForecast forecast={forecast} readings={readings}
+    report={page==="report"} blocked={waterBlocked} pending={!!need?.pending}/>}
+  <KqBedNutritionLedger bed={bed} stage={stage} readings={readings} forecast={forecast}
+   finished={finished} waterBlocked={waterBlocked} pending={!!need?.pending}
    mode={page==="menu"?"menu":page==="report"?"report":"action"} onHabitat={links.air}
    renderActions={(next,focus)=>{
     if(page==="surface")return <KqBedTopdressPanel bed={bed} living={living} zoneId={zoneId}
-     cash={cash} blocked={blocked} choose={choose} next={next} focus={focus}/>;
+     cash={cash} blocked={blocked} choose={choose} next={next} focus={focus} gap={gap} daysToReading={finished?null:forecast?.days}/>;
     if(page!=="menu")return null;
+    const offer=next==="surface"&&focus.mineral!=="mg"&&forecast?.state==="next"&&gap&&
+     !waiting&&!bed.careDue&&living.topdressAvailable&&!blocked&&recommendKqTopdress(
+      getKqTopdressChoices(living.mulchOptions,living.mulchStock,bed.area,cash,living.mulchWorkMinutes??0,bed.colonies?.mulchFast),
+      focus.mineral,focus.missing,forecast.days,getKqTopdressSurface(habitat).slow);
     return <div className={css.grid} data-nutrition-grid>
      {(living.topdressAvailable||bed.topdress)&&<button type="button" data-nutrition-open="surface"
        aria-label={waiting?`Apport en cours · ${progress} % décomposé`:living.topdressAvailable&&!bed.careDue?bed.covered||bed.mulch?"Apport solide · ajouter sans retirer le paillage":"Apport solide · ajouter en surface":undefined}
-       data-nutrition-next={next==="surface"&&!waiting&&!bed.careDue&&living.topdressAvailable||undefined} onClick={()=>setPage("surface")}>
+       data-nutrition-next={!!offer||undefined} onClick={()=>setPage("surface")}>
        <Sample item="surface"/><span>{waiting?"En cours":living.topdressAvailable?"Apport solide":"Dernier apport"}
         <small>{waiting?progress+" % décomposé":bed.careDue?"Entretien requis":bed.covered||bed.mulch?"Paillage intact":"En surface"}</small></span>
      </button>}
@@ -134,7 +157,7 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
      </button>}
      {links.liquid&&<button type="button" data-nutrition-liquid data-nutrition-next={next==="liquid"&&maySuggest||undefined} disabled={blocked}
        onClick={()=>links.liquid?.(next==="liquid"&&maySuggest?advice.correction:undefined)}>
-      <Sample item="liquid"/><span>Apport liquide<small>{advice.label}</small></span>
+      <Sample item="liquid"/><span>Apport liquide<small>{liquidLabel}</small></span>
      </button>}
      {links.examine&&<button type="button" data-cutaway-examine aria-label="Examiner la plante" data-sylvain-target="cutaway-examine" disabled={blocked}
        data-nutrition-next={next==="examine"||undefined} onClick={links.examine}>
@@ -158,7 +181,7 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
    {links.route&&<button type="button" onClick={links.route}>Voir le trajet des nutriments</button>}
   </div>}
   {page==="stocks"&&<div className={css.reading}>
-   {bed.resources?<KqBedResourceReading bed={bed} panel="reserve" magnesium={running ? readings.mg : undefined}/>:<p>Pas encore de bilan des stocks minéraux.</p>}
+   {bed.resources?<KqBedResourceReading bed={bed} panel="reserve" magnesium={running ? readings.mg : undefined} readings={running ? readings : undefined}/>:<p>Pas encore de bilan des stocks minéraux.</p>}
    {litter&&<p data-bed-litter-ledger>Litière · indices de jeu<br/>Fraîche {litter.fresh} · fragmentée {litter.fragments??"—"} · transformée {litter.processed}</p>}
    {savedReserve&&<p data-bed-reserve-saved>Le paillage a préservé 1 point de réserve à la dernière récolte.</p>}
   </div>}

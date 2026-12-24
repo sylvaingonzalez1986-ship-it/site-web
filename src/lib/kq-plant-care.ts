@@ -123,6 +123,22 @@ export function getKqPlantView(cycle: KqCultureCycle, serverNow: number, plantCa
   const reached=checkpointAt(cycle,plantCare,tick);
   return {study:directAt(reached.study,cycle,serverNow,powerOutage), control:reached.control, tick, scheduled, canAct, revision};
 }
+
+const foliarSurface = (study: Study) => exposure(study).leaves.reduce((total, leaf) => total + leaf.surface, 0);
+
+export function getKqRootDemandPermille(cycle: KqCultureCycle, care: KqPlantCare, index: number, at: number) {
+  if (index < 1 || index > 3) return undefined;
+  // Use the matched control, including for crops started under the older geometry.
+  const view = getKqPlantView(cycle, at, care);
+  if (care.checkpoint.tick > view.scheduled) return undefined;
+  const witness = foliarSurface(view.control);
+  if (!(witness > 0)) return undefined;
+  const current = foliarSurface(view.study);
+  // Use geometric surface, not captured light. A tie does not change demand
+  // instantly; only eventual new growth does. The floor is maintenance.
+  return Math.max(250, Math.min(1250, Math.round(1000 * current / witness)));
+}
+
 // Read the same end-of-cycle architecture as the botanical receipt, without
 // touching its format or advance rules. The balance caller must bind the run.
 export function getKqHarvestStudyForResidues(state:KqGameState):Study|undefined {
@@ -130,6 +146,15 @@ export function getKqHarvestStudyForResidues(state:KqGameState):Study|undefined 
   if (!supportsKqPlantCare(state)||!cultureCycle||!plantCare||plantCare.zoneId!==warehouse?.zoneId
     ||state.stageIndex<5||state.cultureDead||!plantReceipt||!(plantReceipt.mass>0)) return;
   return checkpointAt(cultureCycle,plantCare,harvest).study;
+}
+
+// V3 only: an untouched new game plant has the same deterministic visual
+// architecture as the cutaway. There is no invented history or real assay.
+export function getKqHarvestStudyForRecyclingV3(state:KqGameState):Study|undefined {
+  const {cultureCycle,plantCare}=state;
+  if(plantCare) return getKqHarvestStudyForResidues(state);
+  if(!supportsKqPlantCare(state)||!cultureCycle||state.stageIndex<5||state.cultureDead||!cultureCycle.harvestedAt)return;
+  return checkpointAt(cultureCycle,undefined,harvest).study;
 }
 
 export function supportsKqPlantCare(state: KqGameState) {

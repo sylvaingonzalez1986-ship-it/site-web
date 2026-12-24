@@ -17,19 +17,29 @@ const cycleCount=(p:KqBedMixProfile)=>{
 };
 type MixMetric={label:string;value:(p:KqBedMixProfile)=>string;note:(p:KqBedMixProfile)=>string;alert?:(p:KqBedMixProfile)=>boolean};
 const metrics:MixMetric[]=[
- {label:"Réserve nutritive",value:p=>`${p.reserve}/4`,note:p=>`Apport après ${cycleCount(p)}`},
+ {label:"Entretien du bac",value:p=>`${p.reserve}/4`,note:p=>`Recharge possible après ${cycleCount(p)}`},
  {label:"Air aux racines",value:p=>`${p.air}/100`,note:p=>p.air<42?"Faible":p.air>60?"Bonne aération":"Intermédiaire",alert:p=>p.air<42},
  {label:"Dessèchement",value:dryRate,note:()=>"Par rapport au terreau seul"},
  {label:"Perte à la récolte",value:harvest,note:()=>"Due au dosage",alert:p=>p.rootStress>0},
 ];
+function mixMetrics(...profiles:KqBedMixProfile[]):MixMetric[]{
+ if(!profiles.some(p=>p.minerals))return metrics;
+ const minerals=(["available","slow"] as const).map(stock=>({
+  label:stock==="available"?"Disponibles au départ":"Libération lente",
+  value:(p:KqBedMixProfile)=>p.minerals?`N ${p.minerals[stock].n} · P ${p.minerals[stock].p}`:"Non relevé",
+  note:(p:KqBedMixProfile)=>p.minerals?`K ${p.minerals[stock].k} · Mg ${p.minerals[stock].mg}`:"",
+ }));
+ return [...minerals,...metrics];
+}
 export function KqBedMixResults({profile}: {profile:KqBedMixProfile}){
  return <>
   <h5>Effets estimés</h5>
   <dl className={mixStyles.results}>
-   {metrics.map(({label,value,note,alert})=><div key={label} data-alert={alert?.(profile)||undefined}>
+   {mixMetrics(profile).map(({label,value,note,alert})=><div key={label} data-alert={alert?.(profile)||undefined}>
     <dt>{label}</dt><dd><strong>{value(profile)}</strong><small>{note(profile)}</small></dd>
    </div>)}
   </dl>
+  {profile.minerals&&<small>Points de jeu par m². Le stock lent se libère après chaque culture terminée. Le bonus minéral plafonne à 15 L de lombricompost par m².</small>}
  </>;
 }
 export function KqBedWaterDetails({profile}: {profile:KqBedMixProfile}){
@@ -66,7 +76,7 @@ export function KqBedMixComparison({reference,current,busy,onPin,onRestore,onCle
    <tbody>
     <tr><th scope="row">À payer</th><td>{cash(reference)}</td><td>{cash(current)}</td></tr>
     <tr><th scope="row">Valeur utilisée</th><td><KqBedConsumedValue quote={reference}/></td><td><KqBedConsumedValue quote={current}/></td></tr>
-    {metrics.map(({label,value,note,alert})=><tr key={label}><th scope="row">{label}</th>
+    {mixMetrics(reference.profile,current.profile).map(({label,value,note,alert})=><tr key={label}><th scope="row">{label}</th>
       {[reference,current].map((quote,i)=><td key={i} data-alert={alert?.(quote.profile)||undefined}><strong>{value(quote.profile)}</strong><small>{note(quote.profile)}</small></td>)}
     </tr>)}
    </tbody>
@@ -79,6 +89,7 @@ export function KqBedMixComparison({reference,current,busy,onPin,onRestore,onCle
     <small>Indices du jeu, pour un bac neuf non paillé.</small>
    </details>}
   <details><summary>Doses et options du comparatif</summary>
+   {reference.profile.minerals&&<p>Stocks en points de jeu par m². Le bonus minéral plafonne à 15 L de lombricompost par m².</p>}
    <p><strong>A :</strong> {doseSummary(reference)}</p>
    {canCompare&&<p><strong>B :</strong> {doseSummary(current)}</p>}
    <small>Le devis est recalculé avant l’achat.</small>

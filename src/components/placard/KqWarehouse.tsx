@@ -2830,7 +2830,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         {!spacesOn && !postHarvestView && !inWorkshop && <div className={board.modeBar}>
           <div className={board.modeChooser}>
             <span className={board.modeLabel} aria-hidden="true">{postHarvestView ? "Mode de la salle" : "Mode de l’entrepôt"}</span>
-            {centralPlacement ? <p role="status">Irrigation &amp; nutrition · Placement de la centrale</p> : <div className={board.modeSwitch} role="group" aria-label="Mode du plan" data-warehouse-mode-switch={editing ? "arrangement" : "pilotage"}>
+            {centralPlacement ? <p role="status">Irrigation &amp; nutrition · Placement de la centrale</p> : <div className={board.modeSwitch} role="group" data-kq-palette="choices" aria-label="Mode du plan" data-warehouse-mode-switch={editing ? "arrangement" : "pilotage"}>
               <button type="button" data-warehouse-mode="pilotage" aria-pressed={!editing} disabled={workInProgress || pending || dirty}
                 aria-labelledby={`${id}-mode-pilotage`} aria-describedby={`${id}-mode-pilotage-detail`} onClick={() => setMode(false)}>
                 <Gauge size={20} aria-hidden="true" />
@@ -3108,7 +3108,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                   uncertain: saveOutcome === "unknown", error: planSaveError?.draft === draft ? planSaveError?.message : undefined,
                 } : undefined} onExpandDryer={postHarvestView === "drying" ? expandDryer : undefined} onSetDryingClimate={postHarvestView === "drying" ? setDryingClimate : undefined} view={postHarvestView ? "room" : "all"} />)}
               {room === "processing" && <>
-                <div hidden={workshopTab === "machines" && workshopShop} ref={workshopActions} className={`${board.moduleActions} ${board.workshopActions}`} role="group" aria-label="Activités de l’atelier" data-workshop-tabs>
+                <div hidden={workshopTab === "machines" && workshopShop} ref={workshopActions} className={`${board.moduleActions} ${board.workshopActions}`} role="group" data-kq-palette="choices" aria-label="Activités de l’atelier" data-workshop-tabs>
                   <button type="button" className={board.control} aria-pressed={workshopTab === "trim"} disabled={workshopBusy} onClick={() => setWorkshopTab("trim")}><Scissors size={16} aria-hidden="true" />Trim</button>
                   <button type="button" className={board.control} aria-pressed={workshopTab === "extracts"} disabled={workshopBusy} onClick={() => setWorkshopTab("extracts")}><FlaskConical size={16} aria-hidden="true" />Extractions</button>
                   <button type="button" className={board.control} aria-pressed={workshopTab === "machines"} disabled={workshopBusy} onClick={() => setWorkshopTab("machines")}><Wrench size={16} aria-hidden="true" />Machines</button>
@@ -3167,7 +3167,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
         headerAction={separateZoneSettings && snapshot && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <button type="button"
           className={styles.zoneSettingsButton} data-zone-settings-toggle aria-pressed={zoneMenuPage === "actions"}
           disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}><Settings2 size={16} aria-hidden="true" />Réglages</button>}
-        navigation={snapshot && menuZone && unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" aria-label="Gérer cette zone">
+        navigation={snapshot && menuZone && unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" data-kq-palette="choices" aria-label="Gérer cette zone">
             {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
             {!careInsideCutaway && selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
             {menuSaved && menuZone.optionCodes?.includes("SIM-SUBSTRATE-01") && <button type="button" aria-pressed={zoneMenuPage === "soil"} data-zone-section="soil" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("soil")}>Mon bac</button>}

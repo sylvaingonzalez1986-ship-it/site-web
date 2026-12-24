@@ -9,6 +9,7 @@ vi.mock("@/lib/security-rate-limit", () => ({
   logRateLimitRejection: mocks.logRejection,
 }));
 import { GET, POST } from "./route";
+const readRequest = () => new Request("http://localhost/api/arena/placard/missions");
 const request = (body: unknown) => new Request("http://localhost/api/arena/placard/missions", { method: "POST", body: JSON.stringify(body) });
 describe("Placard mission API", () => {
   beforeEach(() => {
@@ -18,9 +19,10 @@ describe("Placard mission API", () => {
     mocks.rpc.mockResolvedValue({ data: { collectionActive: true, missions: [] }, error: null });
   });
   it("loads only the authenticated player's private progress", async () => {
-    const response = await GET();
+    const response = await GET(readRequest());
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("X-Kq-Objective-Owner")).toBeNull();
     expect(mocks.rpc).toHaveBeenCalledWith("rpc_kq_mission_state", { p_user_id: "signed-in-user" });
   });
   it("ignores forged player identity, progress and rewards", async () => {
@@ -29,10 +31,10 @@ describe("Placard mission API", () => {
   });
   it("rejects signed-out and disabled access before reaching the database", async () => {
     mocks.session.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401);
+    expect((await GET(readRequest())).status).toBe(401);
     expect((await POST(request({ code: "online-two" }))).status).toBe(401);
     mocks.enabled.mockResolvedValue(false);
-    expect((await GET()).status).toBe(404);
+    expect((await GET(readRequest())).status).toBe(404);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it("rejects unknown codes and malformed bodies", async () => {
@@ -68,7 +70,7 @@ describe("Placard mission API", () => {
   });
   it("hides database details and preserves an explicit unavailable status", async () => {
     mocks.rpc.mockResolvedValue({ error: { message: "private SQL credentials" } });
-    const response = await GET();
+    const response = await GET(readRequest());
     expect(response.status).toBe(503); expect(await response.text()).not.toContain("private SQL");
   });
   it("limits claims per account", async () => {
@@ -88,4 +90,12 @@ describe("Placard mission API", () => {
     });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+  it("refuse le compte d'un onglet ancien avant toute lecture de missions",async()=>{
+  mocks.enabled.mockResolvedValue(true);mocks.session.mockResolvedValue({customerId:"signed-in-user"});
+  mocks.rpc.mockClear();mocks.rpc.mockResolvedValue({data:{collectionActive:true,missions:[]},error:null});
+  const old=await GET(new Request("http://localhost",{headers:{"X-Kq-Objective-Owner":"previous-player"}}));
+  expect(old.status).toBe(409);expect(mocks.rpc).not.toHaveBeenCalled();
+  const current=await GET(new Request("http://localhost",{headers:{"X-Kq-Objective-Owner":"signed-in-user"}}));
+  expect(current.status).toBe(200);expect(current.headers.get("X-Kq-Objective-Owner")).toBe("signed-in-user");
+});
 });

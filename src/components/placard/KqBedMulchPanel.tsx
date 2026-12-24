@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useState,type ReactNode} from "react";
 import {Droplets,Layers3,Leaf,Clock3} from "lucide-react";
-import {KQ_MULCH_LABELS,KQ_MULCH_DESCRIPTIONS,KQ_MULCH_ECOLOGY,getKqTerralbaSurface,getKqMulchQuote,formatKqMulchTime,type KqMulchCode,type KqMulchOrigin,type KqMulchOption} from "@/lib/kq-bed-mulch";
+import {KQ_MULCH_LABELS,KQ_MIX_PAIRS,getKqMulchMixQuote,type KqMulchMixPart,KQ_MULCH_DESCRIPTIONS,KQ_MULCH_ECOLOGY,getKqTerralbaSurface,getKqMulchCultureDays,getKqMulchQuote,formatKqMulchTime,type KqMulchCode,type KqMulchOrigin,type KqMulchOption} from "@/lib/kq-bed-mulch";
 import {getKqBedLitterActivity} from "@/lib/kq-bed-litter-activity";
 import {KQ_MULCH_COURSE,KQ_MULCH_SOURCES} from "@/lib/kq-mulch-course";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
@@ -10,6 +10,8 @@ import {getKqBedNitrogenReading} from "@/lib/kq-bed-nitrogen-reading";
 import {describeKqMulchActivity} from "@/lib/kq-bed-observed-population";
 import {KqProgressMeter} from "./KqVisuals";
 import {KqContextCourse} from "./KqContextCourse";
+import {KqBedDecisionBudget} from "./KqBedDecisionBudget";
+import {getKqDecisionStockAfter} from "@/lib/kq-bed-decision-budget";
 import styles from "./KqBedMulchPanel.module.css";
 import board from "./KqWarehousePilotage.module.css";
 
@@ -47,6 +49,7 @@ function MaterialEcology({material}:{material:KqMulchCode}){
 }
 const surface=(value:number)=>value.toLocaleString("fr-FR",{maximumFractionDigits:2})+" m²";
 const topUpReasons={
+ mixed:"Un mélange est une seule couche. Retire-la avant d’en poser une nouvelle.",
  full:"Paillage plein. Attends que la décomposition libère de la place, puis actualise le bac.",
  limit:"Tu as déjà ajouté l’équivalent d’une couche. C’est la limite pour cette pose.",
  expired:"La protection est terminée. Retire le paillage pour poser une nouvelle couche.",
@@ -149,15 +152,18 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
  const nitrogen=getKqBedNitrogenReading(bed.nitrogen);
  const reactive=nutrients?.layer?.reactive;
  const habitat=bed.colonies?.habitat;
+ const airLimited=habitat&&(habitat.airNow||habitat.airIndex!=null&&habitat.airIndex<30);
+ const wet=habitat&&(habitat.waterExact??habitat.water??0)>=90;
  const canChangeLive=!!living.mulchDuringCulture&&habitat?.active===true&&!(bed.covered&&!bed.mulch);
  const locked=running&&!canChangeLive;
  const mulchActivity=describeKqMulchActivity(habitat,remaining===null?undefined:100-remaining);
- const current=layer?KQ_MULCH_LABELS[layer.code]:bed.covered?"Couvert de résidus":"Sol nu";
+ const current=layer?.mix?`${layer.mix.pct} % ${materialLabels[layer.mix.a]} · ${100-layer.mix.pct} % ${materialLabels[layer.mix.b]}`:layer?KQ_MULCH_LABELS[layer.code]:bed.covered?"Couvert de résidus":"Sol nu";
  const label=KQ_MULCH_LABELS[picked];
  const preview=options&&!covered&&!store&&!locked?picked:null;
  useEffect(()=>{onPreview?.(preview);return()=>onPreview?.(null);},[onPreview,preview]);
  if(!options||!shownCodes.length)return null;
  const rule=options[picked];
+ const protection=getKqMulchCultureDays(rule,!store&&bed.colonies?.mulchFast);
  const potential=rule?.nutrients;
  const completeNpk=!!potential&&(["n","p","k"] as const).every(k=>Number.isSafeInteger(potential[k])&&potential[k]>=0);
  const organic=picked!=="jute";
@@ -168,6 +174,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
   const q=getKqMulchQuote(rule,bed.area,origin,store);
   if(!q)return [];
   const free=living.mulchStock?.[picked]??0;
+  const stockAfter=getKqDecisionStockAfter(living.mulchStock===undefined?null:free,origin==="stock"?bed.area:0,store?bed.area:0);
   const blocked=q.minutes>workLeft?"Temps insuffisant":q.cents>cash?"Budget insuffisant":origin==="stock"&&free<bed.area?"Stock insuffisant":null;
   const action=store?"bed-mulch-store":"bed-mulch";
   const title=origin==="stock"?labels.stock:store?`${labels[origin]} pour la réserve`:`${labels[origin]} et poser`;
@@ -177,6 +184,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
     ` Pour cette couche, au maximum N ${potential.n}, P ${potential.p}, K ${potential.k} (points de jeu), au fil de sa transformation. Magnésium non mesuré.`:!organic?" La toile protège le sol, sans apport simulé.":""}`,
     store?`${bed.area} m² de couverture ajoutés à la réserve.`:`${label} : paillage posé sur ce bac.`)}>
    <strong>{title}</strong><small>{blocked??`${formatKqCash(q.cents)} · ${formatKqMulchTime(q.minutes)}`}</small>
+   {!blocked&&stockAfter!==null&&<small data-mulch-origin-stock-after>Réserve après : {surface(stockAfter)}</small>}
   </button>];
  });
  const materialChip=(code:KqMulchCode,priced=false)=><label key={code} className={styles.chip}>
@@ -188,17 +196,19 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
  return <Container className={styles.mulch} tabIndex={embedded?-1:undefined} data-bed-mulch data-embedded={embedded||undefined}>
   {!embedded&&<summary><Layers3 size={19} aria-hidden="true"/><strong>Paillage</strong><span>{current}{layer&&!layer.active?" · à retirer":""}</span></summary>}
   <div className={styles.inner}>
-   {embedded&&!covered&&!store&&<p>Recouvre la surface du bac. La matière organique se transforme ensuite : ce n’est pas un apport instantané aux racines.</p>}
+   {!covered&&!store&&!locked&&(airLimited||wet?
+    <p data-mulch-caution>{!habitat?.active&&"Dernier relevé · "}<strong>{airLimited?"Air insuffisant.":"Excès d’eau."}</strong> Le paillage retient l’eau. Vérifie l’aération avant de couvrir le bac.</p>
+    :embedded?<p>Le paillage retient l’eau. La matière organique libère ses nutriments progressivement.</p>:null)}
    {covered&&<>
     <div data-mulch-current tabIndex={-1} className={styles.remainder}>
      {remaining!==null?<KqProgressMeter label={current} value={remaining} max={100} valueLabel={`${remaining} % restants`} tone="gold"/>:<strong>{current}</strong>}
     </div>
     {!store&&<MulchTopUp bed={bed} living={living} zoneId={zoneId} busy={busy} cash={cash} choose={choose}
       locked={locked} confirmation={topUpConfirmation}/>}
-    {bed.mulchTopUp&&layer?.active&&<small>Même matière uniquement. {bed.mulchTopUp.addedPercent>0
+    {bed.mulchTopUp&&!layer?.mix&&layer?.active&&<small>Même matière uniquement. {bed.mulchTopUp.addedPercent>0
      ?`Déjà ajouté · ${bed.mulchTopUp.addedPercent} % sur 100 % possibles par pose.`
      :"Les compléments sont limités à une couche au total par pose."}</small>}
-    {layer?.active&&<small>Protection jusqu’au {date(layer.until)} (Paris).{bed.mulchTopUp&&" La date reste la même après un complément."}</small>}
+    {layer?.active&&<small>Protection jusqu’au {date(layer.until)} (Paris).{bed.mulchTopUp&&!layer.mix&&" La date reste la même après un complément."}</small>}
     {!locked&&<> <button type="button" className={board.control} data-mulch-remove disabled={busy||workLeft<removeMinutes}
      onClick={()=>choose({action:"bed-mulch-remove",zoneId,expectedRevision:bed.revision,expectedCents:0,expectedMinutes:removeMinutes},
        `Retirer le paillage ? 0 € · ${formatKqMulchTime(removeMinutes)}. La matière déjà transformée reste au sol. Rien ne revient en stock.`,"Paillage retiré. Le sol et la matière déjà restituée restent dans le bac.")}>
@@ -240,11 +250,12 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
      <p>{nitrogen.remaining===0?"Stock suffisant pour la substitution à la récolte.":`Il manque ${nitrogen.remaining} pt${nitrogen.remaining===1?"":"s"} d’azote pour la substitution à la récolte.`}</p>
      <small>À la récolte, la plante peut utiliser sur le stock restant {nitrogen.threshold} points d’azote à la place d’un point de réserve si la réserve est à 1 ou 2 sur 4 et si le bac a eu au moins 8 relevés favorables pendant la culture. Le bilan est enregistré au transfert vers le séchoir. Les points déjà absorbés pendant la culture ne comptent pas deux fois. Ce sont des points de jeu.</small>
     </section>}
-    {nutrients?.layer&&<><p>Reste à libérer : <Nutrients values={nutrients.layer.remaining}/></p>{layer&&<MaterialEcology material={layer.code}/>}<DecompositionHelp/></>}
+    {nutrients?.layer&&<><p>Reste à libérer : <Nutrients values={nutrients.layer.remaining}/></p>{layer&&<MaterialEcology material={layer.code}/>} {layer?.mix&&<MaterialEcology material={layer.mix.b}/>}<DecompositionHelp/></>}
     {nutrients&&<><p>Restitution au sol : <Nutrients values={nutrients.returned}/>.</p>
      <small>{nitrogen?"La restitution historique est distincte du prélèvement. Les bilans de culture compatibles comptent le phosphore et le potassium prélevés aux racines.":"Ces indices ne mesurent pas l’absorption par la plante."}</small></>}
    </details>}
    {!locked&&<>
+   {!covered&&!store&&!bed.careDue&&living.mulchMixAvailable&&<MulchMixPicker bed={bed} living={living} zoneId={zoneId} cash={cash} busy={busy} choose={choose}/>}
    {(!covered||store)&&<fieldset disabled={busy} className={styles.picker}><legend>{store?"Mettre en réserve":"Choisir la matière"}</legend>
     {[{name:"Apports de surface",codes:shownCodes.filter(code=>newOrganics.includes(code)||!!getKqTerralbaSurface(code))},
       {name:"Paillages",codes:shownCodes.filter(code=>!newOrganics.includes(code)&&!getKqTerralbaSurface(code))}].filter(section=>section.codes.length).map(section=>
@@ -261,7 +272,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
       {reference&&<p data-surface-format>{reference.pack} · {!buyableTerralba.includes(picked)?"stock utilisable · achat indisponible":`${formatKqCash(reference.cents)} le sachet`}</p>}
       <div className={styles.stats}>
        <span title="Dessèchement"><Droplets size={15} aria-hidden="true"/><b aria-label={`Dessèchement jusqu’à moins ${rule.slow} %`}>−{rule.slow} %</b></span>
-       <span title="Durée maximale de protection"><Clock3 size={15} aria-hidden="true"/><b aria-label={`Protection jusqu’à ${rule.days} jours de jeu`}>{rule.days} j max.</b></span>
+       <span title="Durée maximale de protection"><Clock3 size={15} aria-hidden="true"/><b aria-label={`Protection jusqu’à ${protection} jours de culture`}>{protection} j de culture max.</b></span>
       </div>
      </div>
     </header>
@@ -270,7 +281,7 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
        <><p><b>Libération max.</b> <span>1 couche · {bed.area} m²</span></p>
         {completeNpk&&potential?<NutrientBreakdown values={potential} label="Plafond en points de jeu"/>:<small>Potentiel nutritif non relevé.</small>}
         <small>Points de jeu · Mg non mesuré</small>
-        <small data-mulch-potential-note>Se libère en se décomposant. Le prochain relevé peut compter le phosphore et le potassium si les racines y ont accès.</small></>}
+        <small data-mulch-potential-note>{picked==="residues"?"L’azote des résidus est recyclé à part. Il ne s’ajoute pas au stock d’azote de surface.":"Se libère en se décomposant. Le prochain relevé peut compter le phosphore et le potassium si les racines y ont accès."}</small></>}
     </div>
     {bed.careDue&&!store?<p>Remets d’abord le bac en état.</p>:<div className={styles.actions}>{actions.length?actions:<p>Les résidus se récupèrent après récolte.</p>}</div>}
     <details className={styles.materialDetails}>
@@ -289,4 +300,49 @@ export function KqBedMulchPanel({bed,living,zoneId,running,busy,cash,choose,refr
     <button type="button" className={board.control} disabled={busy} onClick={refresh}>Actualiser le bac</button></div>
   </div>
  </Container>;
+}
+
+
+function MulchMixPicker({bed,living,zoneId,cash,busy,choose}:Pick<MulchProps,"bed"|"living"|"zoneId"|"cash"|"busy"|"choose">){
+ const [pair,pickPair]=useState(0);
+ const [pct,pickPct]=useState<25|50|75>(50);
+ const [aOrigin,pickAOrigin]=useState<KqMulchOrigin>("buy"),[bOrigin,pickBOrigin]=useState<KqMulchOrigin>("buy");
+ const [a,b]=KQ_MIX_PAIRS[pair];
+ const parts:[KqMulchMixPart,KqMulchMixPart]=[{material:a,percent:pct,origin:aOrigin},
+  {material:b,percent:(100-pct) as 25|50|75,origin:bOrigin}];
+ const options:Partial<Record<KqMulchCode,KqMulchOption>>=living.mulchOptions??{};
+ const quote=getKqMulchMixQuote(options,bed.area,parts);
+ const blocked=!quote?"Choisis des sources disponibles":living.mulchWorkMinutes===undefined||quote.minutes>living.mulchWorkMinutes?"Temps insuffisant":
+  quote.cents>cash?"Budget insuffisant":parts.some(p=>p.origin==="stock"&&(living.mulchStock?.[p.material]??0)<bed.area*p.percent/100)?"Stock insuffisant":null;
+ const source=(part:KqMulchMixPart,change:(origin:KqMulchOrigin)=>void)=><label>{materialLabels[part.material]} · {part.percent} % ({surface(bed.area*part.percent/100)})
+  <select value={part.origin} disabled={busy} onChange={event=>change(event.target.value as KqMulchOrigin)}>
+   <option value="buy" disabled={options[part.material]?.priceCents==null}>Acheter</option>
+   <option value="collect" disabled={options[part.material]?.collectMinutes==null}>Collecter</option>
+   <option value="stock">Stock ({surface(living.mulchStock?.[part.material]??0)})</option>
+  </select></label>;
+ const label=parts.map(p=>`${p.percent} % ${materialLabels[p.material]}`).join(" + ");
+ const maxNutrients=options[a]?.nutrients&&options[b]?.nutrients
+  ?Object.fromEntries((["n","p","k"] as const).map(k=>[k,Math.floor((pct*options[a]!.nutrients![k]+(100-pct)*options[b]!.nutrients![k])/100)])) as NonNullable<KqMulchOption["nutrients"]>:null;
+ return <details data-mulch-mix className={styles.choice}><summary>Créer un mélange · 100 % de la surface</summary>
+  <div className={styles.picker}>
+   <fieldset disabled={busy}><legend>Deux matières</legend>
+    {KQ_MIX_PAIRS.map(([x,y],i)=><button type="button" className={board.control} aria-pressed={i===pair} onClick={()=>pickPair(i)} key={x+y}>{materialLabels[x]} + {materialLabels[y]}</button>)}
+   </fieldset>
+   <fieldset disabled={busy}><legend>Parts · 100 %</legend>
+    {([25,50,75] as const).map(p=><button type="button" className={board.control} aria-pressed={pct===p} onClick={()=>pickPct(p)} key={p}>{p} / {100-p}</button>)}
+   </fieldset>
+   {source(parts[0],pickAOrigin)}{source(parts[1],pickBOrigin)}
+   {maxNutrients&&<NutrientBreakdown label="Libération maximale du mélange · points de jeu" values={maxNutrients}/>}
+   <small>Une seule couche. Les matières sont payées par unité entière ; les restes vont en réserve. La libération dépend de la décomposition.</small>
+   {quote&&<p>{formatKqCash(quote.cents)} · {formatKqMulchTime(quote.minutes)}<br/>{Object.entries(quote.spare).filter(([,n])=>n>0).map(([m,n])=>`${materialLabels[m as KqMulchCode]} : ${surface(n)} restant en stock`).join(" · ")}</p>}
+   {quote&&!blocked&&<><KqBedDecisionBudget cash={cash} work={living.mulchWorkMinutes} cents={quote.cents} minutes={quote.minutes}/>
+    {living.mulchStock&&<small data-mulch-mixture-stock-after>Réserve après : {parts.map(p=>{
+      const after=getKqDecisionStockAfter(living.mulchStock?.[p.material]??0,quote.stockNeeded[p.material]??0,quote.spare[p.material]??0);
+      return `${materialLabels[p.material]} ${after===null?"non relevée":surface(after)}`;
+     }).join(" · ")}</small>}</>}
+   <button type="button" className={board.control} disabled={busy||!!blocked||!quote} onClick={()=>quote&&choose({
+    action:"bed-mulch-mix",zoneId,expectedRevision:bed.revision,parts,expectedCents:quote.cents,expectedMinutes:quote.minutes
+   },`Poser une couche : ${label} ? ${formatKqCash(quote.cents)} · ${formatKqMulchTime(quote.minutes)}.`,`Mélange posé : ${label}.`)}>{blocked??"Poser le mélange"}</button>
+  </div>
+ </details>;
 }

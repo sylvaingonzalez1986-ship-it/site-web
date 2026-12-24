@@ -104,7 +104,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
       <div className={styles.albumLayout}>
         {!embedded ? <KqChapterHeading title="Collection" titleId="botte-collection-title" compact actions={<button type="button" className={styles.close} onClick={onClose} aria-label="Fermer la collection"><X aria-hidden="true" /></button>} /> : null}
         <div data-farm-guide-host />
-        <div className={styles.albumTabs} role="tablist" aria-label="Choisir une collection">
+        <div className={styles.albumTabs} role="tablist" data-kq-palette="choices" aria-label="Choisir une collection">
           {(["botte", "buddies"] as const).map(kind => <button key={kind} className={retro.sectionSign} type="button" role="tab" id={`collection-tab-${kind}`} data-collection-tab={kind} aria-selected={album === kind} aria-controls={`collection-panel-${kind}`} tabIndex={album === kind ? 0 : -1} onClick={() => selectAlbum(kind)} onKeyDown={event => {
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
             event.preventDefault();
@@ -123,7 +123,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
         </div> : null}
         <KqAlbumSummary label={api.isTutorial ? "Cartes différentes en stock" : "Cartes de culture en stock"} owned={inventory ? owned : null} total={KQ_CARDS.length} quantity={inventory ? copies : null} quantityLabel="Exemplaires disponibles" />
         <div className={styles.filters}>
-          <nav aria-label="Afficher les cartes"><button type="button" aria-pressed={ownership === "owned"} disabled={!inventory} onClick={() => setOwnership("owned")}>Mes cartes <b>{inventory ? owned : "…"}</b></button><button type="button" aria-pressed={ownership === "all"} onClick={() => setOwnership("all")}>Album complet <b>{KQ_CARDS.length}</b></button><button type="button" aria-pressed={ownership === "missing"} disabled={!inventory} onClick={() => setOwnership("missing")}>Manquantes <b>{inventory ? KQ_CARDS.length - owned : "…"}</b></button></nav>
+          <nav data-kq-palette="choices" aria-label="Afficher les cartes"><button type="button" aria-pressed={ownership === "owned"} disabled={!inventory} onClick={() => setOwnership("owned")}>Mes cartes <b>{inventory ? owned : "…"}</b></button><button type="button" aria-pressed={ownership === "all"} onClick={() => setOwnership("all")}>Album complet <b>{KQ_CARDS.length}</b></button><button type="button" aria-pressed={ownership === "missing"} disabled={!inventory} onClick={() => setOwnership("missing")}>Manquantes <b>{inventory ? KQ_CARDS.length - owned : "…"}</b></button></nav>
           <KqAlbumSearch active={Boolean(query.trim()) || utility !== "all" || rarity !== "all"} matches={inventory ? visible.length : null}>
             <label className={styles.search}><Search size={17} aria-hidden /><input type="search" aria-label="Rechercher une carte" placeholder="Nom, situation…" value={query} onChange={event => setQuery(event.target.value)} /></label>
             <label className={styles.utility}><span>Utilité</span><select aria-label="Filtrer par utilité" value={utility} onChange={event => setUtility(event.target.value)}><option value="all">Toutes les utilités</option>{Object.entries(KQ_CARD_ROLES).map(([key, role]) => <option key={key} value={key}>{role.label}</option>)}</select></label>

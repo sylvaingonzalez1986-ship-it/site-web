@@ -14,6 +14,7 @@ import { privateBedCycle, type CycleFixture } from "../kq-private-bed-cycle";
 import type { KqStorageLot } from "../kanab-quest-storage";
 import type { KqDryingTransferReceipt } from "../kanab-quest-api";
 import { applyKqPlayerRunAction,applyKqRunAction } from "./kanab-quest-backend";
+import { createKqIndoorIncidents } from "./kq-indoor-incidents";
 import { kqSettledIncidentRuns } from "../kanab-quest-incident-schedule";
 import { isKqIncidentState } from "../kanab-quest-incidents";
 import { startKqGame,type KqGameState } from "../kanab-quest-game";
@@ -1170,7 +1171,10 @@ it("transfère deux récoltes comparables au Stockage une seule fois après le S
    const parameters=name==="rpc_kq_bed_flower_bonus"?[args.p_user_id,args.p_run_id]:
     name==="rpc_kq_record_harvest_mass_receipt"?[args.p_user_id,args.p_run_id,args.p_expected_updated_at,args.p_receipt]:
     name==="rpc_kq_update_run_state"?[args.p_user_id,args.p_run_id,args.p_expected_updated_at,args.p_action,args.p_next_state,args.p_flower]:
-    name==="rpc_kq_transfer_dried_lot"?[args.p_user_id,args.p_flower_id]:null;
+    name==="rpc_kq_transfer_dried_lot"?[args.p_user_id,args.p_flower_id]:
+    // This historical fixture has not installed V3 yet. Let the real DB
+    // return function-not-found, as it would during a rolling deployment.
+    name==="rpc_kq_recycling_v3_cutoff"?[args.p_user_id,args.p_zone_id]:null;
    if(!parameters)throw Error("unexpected RPC: "+name);
    try{return {data:(await db.query<{result:unknown}>(`SELECT ${name}(${parameters.map((_,i)=>"$"+(i+1)).join(",")}) result`,parameters)).rows[0].result,error:null}}
    catch(error){return {data:null,error:{message:String(error)}}}
@@ -2896,9 +2900,14 @@ it("Basilic : relève la présence à l’arrivée, conserve le reçu à la tail
   const moment=async(seconds:number)=>(await db.query<{t:string}>(
    "SELECT kq_game_elapsed_deadline($1,$2,rpc_kq_game_clock_cutover())::text t",[anchor,seconds])).rows[0].t;
   const due=await moment(4*14400),before=await moment(4*14400-10);
-  const plan={day:14,at:due};
-  const initial={version:1,day:10,incidents:[],interventions:[],lastGeneratedId:0,seedKey:14,
-   soilSchedule:true,extendedSchedule:true,basilArrival:plan};
+  // Use the ordinary server seed plan. The fixture has already switched to
+  // accelerated time, so 12 real hours correspond to nine incident days.
+  const planted=Date.parse(anchor);
+  const cutover=Date.parse((await db.query<{t:string}>("SELECT rpc_kq_incident_clock_cutover()::text t")).rows[0].t);
+  const initial=createKqIndoorIncidents(new Date(planted-12*3600_000).toISOString(),planted,cutover,14);
+  const plan=initial.basilArrival!;
+  expect(initial.day).toBe(10);
+  expect(plan).toEqual({day:14,at:new Date(due).toISOString()});
   await db.query("INSERT INTO lottery_card_definitions VALUES($1,$2)",[card,code]);
   await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000),($2,200000)",[owner,outsider]);
   await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[owner,{...layout,zones:[{...zones[0],buddieCode:code}]}]);
@@ -5448,3 +5457,259 @@ it("retire seulement l’excédent d'une famille en une heure, avec un reçu uni
  expect((await db.query<{n:number}>(`SELECT count(*)::int n FROM kq_bed_timeline CROSS JOIN LATERAL jsonb_array_elements(events) e
  WHERE user_id=$1 AND zone_id='bac' AND e->>'detail'='woodlice:excess'`,[owner])).rows[0].n).toBe(1);
 },60000);
+
+it("aligne le crédit de compost et l’air des racines sur le bilan daté",async()=>{
+ await db.exec(read("20261223160100_kq_root_stock_and_air").replaceAll("statement_timestamp()","public.fixture_storage_now()"));
+ const {checkRootStock}=await import("./kq-root-stock-cases");
+ await checkRootStock(db);
+},90000);
+
+it("relie la croissance et les restitutions des compagnes au budget du bac",async()=>{
+ await db.exec(read("20261223160200_kq_companion_growth_budget"));
+ const {checkCompanionGrowth}=await import("./kq-companion-growth-cases");
+ await checkCompanionGrowth(db);
+},90000);
+
+it("vérifie la continuité des dosages et les durées des matières de surface",async()=>{
+ await db.exec(read("20261223160300_kq_bed_inputs_consistency"));
+ const {checkBedInputs}=await import("./kq-bed-inputs-cases");
+ await checkBedInputs(db);
+},90000);
+
+it("intègre les relevés intermédiaires des nouvelles cultures et conserve les anciens bilans",async()=>{
+ await db.exec(read("20261223160400_kq_root_access_period"));
+ const {checkRootStock}=await import("./kq-root-stock-cases");
+ await checkRootStock(db,true);
+},90000);
+
+
+it("conserve chaque reçu et le budget des compagnes en réutilisant le début du repos",async()=>{
+ const {checkBedCatchup}=await import("./kq-bed-catchup-cases");
+ const ids:string[]=[];
+ const repeats=onNative&&process.env.KQ_TEST_CATCHUP_REPEATS==="3"?3:1;
+ const baseline=onNative?await checkBedCatchup(db,ids,"before"):null;
+ if(baseline)for(let i=1;i<repeats;i++)expect(await checkBedCatchup(db,ids,"before")).toEqual(baseline);
+ await db.exec(read("20261223160500_kq_companion_rest_projection"));
+ if(baseline)for(let i=0;i<repeats;i++)expect(await checkBedCatchup(db,ids,"after")).toEqual(baseline);
+ const {checkCompanionGrowth}=await import("./kq-companion-growth-cases");
+ await checkCompanionGrowth(db);
+},120000);
+
+it("garde le calcul intermédiaire du repos privé et préserve le projecteur historique",async()=>{
+ const roles=await db.query<{allowed:boolean}>(`SELECT has_function_privilege(role_name,fn,'EXECUTE') allowed
+  FROM unnest(ARRAY['anon','authenticated','service_role']) role_name
+  CROSS JOIN unnest(ARRAY[
+   'public.kq_bed_companion_project_from_v1(jsonb,timestamptz,public.kq_living_beds,public.kq_bed_habitat_history)',
+   'public.kq_bed_companion_project(jsonb,timestamptz,public.kq_living_beds)',
+   'public.kq_settle_companion_minerals_v1(uuid,text,timestamptz,integer,uuid)']) fn`);
+ expect(roles.rows).toHaveLength(9);
+ expect(roles.rows.every(({allowed})=>allowed===false)).toBe(true);
+ const {checkRootStock}=await import("./kq-root-stock-cases");
+ await checkRootStock(db,true);
+},90000);
+
+it("ne prélève aucun résidu sur une couche vide quand la surface épuise la matière organique",async()=>{
+ // La surface consomme les cinq unités disponibles. Seul un mycélium déjà présent en profondeur peut décroître.
+ const settle=async(second:number)=>(await db.query(`WITH seed AS (
+   SELECT '2026-01-02T00:00:00Z'::timestamptz t,ARRAY[8,$1::int,0] fungi,
+    jsonb_populate_record(NULL::public.kq_living_beds,'{"springtails":false,"worms":false,"woodlouse_points":0}') b
+ ), habitat AS (
+   SELECT t,b,jsonb_populate_record(NULL::public.kq_bed_habitat_history,jsonb_build_object(
+    'closed_at','2026-01-01T00:00:00Z','pockets','{"water":[70,70,70]}'::jsonb,'mycelium',fungi,
+    'food_web',jsonb_build_object('fungi',fungi,'inputs',134+$1::int)||
+     '{"version":1,"organic":5,"soil":120,"dormant":1,"fauna":0,"residues":0,"respired":0,"host":0,
+       "symbiosis":0,"exports":0,"accessP":0,"grazed":0,"deaths":0,"droppings":0,"paid":0}'::jsonb)) h
+   FROM seed
+ ), settled AS MATERIALIZED (
+   SELECT public.kq_bed_food_settle(public.kq_bed_feed(h,b,t,false,1),h,NULL,t,50,1) x FROM habitat
+ )
+ SELECT to_jsonb((x).mycelium) fungi,((x).food_web->>'residues')::int residues,
+  public.kq_bed_food_valid((x).food_web) ok FROM settled`,[second])).rows[0];
+ const existing={fungi:[10,0,0],residues:1,ok:true};
+ await expect(settle(0)).rejects.toThrow("kq_bed_food_conservation");
+ expect(await settle(1)).toEqual(existing);
+ await db.exec(read("20261223170500_kq_bed_fungi_floor"));
+ expect(await settle(0)).toEqual({fungi:[10,0,0],residues:0,ok:true});
+ expect(await settle(1)).toEqual(existing);
+});
+
+it.skipIf(!onNative)("crédite un compost à échéance et débite un seul bilan concurrent, même après annulation",async()=>{
+ const {checkRootConcurrency}=await import("./kq-root-stock-cases");
+ const second=concurrent();
+ try{await checkRootConcurrency(db,second);}finally{await second.close();}
+},90000);
+
+it.skipIf(!onNative)("réserve une seule fois les minéraux des compagnes quand deux sessions reprennent le bac",async()=>{
+ const {checkCompanionConcurrency}=await import("./kq-companion-growth-cases");
+ const second=concurrent();
+ try{await checkCompanionConcurrency(db,second);}finally{await second.close();}
+},90000);
+
+it("retarde sans annuler l’effondrement des seules galeries entretenues sous couvert",async()=>{
+ const migration=read("20261223180000_kq_bed_structure");
+ await db.exec(migration);
+ await db.exec(migration);
+ // No retroactive protection, even on an already tracked bed.
+ expect((await db.query("SELECT 1 FROM kq_bed_habitat_history WHERE gallery_support IS NOT NULL LIMIT 1")).rows).toEqual([]);
+ const states=await db.query<{label:string;points:number[];remaining:(number|null)[];air:number;scoped:boolean}>(`
+WITH RECURSIVE cases(label,protection,covered,moisture) AS (
+ VALUES ('covered',ARRAY[0,0,0],true,60),('bare',ARRAY[0,0,0],false,60),
+  ('dry',ARRAY[0,0,0],true,41),('legacy',NULL::int[],true,60)
+), steps(label,covered,moisture,n,h) AS (
+ SELECT label,covered,moisture,0,jsonb_populate_record(NULL::public.kq_bed_habitat_history,
+  jsonb_build_object('gallery_top',0,'gallery_mid',0,'gallery_deep',0,'gallery_tracked',true,
+   'gallery_support',protection,'worm_life','{"epigeic":{"animals":[{"stage":"adult","health":80}]}}'::jsonb))
+ FROM cases
+ UNION ALL
+ SELECT label,covered,moisture,n+1,
+  public.kq_bed_guild_galleries(h,
+   jsonb_populate_record(NULL::public.kq_living_beds,jsonb_build_object('worms',n<25,
+    'worm_points',CASE WHEN n<25 THEN 3 ELSE 0 END,'worm_galleries_since','2026-01-01T00:00:00Z')),
+   CASE WHEN n<25 THEN 60 ELSE moisture END,n<25 OR covered,'2026-01-02T00:00:00Z',true)
+ FROM steps WHERE n<61
+)
+SELECT label,
+ jsonb_agg((h).gallery_top ORDER BY n) FILTER (WHERE n IN (24,25,26,28,38,43,61)) points,
+ jsonb_agg((h).gallery_support[1] ORDER BY n) FILTER (WHERE n IN (24,25,26,28,38,43,61)) remaining,
+ bool_and((h).gallery_mid=0 AND (h).gallery_deep=0 AND (h).gallery_top BETWEEN 0 AND 24) scoped,
+ max(public.kq_bed_gallery_air(h,moisture)) FILTER (WHERE n=38) air
+FROM steps GROUP BY label ORDER BY label`);
+ const ordinary=[24,24,23,21,11,6,0], balance=[18,18,17,15,5,0,0];
+ expect(states.rows).toEqual([
+  {label:"bare",points:ordinary,remaining:balance,scoped:true,air:0},
+  {label:"covered",points:[24,24,24,23,20,18,0],remaining:balance,scoped:true,air:1},
+  {label:"dry",points:ordinary,remaining:balance,scoped:true,air:0},
+  {label:"legacy",points:ordinary,remaining:Array(7).fill(null),scoped:true,air:0},
+ ]);
+ // The terminal drought shortcut must match one collapse at a time.
+ const dry=await db.query(`SELECT
+  public.kq_bed_structure_decay(ARRAY[18,12,5],5,2,0,2) folded,
+  public.kq_bed_structure_decay(public.kq_bed_structure_decay(ARRAY[18,12,5],6,3,1,1),5,2,0,1) stepped,
+  public.kq_bed_structure_decay(NULL,5,2,0,2) legacy,
+  public.kq_bed_structure_decay(ARRAY[18,12,5],0,0,0,90) depleted`);
+ expect(dry.rows[0]).toEqual({folded:[5,2,0],stepped:[5,2,0],legacy:null,depleted:[0,0,0]});
+ const grants=await db.query(`SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) role_name
+  WHERE has_function_privilege(role_name,'public.kq_bed_structure_decay(integer[],integer,integer,integer,integer)','EXECUTE')`);
+ expect(grants.rows).toEqual([]);
+},60000);
+
+it("restitue seulement des points déjà absorbés, par étapes, sans crédit doublé",async()=>{
+ await db.exec(read("20261223220000_kq_bed_mulch_mix_v3"));
+ await db.exec(read("20261223221000_kq_bed_crop_recycling_v3").replaceAll("statement_timestamp()","public.fixture_storage_now()"));
+ await db.exec(read("20261223222000_kq_companion_disposition_v3"));
+ const {checkRecyclingV3}=await import("./kq-recycling-v3-cases");
+ await checkRecyclingV3(db);
+},90000);
+
+it.skipIf(!onNative)("n’accorde qu’une seule restitution V3 après deux sessions concurrentes ou une annulation",async()=>{
+ const {checkRecyclingV3Concurrency}=await import("./kq-recycling-v3-cases");
+ const second=concurrent();
+ try{await checkRecyclingV3Concurrency(db,second);}finally{await second.close();}
+},90000);
+
+it("Mémoire longue : le vrai RPC conserve les limites de cycles sans modifier la culture",async()=>{
+ // Existing fictitious rows from preceding full-stack receipts are still
+ // untouched when the additive migration is installed.
+ const prior=(await db.query<{user_id:string;zone_id:string;events:{kind:string;at:string}[]}>(`
+  SELECT user_id,zone_id,events FROM public.kq_bed_timeline
+  WHERE EXISTS (SELECT FROM jsonb_array_elements(events) e WHERE e->>'kind'='close')
+  AND EXISTS (SELECT FROM jsonb_array_elements(events) e WHERE e->>'kind'='sow') LIMIT 1`)).rows[0];
+ expect(prior).toBeDefined();
+ const before=await call(undefined,null,prior.user_id);
+ await db.exec(read("20261224204000_kq_bed_cycle_memory"));
+ const upgraded=await call(undefined,null,prior.user_id);
+ const strip=(s:KqMediumSnapshot)=>({...s,livingSoil:s.livingSoil&&{...s.livingSoil,beds:Object.fromEntries(Object.entries(s.livingSoil.beds).map(([z,b])=>{
+  const copy={...b};delete copy.cycleMemory;return [z,copy];
+ }))}});
+ expect(strip(upgraded)).toEqual(before);
+ const memory=upgraded.livingSoil!.beds[prior.zone_id].cycleMemory;
+ expect(memory).toEqual(prior.events.filter(e=>e.kind==="sow"||e.kind==="close"));
+ const rows=async()=>(await db.query(`SELECT events,milestones FROM public.kq_bed_timeline WHERE user_id=$1 AND zone_id=$2`,[prior.user_id,prior.zone_id])).rows;
+ const first=await rows();expect(first).toEqual([{events:prior.events,milestones:[]}]);
+ expect(await call(undefined,null,prior.user_id)).toEqual(upgraded);
+ expect(await rows()).toEqual(first);
+ // Real receipt routine, with explicitly simulated timestamp, exercises the
+ // actual trigger and the real RPC projection after the short log is evicted.
+ await db.exec("BEGIN");try{
+  const time=Date.parse(prior.events.at(-1)!.at);
+  for(let i=1;i<=18;i++)await db.query("SELECT public.kq_bed_log_action($1,$2,'mulch','leaves',$3)",[prior.user_id,prior.zone_id,new Date(time+i*60_000).toISOString()]);
+  const after=await call(undefined,null,prior.user_id);
+  expect(after.livingSoil!.beds[prior.zone_id].timeline?.events).toHaveLength(16);
+  expect(after.livingSoil!.beds[prior.zone_id].cycleMemory).toEqual(memory);
+  expect(after.cashCents).toBe(upgraded.cashCents);
+  expect(after.livingSoil!.beds[prior.zone_id].resources).toEqual(upgraded.livingSoil!.beds[prior.zone_id].resources);
+ }finally{await db.exec("ROLLBACK");}
+ expect(await rows()).toEqual(first);
+},90000);
+
+it("Journal graphique : le vrai RPC joint le coût validé au geste une seule fois",async()=>{
+ // Install after the exact preceding fixture migration chain, on synthetic data only.
+ await db.exec(read("20261224210000_kq_bed_journal_cost").replaceAll("clock_timestamp()","public.fixture_storage_now()"));
+ const owner=randomUUID(),other=randomUUID(),two={...layout,zones:zones.map(z=>({...z,optionCodes:["SIM-SUBSTRATE-01"]}))};
+ for(const id of [owner,other]){
+  await db.query("INSERT INTO kq_equipment_wallets(user_id,cash_cents) VALUES($1,200000)",[id]);
+  await db.query("INSERT INTO kq_warehouse_layouts(user_id,state) VALUES($1,$2)",[id,two]);
+  await call(fill,undefined,id);
+ }
+ await call({...fill,zoneId:"table"},undefined,owner);
+ const before=await call(undefined,null,owner);
+ const command={action:"bed-mulch",zoneId:"bac",expectedRevision:before.livingSoil!.beds.bac.revision,material:"leaves",origin:"buy",expectedCents:500,expectedMinutes:30};
+ const token=randomUUID();
+ const receiptCount=async()=>(await db.query<{n:number}>("SELECT count(*)::int n FROM public.kq_medium_receipts WHERE user_id=$1 AND request_key=$2",[owner,token])).rows[0].n;
+ await expect(call({...command,expectedCents:499},token,owner)).rejects.toThrow();
+ expect(await receiptCount()).toBe(0);
+ expect(await call(undefined,null,owner)).toEqual(before);
+ const after=await call(command,token,owner);
+ const afterBed=after.livingSoil!.beds.bac;
+ expect(after.cashCents).toBe(before.cashCents-500);
+ expect(after.livingSoil!.mulchWorkMinutes).toBe(before.livingSoil!.mulchWorkMinutes!-30);
+ expect(afterBed.timeline?.events.at(-1)).toMatchObject({kind:"mulch",cost:{cents:500,minutes:30}});
+ expect(afterBed.timeline?.checkpoint).not.toHaveProperty("cost");
+ expect(await receiptCount()).toBe(1);
+ expect(await call(command,token,owner)).toEqual(after);
+ expect(await call(undefined,null,owner)).toEqual(after);
+ expect(await receiptCount()).toBe(1);
+ expect(after.livingSoil!.beds.table.timeline?.events??[]).toEqual([]);
+ expect((await call(undefined,null,other)).livingSoil!.beds.bac.timeline?.events??[]).toEqual([]);
+ const remove={action:"bed-mulch-remove",zoneId:"bac",expectedRevision:afterBed.revision,expectedCents:0,expectedMinutes:30};
+ const removed=await call(remove,undefined,owner);
+ expect(removed.cashCents).toBe(after.cashCents);
+ expect(removed.livingSoil!.mulchWorkMinutes).toBe(after.livingSoil!.mulchWorkMinutes!-30);
+ expect(removed.livingSoil!.beds.bac.timeline?.events.at(-1)).toMatchObject({kind:"remove",cost:{cents:0,minutes:30}});
+},90000);
+
+it("Continuité : trois cycles successifs, mêmes réserves, stockage et mémoire sans doublon",async()=>{
+ const {checkMulticycleContinuity}=await import("./kq-multicycle-continuity-fixture");
+ await checkMulticycleContinuity(db);
+},240000);
+
+it("Comparaison recyclage : trois comptes fictifs, même horloge et reprise sans double crédit",async()=>{
+ // Advance the existing authoritative wall-clock guard with the isolated fixture clock.
+ await db.exec(`DO $$ DECLARE fn regprocedure:='public.kq_settle_companion_minerals_v1(uuid,text,timestamptz,integer,uuid)'::regprocedure;
+ BEGIN EXECUTE replace(pg_get_functiondef(fn),'statement_timestamp()','public.fixture_storage_now()'); END $$;`);
+ const {checkMulticycleContinuity}=await import("./kq-multicycle-continuity-fixture");
+ const start=(await db.query<{x:string}>("SELECT date_trunc('milliseconds',clock_timestamp())::text x")).rows[0].x;
+ const off=await checkMulticycleContinuity(db,{start,cycles:2,recycling:"off"});
+ console.log("Comparaison : témoin OFF terminé");
+ const outside=await checkMulticycleContinuity(db,{start,cycles:2,recycling:"outside"});
+ console.log("Comparaison : sorties terminées");
+ const kept=await checkMulticycleContinuity(db,{start,cycles:2,recycling:"kept"});
+ const evidence={scope:"Fictitious game-point accounting, no real data or physical measurements",start,off,outside,kept};
+ if(process.env.KQ_RECYCLING_COMPARISON_REPORT)writeFileSync(process.env.KQ_RECYCLING_COMPARISON_REPORT,JSON.stringify(evidence,null,2));
+ expect(off.final.receipts).toHaveLength(0);
+ expect(outside.final.receipts).toHaveLength(2);
+ expect(kept.final.receipts).toHaveLength(2);
+ expect(outside.final.receipts.every(r=>r.disposition==="outside"&&Object.values(r.released).every(v=>v===0))).toBe(true);
+ expect(kept.snapshots[0].ready.receipts[0].disposition).toBe("kept");
+ expect(kept.snapshots[1].sow.at).toBe(kept.snapshots[0].ready.at);
+ expect(Object.values(kept.snapshots[1].sow.receipts[0].released).every(v=>v===0)).toBe(true);
+ expect(kept.final.receipts[0].work).toBeGreaterThan(0);
+ for(const result of [off,outside,kept]){
+  expect(result.final.lots).toHaveLength(2);
+  expect(result.final.markers).toHaveLength(4);
+  for(const rec of result.final.receipts)for(const e of Object.keys(rec.points)){
+   expect(rec.released[e]).toBeGreaterThanOrEqual(0);
+   expect(rec.released[e]).toBeLessThanOrEqual(rec.points[e]);
+  }
+ }
+},420000);

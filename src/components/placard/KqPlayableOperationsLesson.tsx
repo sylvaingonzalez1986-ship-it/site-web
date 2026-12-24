@@ -63,7 +63,7 @@ function Lesson({ lesson, onProgress }: Props) {
   };
   return <KqTutorialApiProvider api={api}><KqLessonTentProvider>
     <section className={styles.lesson} data-playable-operations={lesson} data-operations-complete={progress.complete || undefined}>
-      <nav className={styles.nav} aria-label="Espaces de cet essai">
+      <nav className={styles.nav} data-kq-palette="choices" aria-label="Espaces de cet essai">
         {lesson === 'market' ? <button type="button" aria-pressed={view === 'market' && marketMode === 'sales'} onClick={() => { setMarketMode('sales'); show('market'); }}>Commerce · Vendre</button> : null}
         {lesson === 'market' ? <button type="button" aria-pressed={view === 'market' && marketMode === 'dashboard'} onClick={() => { setMarketMode('dashboard'); show('market'); }}>Mon stock en vente</button> : null}
         {lesson === 'market' ? <button type="button" aria-pressed={view === 'business'} onClick={() => show('business')}><Store size={16} aria-hidden="true" />Commerce · Développer</button> : null}

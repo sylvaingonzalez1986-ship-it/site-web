@@ -39,7 +39,7 @@ export function KqLoicTable({ owner, onBack }: { owner?: string; onBack?: () => 
       <p>Ton Buddie et tes six Bottes sont prêtés. Échange tes dés, essaie une Botte ou un pouvoir, puis valide les six étapes. Il n’est pas nécessaire de gagner.</p>
       <p>Hors classement. Aucun achat, pack ou stock n’est modifié.</p>
       {attempt > 0 && <p role="status">{attempt === 6 ? "Exercice terminé · 6 étapes sur 6." : attempt + " étapes sur 6 validées."}</p>}
-      <nav className={styles.nav} aria-label="Exercice de Loïc">
+      <nav className={styles.nav} data-kq-palette="choices" aria-label="Exercice de Loïc">
         <button type="button" className={styles.primary} onClick={openTable} data-loic-v9-launch>{attempt === 6 ? "Refaire l’exercice" : attempt ? "Reprendre l’exercice" : "Jouer les six étapes"}</button>
         {onBack ? <button type="button" onClick={onBack}>Retour à l’Arène</button> : <Link href="/arene/placard?view=competition">Retour à l’Arène</Link>}
       </nav>

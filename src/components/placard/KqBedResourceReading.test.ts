@@ -106,3 +106,22 @@ it("sépare le stock du blocage racinaire et le complément reconnu de la derni�
   expect(text).toContain("Provenance non journalisée");
   expect(text).not.toContain("Carence simulée");
 });
+
+it("présente les comptes exclusifs en barres sans compter les résidus deux fois ni inventer de tissu",()=>{
+ const html=render({resources});
+ expect(html).toContain('data-bed-resource-flow');
+ expect(html).toContain('data-flow-element="mg"');
+ expect(html).toContain('Prélèvement des compagnes non suivi');
+ expect(html).toContain('Total comptable 20');
+ expect(html).not.toContain('Compagnes (cumul) 0');
+ expect(html).not.toContain('data-bed-different-needs');
+});
+
+it("ne signale des besoins différents que sur des relevés confirmés, pas sur la quantité comparée",()=>{
+ const reading={at:"2026-12-21T12:00:00Z",taken:1,demand:2,availableBefore:2,credited:0,remaining:1,shortStreak:1,deficiencyActive:false,status:"short"} as const;
+ const html=renderToStaticMarkup(createElement(KqBedResourceReading,{bed:{resources},panel:"reserve",readings:{p:reading,k:{...reading,taken:2,remaining:0,shortStreak:0,status:"covered"}}}));
+ expect(html).toContain('data-bed-different-needs');
+ expect(html).toContain('Apport insuffisant');
+ expect(html).toContain('Besoin couvert');
+ expect(html).not.toContain('Potassium excessif');
+});

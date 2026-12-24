@@ -1,6 +1,7 @@
 /** Private rehearsal adapter, never imported by the public game. */
 import type { PGlite } from "@electric-sql/pglite";
 import {getKqBuddieCultivationProfile} from "./kanab-quest-buddie-cultivation";
+import {kqHarvestMgCandidate} from "./kq-harvest-magnesium";
 import {createKqCultureCycle,getKqCultureAgeDays,getKqCultureEventWindow} from "./kanab-quest-culture-cycle";
 import {assertKqCultureCycleAction,assessKqCycleOpeningConditions,getKqCultureCycleBoundary,recordKqCultureCycleAction} from "./kanab-quest-culture-cycle-engine";
 import {advanceKqStage,resolveKqStage,rollKqDice,startKqGame,type KqGameState} from "./kanab-quest-game";
@@ -11,7 +12,7 @@ import type {KqMediumSnapshot} from "./kq-medium-recipes";
 import type {KqStorageLot} from "./kanab-quest-storage";
 import type {KqDryingTransferReceipt} from "./kanab-quest-api";
 
-export type CycleFixture={owner:string;run:string;plan:KqWarehouseState;card:string;start:string;rootCheckpoints?:true};
+export type CycleFixture={owner:string;run:string;plan:KqWarehouseState;card:string;start:string;rootCheckpoints?:true;recyclingV3?:true};
 export type CycleAction="fill"|"worms"|"worms-epigeic"|"worms-endogeic"|"worms-anecic"|"mulch"|"remove-mulch"|"sow"|"next"|"water-next"|"roll"|"resolve"|"net"|"rack"|"dry"|"finish"|"shelf"|"store";
 const hour=3_600_000;
 const iso=(ms:number)=>new Date(ms).toISOString();
@@ -58,7 +59,7 @@ export function privateBedCycle(db:PGlite, f:CycleFixture){
    const cycle=createKqCultureCycle({profile,businessStartedAt:f.start,plantedAt:now,accelerated:true});
    const warehouse=getKqWarehouseRunSnapshot(f.plan,0,"bac",2,2,2,undefined,2);
    const seed=startKqGame(93051,{varietyCode:profile.buddieCode,warehouse,cultivationProfile:profile,cultureCycle:cycle,deckCodes:[],firstCultureRescue:true});
-   await db.query("INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,'bac',$3,$4,$5,70,$5)",[f.run,f.owner,f.card,{...seed,incidentVersion:1,...(f.rootCheckpoints?{cultureCycle:{...cycle,rootNitrogenVersion:1,rootPKVersion:1}}:{})},iso(now)]);
+   await db.query("INSERT INTO kq_runs(id,user_id,warehouse_zone_id,buddie_card_definition_id,state,started_at,warehouse_water_percent,warehouse_water_at) VALUES($1,$2,'bac',$3,$4,$5,70,$5)",[f.run,f.owner,f.card,{...seed,incidentVersion:1,...(f.rootCheckpoints?{cultureCycle:{...cycle,rootNitrogenVersion:1,rootPKVersion:1,...(f.recyclingV3?{rootMgVersion:1,rootHarvestVersion:2}: {})}}:{})},iso(now)]);
    return;
   }
   if(!stored)throw Error("Lance d’abord le semis.");
@@ -113,6 +114,11 @@ export function privateBedCycle(db:PGlite, f:CycleFixture){
   }
   if((kind==="net"||kind==="rack")&&next.stageIndex===5)
    next={...next,...{requestedDryingMethod:kind==="rack"?"rack-wet-trim":"net-dry-trim"}};
+  if(f.recyclingV3&&(kind==="net"||kind==="rack")&&next.stageIndex===5){
+   const cutoff=await one<string|null>("SELECT rpc_kq_recycling_v3_cutoff($1,'bac')::text x",[f.owner]);
+   const candidate=cutoff?kqHarvestMgCandidate(next,new Date(cutoff).toISOString(),true):undefined;
+   if(candidate)next={...next,...{mgResidueCandidate:candidate}};
+  }
   const flower=next.phase==="complete"&&!next.cultureDead?createKqFlower(next):null;
   try{await one("SELECT rpc_kq_update_run_state($1,$2,$3,$4,$5,$6) x",[f.owner,f.run,stored.updatedAt,step,next,flower?{
    varietyCode:next.varietyCode,varietyName:flower.variety,quality:next.quality,traits:flower.traits,combos:next.combos,

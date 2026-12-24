@@ -76,7 +76,7 @@ export function WarehouseModules({ id, active, disabled, onOpen, detachedRooms =
     <ChevronDown size={18} aria-hidden="true" />
   </label> : <button type="button" className={`${styles.control} ${styles.mobilePilotageReturn}`} disabled={disabled}
     onClick={() => onOpen("production")}><ArrowRight size={16} aria-hidden="true" />Revenir au pilotage</button>}
-  <nav className={styles.modules} aria-label="Activités de l’entrepôt" role="tablist">
+  <nav className={styles.modules} data-kq-palette="choices" aria-label="Activités de l’entrepôt" role="tablist">
     {modules.map((item, index) => <button type="button" role="tab" key={item.id}
       ref={node => { buttons.current[index] = node; }} id={`${id}-${item.id}-tab`} aria-controls={`${id}-module-panel`}
       aria-selected={active === item.id} tabIndex={active === item.id ? 0 : -1} disabled={disabled}

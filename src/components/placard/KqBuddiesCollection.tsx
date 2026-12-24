@@ -120,7 +120,7 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
   return <div className={styles.albumPanel} hidden={!active} role="tabpanel" id="collection-panel-buddies" aria-labelledby="collection-tab-buddies" data-collection-panel="buddies">
     <KqAlbumSummary label="Buddies différents" owned={slots ? owned : null} total={cards.length} quantity={slots ? duplicates : null} quantityLabel="Exemplaires en double" />
     <div className={styles.filters}>
-      <nav className={styles.buddieFilters} aria-label="Afficher les Buddies">{([
+      <nav className={styles.buddieFilters} data-kq-palette="choices" aria-label="Afficher les Buddies">{([
         ["owned", "Mes Buddies", owned], ["all", "Album complet", cards.length], ["duplicates", "Doublons", duplicateCards], ["missing", "Manquants", cards.length - owned],
       ] as const).map(([key, label, count]) => <button type="button" key={key} disabled={!slots} data-buddie-collection-filter={key} aria-pressed={ownership === key} onClick={() => setOwnership(key)}>{label}<b>{slots ? count : "…"}</b></button>)}</nav>
       <KqAlbumSearch active={Boolean(query.trim()) || rarity !== "all"} matches={slots ? visible.length : null}>

@@ -8,8 +8,10 @@ import { readKqDryerJournals } from "./kq-drying-live-backend";
 import { kqNodalFloralPilotEnabled } from "@/lib/kq-nodal-floral-release";
 import { kqLivingIncidentsEnabled } from "@/lib/kanab-quest-incident-release";
 import { createHash } from "node:crypto";
-import { publicKqIncidentRun, kqDay } from "@/lib/kanab-quest-incident-run";
-import { bindKqIncidentDecisionRoll, createKqIncidentState } from "@/lib/kanab-quest-incidents";
+import { publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
+import { bindKqIncidentDecisionRoll } from "@/lib/kanab-quest-incidents";
+import {kqIncidentCalendarV2PilotEnabled,kqIncidentCalendarV2ClockReady} from "../kq-incident-calendar-v2";
+import { createKqIndoorIncidents } from "./kq-indoor-incidents";
 import { kqQueueRunCare, readKqIncidentClockCutover, settleKqIncidents } from "./kanab-quest-incidents-backend";
 import { settleKqStaffIfAvailable } from "./kanab-quest-staff-backend";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
@@ -1132,13 +1134,16 @@ export async function startKqPlayerRun(ownerId: string, input: KqStartRunInput) 
   if (livingIncidents) {
     state.incidentVersion = 1;
     const incidentCutover=await readKqIncidentClockCutover();
-    const day=kqDay(business.startedAt,plantedAt,incidentCutover);
     const seedKey=crypto.getRandomValues(new Uint32Array(1))[0];
-    // The ordinary incident deck knows the family, not the species. Only an
-    // explicitly typed scenario can supply a basil arrival; never infer one
-    // from a generic APHIDS draw, indoors or outside.
-    state.incidentSimulation={...createKqIncidentState(day),seedKey,extendedSchedule:true,soilSchedule:true,nutritionNeedsEvidence:true};
-    if(state.cultureCycle){state.cultureCycle.rootNitrogenVersion=1;state.cultureCycle.rootPKVersion=1;state.cultureCycle.rootMgVersion=1;state.cultureCycle.rootHarvestVersion=1;}
+    const calendarPilot=kqIncidentCalendarV2ClockReady(plantedAt,worldCutoverMs,incidentCutover)&&kqIncidentCalendarV2PilotEnabled(ownerId,process.env.KQ_INCIDENT_CALENDAR_V2_USERS,process.env.KQ_INCIDENT_CALENDAR_V2_RELEASE);
+    // New private schedules are eligible only after the actual database
+    // validator exists; missing/old migration leaves legacy creation intact.
+    const calendarReady=calendarPilot?await supabase.rpc("rpc_kq_incident_calendar_v2_available"):null;
+    const harvestAt=Date.parse(state.cultureCycle?.events.find(e=>e.kind==="harvest")?.opensAt??"");
+    state.incidentSimulation=createKqIndoorIncidents(business.startedAt,plantedAt,incidentCutover,seedKey,{
+      calendarV2:calendarPilot&&!calendarReady?.error&&calendarReady?.data===true,harvestAt,
+    });
+    if(state.cultureCycle){state.cultureCycle.rootNitrogenVersion=1;state.cultureCycle.rootPKVersion=1;state.cultureCycle.rootMgVersion=1;state.cultureCycle.rootHarvestVersion=2;}
     // The scenario and the secret daily incident are independent. Do not retain
     // the first pre-opt-in observation from startKqGame.
     if (state.care) state.care = { ...state.care, problems: [], history: state.care.history.filter(e => e.kind !== "observation") };
@@ -2911,15 +2916,23 @@ export async function applyKqPlayerRunAction(
   const magnesiumZone = nextState.warehouse?.zoneId;
   if (action === "advance" && state.stageIndex === 4 && state.phase === "resolved"
     && options?.dryingMethod && nextState.stageIndex === 5 && nextState.phase === "prepare"
-    && nextState.plantCare && !nextState.campaign && magnesiumZone) {
+    && !nextState.campaign && magnesiumZone) {
     // Lack of pilot availability must not block a normal harvest. SQL
     // rechecks the cohort and the saved run date inside the dryer transaction.
-    const cutoff = await supabase.rpc("rpc_kq_mg_residue_trial_cutoff", {
+    const v3 = await supabase.rpc("rpc_kq_recycling_v3_cutoff", {
       p_user_id: ownerId, p_zone_id: magnesiumZone,
     });
-    if (!cutoff.error && typeof cutoff.data === "string") {
-      const ms = Date.parse(cutoff.data);
-      if (Number.isFinite(ms)) mgResidueCandidate = kqHarvestMgCandidate(nextState, new Date(ms).toISOString());
+    if (!v3.error && typeof v3.data === "string") {
+      const ms=Date.parse(v3.data);
+      if(Number.isFinite(ms)) mgResidueCandidate=kqHarvestMgCandidate(nextState,new Date(ms).toISOString(),true);
+    } else if (nextState.plantCare) {
+      const cutoff = await supabase.rpc("rpc_kq_mg_residue_trial_cutoff", {
+        p_user_id: ownerId, p_zone_id: magnesiumZone,
+      });
+      if (!cutoff.error && typeof cutoff.data === "string") {
+        const ms=Date.parse(cutoff.data);
+        if(Number.isFinite(ms)) mgResidueCandidate=kqHarvestMgCandidate(nextState,new Date(ms).toISOString());
+      }
     }
   }
   const flower = nextState.phase === "complete" && !isKqCultureDead(nextState) ? createKqFlower(nextState) : null;

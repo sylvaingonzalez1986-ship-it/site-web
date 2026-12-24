@@ -104,7 +104,7 @@ export function KqStaffImpactDashboard({ snapshot, disabled, stale, onOpenTeam, 
       {model.hours.unused > 0 ? <div><dt>Réserves expirées inutilisées</dt><dd>{hours(model.hours.unused)}</dd></div> : null}
       {model.hours.unknown > 0 ? <div><dt>Utilisation non mesurée</dt><dd>{hours(model.hours.unknown)}</dd></div> : null}
     </dl> : null}
-    <div ref={tabs} className={styles.sectors} role="tablist" aria-label="Bénéfices par secteur">{model.sectors.map((sector, index) => {
+    <div ref={tabs} className={styles.sectors} role="tablist" data-kq-palette="choices" aria-label="Bénéfices par secteur">{model.sectors.map((sector, index) => {
       const benefit = sectorBenefit(sector);
       return <button key={sector.id} id={`${rootId}-${sector.id}`} type="button" role="tab"
       aria-selected={sector.id === selected.id} aria-controls={`${rootId}-panel`} tabIndex={sector.id === selected.id ? 0 : -1} data-staff-impact-sector={sector.id} onKeyDown={event => moveTab(event, index)} onClick={() => setSelectedSector(sector.id)}>

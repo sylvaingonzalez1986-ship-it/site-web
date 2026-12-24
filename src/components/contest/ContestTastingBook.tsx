@@ -497,7 +497,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                 {normalizedQuery && (foundFlowers.length
                   ? <ul className={styles.quickList} aria-label="Fleurs trouvées">{foundFlowers.map(item => renderQuickRow(item, "home"))}</ul>
                   : <p role="status">Aucune fleur trouvée dans cette saison.</p>)}
-                <nav aria-label="Explorer les fleurs" className={styles.homeLinks}>
+                <nav data-kq-palette="choices" aria-label="Explorer les fleurs" className={styles.homeLinks}>
                   <button type="button" className={isAuthenticated ? styles.homeSecondary : styles.primary} onClick={() => { setQuery(""); go("contents"); }}><List size={18} aria-hidden="true" /> Explorer les fleurs</button>
                   <Link className={styles.homeSecondary} href="/arene/carnet/classement"><Trophy size={18} aria-hidden="true" /> Classement des fleurs</Link>
                 </nav>
@@ -552,7 +552,7 @@ export function ContestTastingBook({ entries, unlocks, viewerProfile, badges, is
                   })}
                 </section>;
               })}
-              <nav className={styles.appendix} aria-label="Les annexes du carnet">{api.isTutorial ? <button type="button" onClick={onExitTutorial}><ArrowLeft size={16} aria-hidden="true" /> Retour au carnet</button> : <><Link href="/profil/collection"><Gift size={16} aria-hidden="true" /> Ma collection</Link><Link href="/arene/carnet/classement"><Trophy size={16} aria-hidden="true" /> Classement des fleurs</Link></>}</nav>
+              <nav className={styles.appendix} data-kq-palette="choices" aria-label="Les annexes du carnet">{api.isTutorial ? <button type="button" onClick={onExitTutorial}><ArrowLeft size={16} aria-hidden="true" /> Retour au carnet</button> : <><Link href="/profil/collection"><Gift size={16} aria-hidden="true" /> Ma collection</Link><Link href="/arene/carnet/classement"><Trophy size={16} aria-hidden="true" /> Classement des fleurs</Link></>}</nav>
             </div> : null}
 
             {view === "flowers" ? <div key={`flowers-${turn}`} className={styles.pageTurn}>

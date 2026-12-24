@@ -345,3 +345,17 @@
   .root[data-village-stable-hud] .headerActions { display:grid; grid-template-columns:59px 48px 48px minmax(0,1fr); width: min(232px, 100%); }
   .root[data-village-stable-hud] .headerActions > :is(button, a) { width:auto; min-width:44px; margin:0; }
 }
+
+/* The projected labels retain their signwriting geometry and highlight. */
+.root .labels .label[data-village-building="warehouse"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#07594f; --sign-ink:#fff4d8; }
+.root .labels .label[data-village-building="bank"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#28445a; --sign-ink:#fff4d8; }
+.root .labels .label[data-village-building="office"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#89bfd1; --sign-ink:#122f2c; }
+.root .labels .label[data-village-building="market"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#f5bf8c; --sign-ink:#122f2c; }
+.root .labels .label[data-village-building="missions"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#69517c; --sign-ink:#fff4d8; }
+.root .labels .label[data-village-building="arena"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#aac487; --sign-ink:#122f2c; }
+.root .labels .label[data-village-building="collection"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#6f3348; --sign-ink:#fff4d8; }
+.root .labels .label[data-village-building="shop"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#a44b32; --sign-ink:#fff4d8; }
+.root .labels .label[data-village-building="hemp-farm"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#526b37; --sign-ink:#fff4d8; }
+@media (hover:hover) {
+  .root .labels .label[data-village-building]:not([data-selected],[data-highlighted],:focus-visible,:active):hover { filter: brightness(1.09); }
+}

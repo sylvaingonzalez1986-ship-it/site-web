@@ -236,7 +236,7 @@ export function KqCareShelf({ products, selectedProductId, onSelect, onUnavailab
 
   if (!family) return <p className={styles.empty} data-care-shelf="">Aucun produit dans la réserve.</p>;
   return <section className={styles.shelf} data-care-shelf="" aria-label="Étagère de soins">
-    <div className={styles.tabs} role="tablist" aria-label="Familles de produits">
+    <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Familles de produits">
       {availableFamilies.map(({ name, Icon }, index) => <button key={name}
         id={`${id}-tab-${index}`} role="tab" type="button" className={styles.tab}
         aria-selected={family === name} aria-controls={panelId} tabIndex={family === name ? 0 : -1}

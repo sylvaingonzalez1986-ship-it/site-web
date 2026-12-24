@@ -32,7 +32,7 @@ export function ArenaNavigation({ activeView, previewMode, onPreviewMode }: {
   };
   if (activeView === "hub") {
     return (
-      <nav className={retro.modeMenu} aria-label="Espaces de l'Arène" onKeyDown={navigateModes}>
+      <nav className={retro.modeMenu} data-kq-palette="choices" aria-label="Espaces de l'Arène" onKeyDown={navigateModes}>
         {VIEWS.map(({ id, label, href, Icon }) => (
           <Link key={id} href={href} className={retro.modeCard} data-featured={id === "jouer" || undefined}
             data-mode={id} data-preview={previewMode === id || undefined}
@@ -47,7 +47,7 @@ export function ArenaNavigation({ activeView, previewMode, onPreviewMode }: {
   }
   return (
     <div className={styles.arenaNavigation}>
-      <nav className={styles.primaryTabs} aria-label="Espaces de l'Arène">
+      <nav className={styles.primaryTabs} data-kq-palette="choices" aria-label="Espaces de l'Arène">
         {VIEWS.map(({ id, label, href, Icon }) => (
           <Link
             key={id}

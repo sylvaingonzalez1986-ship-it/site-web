@@ -1,3 +1,4 @@
+import { kqObjectiveOwnerMatches, kqObjectiveOwnerHeaders } from "@/lib/kq-objective-owner";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
@@ -10,12 +11,13 @@ const headers = { "Cache-Control": "private, no-store" };
 function failure(error: unknown) {
   return NextResponse.json({ error: error instanceof KqMissionError ? error.message : "Le centre de missions est momentanément indisponible." }, { status: error instanceof KqMissionError ? error.status : 503, headers });
 }
-export async function GET() {
+export async function GET(request: Request) {
   try {
     if (!await isKqGameRequestEnabled()) return NextResponse.json({ error: "Introuvable." }, { status: 404, headers });
     const session = await getCurrentCustomerSessionByBackend("identity");
     if (!session) return NextResponse.json({ error: "Connecte-toi pour retrouver tes missions." }, { status: 401, headers });
-    return NextResponse.json(await getKqMissions(session.customerId), { headers });
+    if (!kqObjectiveOwnerMatches(request,session.customerId)) return NextResponse.json({error:"Le compte a changé. Recharge le jeu."},{status:409,headers});
+    return NextResponse.json(await getKqMissions(session.customerId), { headers:{...headers,...kqObjectiveOwnerHeaders(request,session.customerId)} });
   } catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {

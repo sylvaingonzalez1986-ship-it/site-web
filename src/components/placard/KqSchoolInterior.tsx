@@ -89,7 +89,7 @@ export function KqSchoolInterior({ onChoose, active, completedLessons, passedQui
       </div> : null}
       <div className={styles.atmosphere} aria-hidden="true"><span className={styles.lampGlow} />{[0, 1, 2, 3].map(index => <span key={index} className={styles.mote} style={{ "--mote-index": index } as CSSProperties} />)}</div>
     </div>
-    <nav className={styles.destinations} aria-label="Choisir un espace de l’école">
+    <nav className={styles.destinations} data-kq-palette="choices" aria-label="Choisir un espace de l’école">
       {destinations.map(destination => {
         const count = knownCount(counts[destination.key], destination.total);
         return <button key={destination.key} type="button" className={styles.destination} data-school-destination={destination.key} aria-current={active === destination.key ? "page" : undefined} aria-label={count === undefined ? destination.label : `${destination.label} · ${count} sur ${destination.total} ${destination.unit}`} onClick={() => onChoose(destination.key)}>

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { KqIncidentView } from "@/lib/kanab-quest-incident-run";
-import { KqIncidentOutcome } from "./KqLivingIncidentPanel";
+import { KqIncidentOutcome,KqLivingIncidentPanel } from "./KqLivingIncidentPanel";
 
 const damage = { yieldLoss: 10, qualityLoss: 0, cbdLoss: 0, terpeneLoss: 0 };
 const before = {
@@ -63,4 +63,24 @@ describe("Prochaine lecture à l’échelle du bac", () => {
       expect(current).not.toContain("Bilan dans");
     }
   });
+});
+
+describe("Alerte de reprise",()=>{
+ it("signale un foyer actif même si le dernier lâcher a disparu de l’historique court",()=>{
+  const entry = before.observations[0];
+  const view: KqIncidentView={...before, recent:[],observations:[{...entry,afterRelease:"rising"}]};
+  expect(render(view)).toContain("Le foyer progresse après le lâcher");
+  expect(render({...view,observations:[{...entry,afterRelease:"watch",trend:"improving"}]})).toContain("prochain jour de jeu");
+  expect(render({...view,observations:[{...entry,stage:"controlled",afterRelease:"watch"}]})).not.toContain("data-release-watch");
+ });
+});
+
+it("affiche seulement l'intensité qualitative du foyer observé pour le pilote",()=>{
+ const panel=(view:KqIncidentView)=>renderToStaticMarkup(createElement(KqLivingIncidentPanel,{
+  view,canAct:false,busy:false,onAct:async()=>{throw new Error("No mutation");},labelSector:()=> "Bac témoin",labelZone:"Bac témoin",
+ }));
+ const marked={...before,observations:[{...before.observations[0],intensity:"marked" as const}]};
+ expect(panel(marked)).toContain('data-incident-intensity="marked"');
+ expect(panel(marked)).toContain("Signal marqué");
+ expect(panel(before)).not.toContain("data-incident-intensity");
 });

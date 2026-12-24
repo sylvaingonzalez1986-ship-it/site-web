@@ -2,6 +2,7 @@ import type {ReactNode} from "react";
 import sheet from "./KqLivingBedControls.module.css";
 import {KQ_BED_WORM_GUILDS,type KqBedColonies} from "@/lib/kq-medium-recipes";
 import { KQ_DIAL_MINERALS, KQ_DIAL_STATUS, getKqDialSoilStock, type KqDialReadings } from "@/lib/kq-bed-nutrient-dial";
+import {getKqDashboardNutritionNotice} from "@/lib/kq-bed-dashboard-status";
 import type {KqBedResources} from "@/lib/kq-bed-resources";
 import styles from "./KqBedInstruments.module.css";
 
@@ -83,18 +84,19 @@ export function KqBedDashboard({water,air,waterAlert,airAlert,lifeAlert,nutritio
  colonies?:KqBedColonies;readings:KqDialReadings;resources?:KqBedResources;controls:Partial<Record<DialKey,KqBedDialControl>>;heading?:ReactNode;children?:ReactNode;
 }) {
  const life=controls.life, nutrition=controls.reserve;
+ const nutrientNotice=getKqDashboardNutritionNotice(readings,notice);
  return <section aria-label="Tableau du bac" className={sheet.dashboard} data-bed-dashboard>
   {heading}
   <div className={sheet.gaugeLine} data-bed-gauge-line>
    <KqBedHabitatInstruments water={water} air={air} waterAlert={waterAlert} airAlert={airAlert} controls={controls}/>
    {life&&<button {...dialProps(life)} className={sheet.gaugeControl} data-bed-panel="life" data-warning={lifeAlert||undefined}>
-    <KqBedLifeDial colonies={colonies}/><span>Habitants</span>
+    <KqBedLifeDial colonies={colonies}/><span>Habitants{lifeAlert&&<b className={styles.warningMark} aria-label="À surveiller"> !</b>}</span>
    </button>}
    {nutrition&&<button {...dialProps(nutrition)} className={sheet.gaugeControl} data-bed-panel="reserve" data-warning={nutritionAlert||undefined}>
-    <KqBedMiniNutrition readings={readings} resources={resources}/><span>Nutrition</span>{reserveLabel&&<span className="sr-only">{reserveLabel}</span>}
+    <KqBedMiniNutrition readings={readings} resources={resources}/><span>Nutrition{nutritionAlert&&<b className={styles.warningMark} aria-label="À surveiller"> !</b>}</span>{reserveLabel&&<span className="sr-only">{reserveLabel}</span>}
    </button>}
   </div>
-  {notice&&<p className={sheet.dashboardNotice} data-bed-dashboard-notice>{notice}</p>}
+  {nutrientNotice&&<p className={sheet.dashboardNotice} data-bed-dashboard-notice>{nutrientNotice}</p>}
   {children}
  </section>;
 }

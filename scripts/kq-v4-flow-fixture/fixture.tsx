@@ -1,0 +1,15 @@
+import {createRoot} from "react-dom/client";
+import {KqBedResourceReading} from "@/components/placard/KqBedResourceReading";
+import {KqBedJournalNutrition} from "@/components/placard/KqBedJournalNutrition";
+import board from "@/components/placard/KqWarehousePilotage.module.css";
+import type {KqLivingBed} from "@/lib/kq-medium-recipes";
+import type {KqCultureCycle,KqCultureEvent} from "@/lib/kanab-quest-culture-cycle";
+import "./fixture.css";
+const zero={n:0,p:0,k:0,mg:0};
+const resources={version:1,legacy:false,projected:true,opening:{n:12,p:5,k:10,mg:4},inputs:{...zero,n:8},available:{n:9,p:1,k:5,mg:2},slow:{n:6,p:2,k:5,mg:2},exports:{...zero,n:5,p:1},plant:{...zero,p:1},mycoTakenP:1,surfaceTakenN:0,compostSteps:0,savedN:0,nextStep:1,observed:{p:0,k:0}} as const;
+const bed={resources} as unknown as KqLivingBed;
+const at="2026-12-21T12:00:00Z";
+const n={at,demand:2,availableBefore:2,credited:0,taken:2,remaining:0,shortStreak:0,deficiencyActive:false,status:"covered"} as const;
+const p={...n,observedReturn:0,taken:1,remaining:1,status:"short",shortStreak:1} as const;
+const cycle={events:[{kind:"growth",openedAt:at,rootNitrogen:n,rootPK:{p,k:{...n,observedReturn:0}}} as KqCultureEvent]} as KqCultureCycle;
+createRoot(document.getElementById("root")!).render(<main className={board.board}><h1>Mon bac · recette V4</h1><p>Données fictives, aucune connexion au jeu.</p><KqBedResourceReading bed={bed} panel="reserve" readings={{n,p,k:{...n}}}/><KqBedJournalNutrition cycle={cycle}/></main>);

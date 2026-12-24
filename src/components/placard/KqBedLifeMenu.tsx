@@ -19,12 +19,12 @@ export function KqBedLifeMenu({bed,locked,onObserve,fauna,extras,microbes,auxili
  const [soil,setSoil]=useState<"animals"|"microbes">("animals");
  const soilActive=page==="fauna";
  return <div className={css.menu} data-life-view={soilActive&&soil==="microbes"?"microbes":page}>
-  <nav aria-label="Habitants du bac">
+  <nav data-kq-palette="choices" aria-label="Habitants du bac">
    {(Object.keys(tabs) as Tab[]).map(id=><button type="button" key={id} disabled={locked}
      data-life-tab={id} aria-pressed={page===id} onClick={()=>{setPage(id);if(id==="fauna")setSoil("animals");}}>{tabs[id]}</button>)}
   </nav>
   <div className={css.content}>
-   {soilActive&&<div className={css.soilNav} role="group" aria-label="Vie du sol">
+   {soilActive&&<div className={css.soilNav} role="group" data-kq-palette="choices" aria-label="Vie du sol">
     <button type="button" disabled={locked} aria-pressed={soil==="animals"} onClick={()=>setSoil("animals")}>Faune du sol</button>
     <button type="button" data-life-tab="microbes" disabled={locked} aria-pressed={soil==="microbes"} onClick={()=>setSoil("microbes")}>Microbes</button>
    </div>}

@@ -1,3 +1,4 @@
+import { kqObjectiveOwnerMatches, kqObjectiveOwnerHeaders } from "@/lib/kq-objective-owner";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqPlayerIdentityEnabled } from "@/lib/kanab-quest-player-request-access";
@@ -23,6 +24,7 @@ async function serve(request: Request, write: boolean) {
     if (!session) return fail(401, "Connecte-toi à ton compte Kanab Quest pour jouer contre les autres chanvriers.");
     if (!await isKqPlayerIdentityEnabled(session)) return fail(403, "L’accès à la bêta de Kanab Quest est fermé pour ce compte.");
     const owner = session.customerId;
+    if (!write && !kqObjectiveOwnerMatches(request,owner)) return fail(409,"Le compte a changé. Recharge le jeu.");
     let cmd;
     if (write) {
       const body = await readRequestBody(request, 4096);
@@ -49,7 +51,7 @@ async function serve(request: Request, write: boolean) {
       : [];
     const me = { owner, id: Number.parseInt(key.slice(0, 13), 16) + 1, name: "Chanvrier " + key.slice(0, 8).toUpperCase(), owned };
     const db = createStore(createSupabaseServiceClient());
-    return Response.json(await run(db, me, cmd), { headers });
+    return Response.json(await run(db, me, cmd), { headers: {...headers,...(!write?kqObjectiveOwnerHeaders(request,owner):{})} });
   } catch (error) {
     if (error instanceof Error && "status" in error && typeof error.status === "number" && [400, 403, 404, 409].includes(error.status)) {
       return fail(error.status, error.message);

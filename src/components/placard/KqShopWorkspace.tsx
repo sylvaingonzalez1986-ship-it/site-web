@@ -63,7 +63,7 @@ export function KqShopWorkspace({
       <KqChapterHeading title={shop?.name || "Ma boutique"} titleId={id + "-title"} compact />
       <span className={styles.cash}>Trésorerie <strong>{Number.isSafeInteger(data.cashCents) ? formatKqCash(data.cashCents) : "—"}</strong></span>
     </header>
-    <div className={styles.tabs} role="tablist" aria-label="Espaces de la boutique">
+    <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Espaces de la boutique">
       {sections.map(({ id: code, title, icon: Icon }, index) => <button key={code} type="button" className={retro.sectionSign}
         role="tab" id={id + "-" + code + "-tab"} data-shop-workspace-tab={code}
         aria-controls={id + "-" + code + "-panel"} aria-selected={current.section === code} tabIndex={current.section === code ? 0 : -1}

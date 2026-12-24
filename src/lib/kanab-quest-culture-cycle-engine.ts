@@ -4,28 +4,12 @@ import { createKqCultureCycle, getKqCultureEventWindow, type KqCultureCycle, typ
 import { advanceKqStage, getKqSituation, type KqGameState } from "./kanab-quest-game";
 import { assessKqIrrigation } from "./kanab-quest-irrigation-health";
 import { KQ_PRODUCTION_DRYING_MS } from "./kanab-quest-staff-production";
-import { getKqPlantView, supportsKqPlantCare } from "./kq-plant-care";
-import { exposure, type Study } from "../components/placard/kq-four-study";
+import { getKqRootDemandPermille, supportsKqPlantCare } from "./kq-plant-care";
 
 type KqCultureCycleBoundary = { kind: "open" | "expire"; at: string; state: KqGameState; index: number };
 
 function updateEvent(cycle: KqCultureCycle, index: number, patch: Partial<KqCultureEvent>): KqCultureCycle {
   return { ...cycle, events: cycle.events.map((event, eventIndex) => eventIndex === index ? { ...event, ...patch } : event) };
-}
-
-const foliarSurface = (study: Study) => exposure(study).leaves.reduce((total, leaf) => total + leaf.surface, 0);
-
-function rootDemandAt(state: KqGameState, cycle: KqCultureCycle, index: number, at: number) {
-  if (index < 1 || index > 3 || !state.plantCare || !supportsKqPlantCare(state)) return undefined;
-  // Use the matched control, including for crops started under the older geometry.
-  const view = getKqPlantView(cycle, at, state.plantCare);
-  if (state.plantCare.checkpoint.tick > view.scheduled) return undefined;
-  const witness = foliarSurface(view.control);
-  if (!(witness > 0)) return undefined;
-  const current = foliarSurface(view.study);
-  // Use geometric surface, not captured light. A tie does not change demand
-  // instantly; only eventual new growth does. The floor is maintenance.
-  return Math.max(250, Math.min(1250, Math.round(1000 * current / witness)));
 }
 
 export function migrateKqCultureCycle(state: KqGameState, businessStartedAt: string, previousStartedAt: string, now: number, cutoverMs?: number): KqGameState {
@@ -64,7 +48,8 @@ export function getKqCultureCycleBoundary(state: KqGameState, now: number): KqCu
     const open = state.stageIndex < index ? advanceKqStage(state) : state;
     // Migration can move a reconstructed opening before the actual cutover.
     const at = new Date(window.opensAt).toISOString();
-    const rootDemandPermille = rootDemandAt(state, cycle, index, window.opensAt);
+    const rootDemandPermille = state.plantCare && supportsKqPlantCare(state)
+      ? getKqRootDemandPermille(cycle, state.plantCare, index, window.opensAt) : undefined;
     const plantVitality = !cycle.migratedAt && state.rulesVersion === 3 && state.warehouse?.version === 2
       && !state.campaign && state.care ? state.care.vitality : undefined;
     const next = updateEvent(cycle, index, { status: "available", openedAt: at, closesAt: new Date(window.closesAt).toISOString(),

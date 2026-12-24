@@ -235,7 +235,7 @@ export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenT
   });
   return <section className={styles.page} data-embedded={embedded || undefined}>
     {!embedded ? <KqChapterHeading title="Personnel" level={1} /> : null}
-    <nav className={styles.departments} aria-label="Rubriques du personnel">
+    <nav className={styles.departments} data-kq-palette="choices" aria-label="Rubriques du personnel">
       <button type="button" className={retro.sectionSign} data-staff-department="team" aria-pressed={!accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(false); }}>Équipe</button>
       <button type="button" className={retro.sectionSign} data-staff-department="accounting" aria-pressed={accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(true); }}>Comptabilité</button>
     </nav>

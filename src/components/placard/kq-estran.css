@@ -3,7 +3,7 @@
  * Reuse existing nine-slice contracts (40/48), including on portalled game
  * dialogs. Do not mount the tokens globally on body or the shop inherits them.
  */
-:is([data-kq-skin="estran"], [data-world="arena"], [data-releve],
+:is([data-kq-skin="estran"], [data-world="arena"], [data-releve], [data-kq-palette],
     [data-kq-skin="estran"] [data-village-prototype], [data-quarter-character-gate],
     body:has([data-kq-skin="estran"], [data-world="arena"], [data-releve]) :is(
     [data-beta-welcome], [data-buddie-collection-detail], [data-terpene-dialog],
@@ -37,6 +37,24 @@
   --game-control-ink: var(--estran-control-ink);
   --estran-control-apricot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23a65b39' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23f5bf8c' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23ffebc1' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%238c4d2d' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
   --game-control-apricot: var(--estran-control-apricot);
+  --estran-control-berry: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23412536' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%236f3348' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23d6a5a9' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23f2dcac' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-berry: var(--estran-control-berry);
+  --estran-control-sage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%2356734c' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23aac487' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23e0edb8' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%234e6542' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-sage: var(--estran-control-sage);
+  --estran-control-sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%233e7189' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%2389bfd1' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23d5eced' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23355b73' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-sky: var(--estran-control-sky);
+  --estran-control-violet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%233d304e' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%2369517c' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23bfa6c7' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23e9d29f' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-violet: var(--estran-control-violet);
+  --estran-control-clay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23713021' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23a44b32' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23ec9f78' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23ffe0af' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-clay: var(--estran-control-clay);
+  --estran-control-ochre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23806331' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23c4a060' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23f4dc9e' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23614821' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-ochre: var(--estran-control-ochre);
+  --estran-control-rose: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23945872' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23e8a9b5' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23ffe1df' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23844d63' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-rose: var(--estran-control-rose);
+  --estran-control-moss: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23303f25' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23526b37' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%23a8bb76' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23f7e5a0' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-moss: var(--estran-control-moss);
+  --estran-control-blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='204' height='124' viewBox='0 0 204 124' stroke-linejoin='round'%3E%3Cpath fill='%23193749' stroke='%23122f2c' stroke-width='5' d='M4 28 24 6H180L200 26v69l-20 23H24L4 96Z'/%3E%3Cpath fill='%23306a84' stroke='%23122f2c' stroke-width='3' d='M4 28 24 6H180L200 26v62l-20 20H24L4 88Z'/%3E%3Cpath d='M11 33 28 15H176L193 32M28 101H176' stroke='%239bd0dc' stroke-width='3' fill='none'/%3E%3Cpath d='M16 63v3m172-3v3' stroke='%23f6df9f' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --game-control-blue: var(--estran-control-blue);
   --estran-panel-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='192' fill='none' stroke='%23284c42'%3E%3Cpath fill='%23fff4d8' stroke-width='3' d='M2 19 19 2H235L254 21V170L235 190H19L2 172Z'/%3E%3Cpath stroke='%23c5c6a9' stroke-width='4' d='M8 22 22 8H233L248 22V168L232 184H22L8 169Z'/%3E%3Cpath stroke-width='2' opacity='.47' d='M14 30 30 14m196 0 16 16M14 162l16 16m196 0 16-16'/%3E%3C/svg%3E");
   --game-panel-paper: var(--estran-panel-paper);
   --estran-panel-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='192' fill='none' stroke='%23284c42'%3E%3Cpath fill='%23ffe39a' stroke-width='3' d='M2 19 19 2H235L254 21V170L235 190H19L2 172Z'/%3E%3Cpath stroke='%23d7a338' stroke-width='4' d='M8 22 22 8H233L248 22V168L232 184H22L8 169Z'/%3E%3Cpath stroke-width='2' opacity='.47' d='M14 30 30 14m196 0 16 16M14 162l16 16m196 0 16-16'/%3E%3C/svg%3E");
@@ -183,3 +201,104 @@
 [data-kq-skin="estran"] :is([data-social-confirm],[data-management-confirmation]) footer button[aria-busy="true"] {
   cursor: progress;
 }
+
+
+/* Shared choice palette: opt in only deliberate game navigation groups.
+ * The face assignment is stable while selecting an item; gold is not in the
+ * base sequence. Preserve dimensions, content, focus, icons and callbacks.
+ * The scoped overrides replace older module-level button materials only. */
+[data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),
+[data-kq-palette="families"] > div > button {
+  --kq-choice-art: var(--game-control-teal);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(1 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(1) > button {
+  --kq-choice-art: var(--game-control-teal);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(2 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(2) > button {
+  --kq-choice-art: var(--game-control-ink);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(3 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(3) > button {
+  --kq-choice-art: var(--game-control-apricot);
+  --kq-choice-ink: var(--kq-ink);
+}
+[data-kq-palette="choices"] > :nth-child(4 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(4) > button {
+  --kq-choice-art: var(--game-control-berry);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(5 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(5) > button {
+  --kq-choice-art: var(--game-control-sage);
+  --kq-choice-ink: var(--kq-ink);
+}
+[data-kq-palette="choices"] > :nth-child(6 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(6) > button {
+  --kq-choice-art: var(--game-control-sky);
+  --kq-choice-ink: var(--kq-ink);
+}
+[data-kq-palette="choices"] > :nth-child(7 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(7) > button {
+  --kq-choice-art: var(--game-control-violet);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(8 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(8) > button {
+  --kq-choice-art: var(--game-control-clay);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(9 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(9) > button {
+  --kq-choice-art: var(--game-control-ochre);
+  --kq-choice-ink: var(--kq-ink);
+}
+[data-kq-palette="choices"] > :nth-child(10 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(10) > button {
+  --kq-choice-art: var(--game-control-rose);
+  --kq-choice-ink: var(--kq-ink);
+}
+[data-kq-palette="choices"] > :nth-child(11 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(11) > button {
+  --kq-choice-art: var(--game-control-moss);
+  --kq-choice-ink: var(--kq-paper);
+}
+[data-kq-palette="choices"] > :nth-child(12 of :is(button,a[href],span[data-farm-room])),
+[data-kq-palette="families"] > div:nth-child(12) > button {
+  --kq-choice-art: var(--game-control-blue);
+  --kq-choice-ink: var(--kq-paper);
+}
+/* Slot selectors above have a higher specificity than the default. */
+:is([data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),[data-kq-palette="families"] > div > button):not(:disabled,[aria-disabled="true"],[data-placard-unavailable]) {
+  color: var(--kq-choice-ink) !important;
+  border-image: var(--kq-choice-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch !important;
+  border-radius: 0 !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+:is([data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),[data-kq-palette="families"] > div > button):not(:disabled,[aria-disabled="true"],[data-placard-unavailable]):is([aria-selected="true"],[aria-pressed="true"],[aria-current]:not([aria-current="false"]),[aria-expanded="true"]) {
+  --kq-choice-art: var(--game-control-gold) !important;
+  --kq-choice-ink: var(--kq-ink) !important;
+  text-decoration: underline;
+  text-underline-offset: .17em;
+}
+:is([data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),[data-kq-palette="families"] > div > button):not(:disabled,[aria-disabled="true"],[data-placard-unavailable]) :where(span,strong,small,b):not([data-action-count],[data-action-count] *,[data-kq-palette-badge],[data-kq-palette-badge] *) {
+  color: inherit !important;
+}
+@media (hover:hover) {
+  :is([data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),[data-kq-palette="families"] > div > button):not(:disabled,[aria-disabled="true"],[data-placard-unavailable]):hover { filter: brightness(1.055); }
+}
+@media (forced-colors: active) {
+  :is([data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),[data-kq-palette="families"] > div > button):not(:disabled,[aria-disabled="true"],[data-placard-unavailable]) {
+    border-image: none !important; color: ButtonText !important; border: 2px solid ButtonText !important;
+  }
+  :is([data-kq-palette="choices"] > :is(button,a[href],span[data-farm-room]),[data-kq-palette="families"] > div > button):is([aria-selected="true"],[aria-pressed="true"],[aria-current]:not([aria-current="false"]),[aria-expanded="true"]) { border-color: Highlight !important; }
+}
+
+[data-kq-palette] > :is(button,a[href]):focus-visible,
+[data-kq-palette="families"] > div > button:focus-visible { outline: 3px solid #096164; outline-offset: 2px; }

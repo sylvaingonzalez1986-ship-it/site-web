@@ -533,7 +533,7 @@ export function LegacyKqMarketDesk({ onOpenShop }: { onOpenShop: (equipmentCode?
                   <div className={styles.sceneCaption}><span>{activeQuote?.available ? <><Check size={15} /> Poste disponible</> : <><LockKeyhole size={15} /> Conditions à remplir</>}</span><strong>{activeQuote?.name}</strong><small>{activeQuote?.available ? "Prêt pour ce lot" : activeQuote?.blockedReason}</small></div>
                 </section>
                 <div className={styles.machineCount}><span>{displayedOptions.filter((quote) => quote.available).length} postes disponibles sur {displayedOptions.length}</span><span>Faire défiler →</span></div>
-                <nav className={styles.machineMenu} aria-label="Machines et filières">
+                <nav className={styles.machineMenu} data-kq-palette="choices" aria-label="Machines et filières">
                   {displayedOptions.map((quote) => <button key={quote.route} type="button" aria-pressed={activeQuote?.route === quote.route} aria-label={`${quote.name} · ${quote.available ? "Disponible" : "Verrouillé"}`} data-available={quote.available} onClick={() => setSelectedRoute(quote.route)} aria-controls="market-machine-detail">
                     <RouteIcon family={quote.family} /><strong>{quote.name}</strong><small>{quote.available ? <><Check size={12} /> Disponible</> : <><LockKeyhole size={12} /> Verrouillé</>}</small>
                   </button>)}

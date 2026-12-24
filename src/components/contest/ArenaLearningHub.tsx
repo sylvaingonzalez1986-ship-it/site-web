@@ -125,7 +125,7 @@ export function ArenaLearningHub({ onClose, onOpenQuarter, onStartGuide }: { onC
         <details className={styles.storyDetails} data-learning-practice open={practiceOpen} onToggle={event => setPracticeOpen(event.currentTarget.open)}>
           <summary>Essais à part · budget fictif</summary>
           <p className={styles.meetingsIntro}>Ces exercices séparés conservent tes anciennes sauvegardes. Leurs cartes, dépenses et recettes restent dans l’essai.</p>
-        <nav className={styles.shortcuts} aria-label="Choisir son aventure">
+        <nav className={styles.shortcuts} data-kq-palette="choices" aria-label="Choisir son aventure">
           <button type="button" data-learning-group="quick" aria-pressed={group === "quick"} onClick={() => setGroup("quick")}><Sprout size={17} aria-hidden="true" />Essai court</button>
           <button type="button" data-learning-group="story" aria-pressed={group === "story"} onClick={() => setGroup("story")}><KeyRound size={17} aria-hidden="true" />La Relève{resume && !resume.completed ? <span className={styles.count}>En cours</span> : null}</button>
           <button type="button" data-learning-group="meetings" aria-pressed={group === "meetings"} onClick={() => setGroup("meetings")}><Compass size={17} aria-hidden="true" />Les rencontres<span className={styles.count}>{initial.warning ? 'À vérifier' : `${completed.meetings.length}/${ARENA_RELEVE_MEETINGS.length}`}</span></button>

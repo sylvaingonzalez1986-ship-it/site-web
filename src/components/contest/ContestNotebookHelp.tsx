@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { CircleHelp } from 'lucide-react';
 import { AppDialog } from '@/components/ui/AppDialog';
 import { KQ_NOTEBOOK_PRACTICE_ENTRY, notebookPracticeGuideKey, notebookPracticeKey, readNotebookPractice } from '@/lib/kq-notebook-practice';
+import { KQ_NOTEBOOK_LEARNING_ROUTE } from '@/lib/kq-notebook-learning';
 import retro from './ArenaRetro.module.css';
 import styles from './ArenaPlayableLesson.module.css';
 
@@ -16,7 +17,7 @@ const completed = () => undefined;
 export function ContestNotebookHelp({ className, ownerId }: { className?: string; ownerId?: string | null }) {
   const owner = ownerId ?? 'anonymous';
   const router = useRouter();
-  const [fromSharedGuide, setFromSharedGuide] = useState(false);
+  const [launchSource, setLaunchSource] = useState<'carnet'|'guide'|'learning'>('carnet');
   const [view, setView] = useState<'closed' | 'resume' | 'lesson'>('closed');
   const trigger = useRef<HTMLButtonElement>(null);
   const open = useCallback(() => {
@@ -32,14 +33,15 @@ export function ContestNotebookHelp({ className, ownerId }: { className?: string
     setView('lesson');
   }, [owner]);
   useEffect(() => {
-    if (new URL(window.location.href).searchParams.get('learn') !== 'notebook') return;
-    const frame = requestAnimationFrame(() => { setFromSharedGuide(true); open(); });
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('learn') !== 'notebook') return;
+    const frame = requestAnimationFrame(() => { setLaunchSource(url.searchParams.get('retour') === 'apprendre' ? 'learning' : 'guide'); open(); });
     return () => cancelAnimationFrame(frame);
   }, [open]);
   const close = () => {
     setView('closed');
-    if (fromSharedGuide) {
-      router.push('/arene/placard?guide=1');
+    if (launchSource !== 'carnet') {
+      router.push(launchSource === 'learning' ? KQ_NOTEBOOK_LEARNING_ROUTE : '/arene/placard?guide=1');
       return;
     }
     const url = new URL(window.location.href);
@@ -49,7 +51,7 @@ export function ContestNotebookHelp({ className, ownerId }: { className?: string
     }
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   };
-  const exitLabel = fromSharedGuide ? "Retour au guide" : "Retour au carnet";
+  const exitLabel = launchSource === "learning" ? "Retour aux exercices" : launchSource === "guide" ? "Retour au guide" : "Retour au carnet";
   const restart = () => {
     try {
       localStorage.removeItem(notebookPracticeKey(owner));

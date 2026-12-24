@@ -233,7 +233,7 @@ export function KqShopLabelEditor({ initial, album, material, grams, variety, on
           </div>
         </section>
         <section className={styles.tools}>
-          <div role="tablist" aria-label={t.title} className={styles.tabs}>
+          <div role="tablist" data-kq-palette="choices" aria-label={t.title} className={styles.tabs}>
             {([0, 1, 2, 3] as const).map(i => {
               const name = t.tabs[i];
               const Icon = tabIcons[i];

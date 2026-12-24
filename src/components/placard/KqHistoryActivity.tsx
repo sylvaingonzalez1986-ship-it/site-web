@@ -80,13 +80,13 @@ function ActivitySession({ activity, completed, busy, onComplete, storageKey }: 
       </div>
       {documents.length ? <div className={styles.documents}>
         {documentsAreEvidence ? <p className={styles.documentHint}><BookOpen size={18} aria-hidden="true"/>Les documents ci-dessous servent à répondre.</p> : null}
-        {documentsAreEvidence && documents.length > 1 ? <nav className={styles.documentTabs} aria-label="Documents du dossier">{documents.map((document, index) => <button key={index} type="button" aria-pressed={documentIndex === index} aria-label={document.title} onClick={() => setDocumentIndex(index)}>Document {index + 1}</button>)}</nav> : null}
+        {documentsAreEvidence && documents.length > 1 ? <nav className={styles.documentTabs} data-kq-palette="choices" aria-label="Documents du dossier">{documents.map((document, index) => <button key={index} type="button" aria-pressed={documentIndex === index} aria-label={document.title} onClick={() => setDocumentIndex(index)}>Document {index + 1}</button>)}</nav> : null}
         {documents.map((document, index) => (!documentsAreEvidence || index === documentIndex) ? <details key={index} className={styles.document} open={documentsAreEvidence ? true : undefined}>
           <summary>{document.title}</summary><p>{document.text}</p><small>{document.status}</small><KqHistorySources ids={document.sourceIds}/>
         </details> : null)}
       </div> : null}
     </> : null}
-    {activity.steps.length > 1 ? <nav className={styles.steps} aria-label="Étapes de l’activité">
+    {activity.steps.length > 1 ? <nav className={styles.steps} data-kq-palette="choices" aria-label="Étapes de l’activité">
       {activity.steps.map((item, index) => {
         const done = activityStepStatus(item, draft) === "correct";
         return <button key={item.id} type="button" data-activity-step={item.id}

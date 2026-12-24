@@ -8,7 +8,7 @@ import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
 const root = process.cwd(), output = resolve(root, process.argv.find(value => value.startsWith('--output='))?.slice(9) ?? 'output/notebook-help');
-const widths=(process.argv.find(value=>value.startsWith('--widths='))?.slice(9)??'320,390,1440').split(',').map(Number);
+const widths=process.argv.includes('--return-only')?[]:(process.argv.find(value=>value.startsWith('--widths='))?.slice(9)??'320,390,1440').split(',').map(Number);
 const port = Number(process.argv.find(value => value.startsWith('--port='))?.slice(7) ?? 3274);
 const origin = `http://127.0.0.1:${port}`;
 const modules = {
@@ -325,13 +325,19 @@ try{
     const lesson=await finishLesson(width);await assertRestored(url);
     results.push({width,layout,fictionalResume,returnButton:true,escape:true,focusRestored:true,personalDraftUnchanged:true,urlUnchanged:true,collectionOnlyMeeting:true,navigation,lesson});
   }
+  if(!widths.length)await page.setViewport({width:390,height:844,deviceScaleFactor:1});
   await page.goto(`${origin}/arene/carnet/regular?learn=notebook`,{waitUntil:'domcontentloaded'});
   await page.waitForSelector(lessonSelector('[data-tasting-book]'),{visible:true,timeout:60000});
   assert.equal(await page.$eval(lessonSelector('[data-releve-finish-lesson]'),node=>node.getAttribute('aria-label')),'Retour au guide');
   await page.click(lessonSelector('[data-releve-finish-lesson]'));
   assert.equal(await page.evaluate(()=>window.__lessonDestination),'/arene/placard?guide=1');
+  await page.goto(`${origin}/arene/carnet/regular?learn=notebook&retour=apprendre`,{waitUntil:'domcontentloaded'});
+  await page.waitForSelector(lessonSelector('[data-tasting-book]'),{visible:true,timeout:60000});
+  assert.equal(await page.$eval(lessonSelector('[data-releve-finish-lesson]'),node=>node.getAttribute('aria-label')),'Retour aux exercices');
+  await page.click(lessonSelector('[data-releve-finish-lesson]'));
+  assert.equal(await page.evaluate(()=>window.__lessonDestination),'/arene/carnet/apprendre');
   assert.deepEqual(api,[],'Tutorial must never contact account APIs');assert.deepEqual(errors,[]);assert.deepEqual(consoleErrors,[]);
-  const report={passed:true,results,steps,api,errors,consoleErrors};await writeFile(resolve(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:true,results:results.map(result=>({width:result.width,checkpoints:result.lesson.checkpoints,actions:result.lesson.actions,navigation:result.navigation})),api:api.length,errors,consoleErrors},null,2));
+  const report={passed:true,results,steps,api,errors,consoleErrors,guideReturn:true,learningReturn:true};await writeFile(resolve(output,'report.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:true,results:results.map(result=>({width:result.width,checkpoints:result.lesson.checkpoints,actions:result.lesson.actions,navigation:result.navigation})),api:api.length,errors,consoleErrors},null,2));
 }catch(error){
   if(page){
     await writeFile(resolve(output,'failure-geometry.json'),JSON.stringify(await geometry().catch(()=>null),null,2));await snapshot('failure').catch(()=>{});await writeFile(resolve(output,'failure.html'),await page.content()).catch(()=>{});

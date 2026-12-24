@@ -731,7 +731,7 @@ export function KqWarehouseCareOrders({
       </button>;
     };
     return <>
-      {insideBed&&<p data-bed-liquid-advice className={styles.zoneReason}>{advice.label}{!reason&&(advice.actionable?" · Effet au prochain bilan":" · Apport facultatif")}</p>}
+      {insideBed&&<p data-bed-liquid-advice className={styles.zoneReason}>{advice.label}{advice.finished?" · Plus de prélèvement avant récolte":!reason&&(advice.actionable?" · À distribuer avant le prochain bilan":" · Apport facultatif")}</p>}
       {reason && <p className={styles.zoneReason}>{reason}</p>}
       {stocked.length > 0 ? <div className={styles.products} role="group" aria-label="Intrants en réserve pour cette zone">
         {stocked.map(article => card(article, true))}
@@ -797,7 +797,7 @@ export function KqWarehouseCareOrders({
         <span><Droplets size={18} aria-hidden="true" />{stations.length > 1 ? "Centrales d’irrigation" : "Centrale d’irrigation"}</span>
         {stations.length === 1 && <span>{stations[0].status === "unpowered" ? "Hors tension" : `${irrigationAmount(stations[0].remainingLitres)} / ${irrigationAmount(stations[0].capacityLitres)} L`}</span>}
       </button>}
-      {workspaceMode !== "cultures" ? <nav className={styles.hubTools} aria-label="Outils du pilotage">
+      {workspaceMode !== "cultures" ? <nav className={styles.hubTools} data-kq-palette="choices" aria-label="Outils du pilotage">
         <button type="button" data-care-hub-tool="plan" aria-expanded={tool === "plan"} onClick={event => openTool("plan", event.currentTarget)}>Plan des soins</button>
         <button type="button" data-care-hub-tool="stock" data-sylvain-target="inputs" aria-expanded={tool === "stock"} onClick={event => openTool("stock", event.currentTarget)}>Intrants</button>
         <button type="button" data-care-hub-tool="follow" aria-expanded={tool === "follow"} onClick={event => openTool("follow", event.currentTarget)}>Suivi</button>

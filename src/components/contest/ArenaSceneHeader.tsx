@@ -27,7 +27,7 @@ export function ArenaSceneHeader({ mode, title, description, isPlacardPlayerEnab
         <div className={styles.scene}>
           <Image src={scene.image} alt="" width={1536} height={mode === "jouer" ? 512 : 1024} loading="eager" fetchPriority="high" sizes="(max-width: 700px) 44vw, 500px" className={styles.art} />
         </div>
-        <nav className={styles.modes} aria-label="Espaces de l’Arène">
+        <nav className={styles.modes} data-kq-palette="choices" aria-label="Espaces de l’Arène">
           {ARENA_LOBBY_MODE_ORDER.filter((id) => id !== "jouer" || isPlacardPlayerEnabled).map((id) => {
             const Icon = icons[id];
             return <Link key={id} href={ARENA_LOBBY_MODES[id].href} aria-current={mode === id ? "page" : undefined}>

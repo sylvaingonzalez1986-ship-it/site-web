@@ -35,7 +35,7 @@ export function KqPostHarvestRoomNav({ kind, shop, busy, onChange, controlsId, h
     });
   }
 
-  return <nav className={board.moduleActions} data-postharvest-navigation data-room-shortcuts={!shop || undefined} data-storage-shop-nav={shop && kind === "storage" || undefined} aria-label={`Navigation du ${name}`}>
+  return <nav className={board.moduleActions} data-kq-palette="choices" data-postharvest-navigation data-room-shortcuts={!shop || undefined} data-storage-shop-nav={shop && kind === "storage" || undefined} aria-label={`Navigation du ${name}`}>
     {shop ? <>
       <button className={board.control} type="button" aria-controls={roomId} aria-label={kind === "storage" ? "Retour au plan du stockage" : undefined} disabled={busy} onClick={() => visit("room")}>
         <Rotate3D size={17} aria-hidden="true" />{kind === "drying" ? "Retour au séchoir" : "Plan"}

@@ -141,10 +141,12 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
         {marketing ? <li><span><strong>Campagne en cours</strong><small>{deadlineLabel(marketing.endsAt)}</small></span><Destination href="/arene/placard?view=market&section=management&business=marketing" className={styles.textButton}>Suivre <ArrowRight size={14} aria-hidden="true"/></Destination></li> : null}</ul>
       </section> : null}
 
+      <div className={styles.shortcuts} data-kq-palette="choices" role="group" aria-label="Raccourcis du comptoir">
       {onOpenProspecting ? <button type="button" className={styles.demandShortcut} onClick={onOpenProspecting} data-commerce-prospect-shortcut><MapPin size={22} aria-hidden="true"/><span><strong>Prospection</strong><small>Organiser une sortie et retrouver tes contacts</small></span><ArrowRight size={18} aria-hidden="true"/></button> : null}
       <button type="button" className={styles.demandShortcut} onClick={onViewDemands}>
         <TrendingUp size={22} aria-hidden="true" /><span><strong>Demandes clients</strong><small>{!demand ? "Suivi indisponible · réessayer" : activeDemands.length ? `${activeDemands.length} demande${activeDemands.length > 1 ? "s" : ""} avec une prime · ${hoursRemaining} h restantes environ` : "Voir les prochains besoins"}</small></span><ArrowRight size={18} aria-hidden="true" />
       </button>
+      </div>
 
       {listings.length > 0 ? <section className={styles.register} aria-labelledby={`${id}-shelf`}>
         <div className={styles.sectionHeading}><h2 id={`${id}-shelf`}>En vente</h2><button type="button" className={styles.textButton} onClick={() => onViewSales()}>Mon stock en vente<ArrowRight size={15} aria-hidden="true" /></button></div>

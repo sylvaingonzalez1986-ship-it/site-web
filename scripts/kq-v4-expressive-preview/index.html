@@ -1,0 +1,15 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kanab Quest · Bac expressif</title><style>
+@font-face{font-family:Baloo;src:url('/placard/typography/baloo2-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
+*{box-sizing:border-box}html{background:#12362f;color:#fff4d8}body{margin:0;background:#12362f;color:#fff4d8;font:16px/1.45 system-ui,sans-serif}
+.recipe-header{max-width:640px;margin:auto;padding:12px 16px}.recipe-header h1{font-family:Baloo,system-ui;margin:6px 0;font-size:32px;line-height:1}.recipe-header p{margin:5px 0 10px}.recipe-header nav{display:flex;flex-wrap:wrap;gap:6px}.recipe-header a{display:inline-flex;align-items:center;min-height:44px;background:#f8edcf;color:#153a30;padding:8px 12px;font-weight:700;text-decoration:none;border:2px solid #142e27;box-shadow:0 2px #142b26,inset 0 0 0 2px #e0c58c;border-radius:4px}.recipe-header a[aria-current]{background:#eebd51}.recipe-header small{display:block;color:#ead6a1;margin:.6rem 0}.recipe-header a:focus-visible{outline:2px solid #fff}
+html:has(dialog[open]),body:has(dialog[open]){overflow:hidden}#root{min-width:0}#root>main{max-width:640px;margin:auto;padding:0 12px 15px}
+</style></head>
+<body><header class="recipe-header"><a href="/">Tous les essais</a><h1>Mon bac expressif</h1><p>Change de relevé fictif pour comparer la coupe. Ouvre Mon bac et observe avant de toucher « Indices ».</p><nav aria-label="Comparaison des relevés"><a data-state="dry">Sec</a><a data-state="wet">Humide</a><a data-state="contrast">Contraste</a><a data-state="none">Couches non relevées</a></nav><small>Compare également les traces du réseau, indépendamment de l'eau.</small><nav aria-label="Comparaison du réseau"><a data-toggle="closed-gallery">Comblement partiel</a><a data-toggle="sparse-web">Filaments discrets</a></nav><small>Ces états sont des témoins distincts, pas une accélération de la simulation. Les actions restent fictives.</small></header><div id="root"></div><script>
+const search=new URLSearchParams(location.search);
+if(!['dry','wet','contrast','none'].includes(search.get('expression')))search.set('expression','contrast');
+for(const k of ['four','air-menu','trefle','grown','individu','feeding','ollas','myco','organique','pbi','depot','installed'])search.set(k,'');
+search.set('canopy','veg');
+history.replaceState(null,'',location.pathname+'?'+search);
+for(const a of document.querySelectorAll('[data-state]')){const p=new URLSearchParams(search);p.set('expression',a.dataset.state);a.href='?'+p;if(search.get('expression')===a.dataset.state)a.setAttribute('aria-current','page');}
+for(const a of document.querySelectorAll('[data-toggle]')){const p=new URLSearchParams(search);const k=a.dataset.toggle;if(p.has(k)){p.delete(k);a.setAttribute('aria-current','page');a.textContent=k==='closed-gallery'?'Rouvrir le témoin':'Filaments plus visibles';}else p.set(k,'');a.href='?'+p;}
+</script><script type="module" src="../fixtures/kq-active-bed-worms.jsx"></script></body></html>

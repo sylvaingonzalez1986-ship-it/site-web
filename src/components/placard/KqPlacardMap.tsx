@@ -244,7 +244,7 @@ export function KqPlacardMap({ onOpen, activeRun, cashCents, readyLotCount, avai
         </svg>
         <KqPlacardMapActivity idPrefix={maskId} culture={hasCulture} market={hasReadyLots} jury={hasAvailableFlowers} />
         <KqPlacardMapAtmosphere paused={dragging || scrolling} motionOverride={motionOverride} culture={hasCulture} market={hasReadyLots} jury={hasAvailableFlowers} reaction={sceneReaction} focusBuilding={dragging ? null : focusedBuilding ?? hoveredBuilding ?? BUILDINGS.find(building => building.id === highlighted)?.id ?? selected} />
-        <nav aria-label="Les bâtiments de Kanab Quest">
+        <nav data-kq-palette="choices" aria-label="Les bâtiments de Kanab Quest">
           {!isolated ? <KqMailbox onOpenPacks={() => onOpen("shop")} onReveal={button => { if (zoomed) requestAnimationFrame(() => revealFocusedLabel(button)); }} /> : null}
           {BUILDINGS.map(({ id, name, action, Icon }) => {
             const contextual = id === "warehouse" || id === "market";
@@ -269,7 +269,7 @@ export function KqPlacardMap({ onOpen, activeRun, cashCents, readyLotCount, avai
     </div>
     {contextualBuilding ? <aside key={contextualBuilding} ref={panel} tabIndex={-1} className={styles.details} id={panelId} aria-labelledby={panelTitleId} onKeyDown={event => { if (event.key === "Escape") { if (isolated) { event.preventDefault(); event.stopPropagation(); } closePanel(); } }}>
       <div className={styles.detailHeading}><div><h2 id={panelTitleId}>{contextualBuilding === "warehouse" ? "La ferme" : "Commerce"}</h2></div><button type="button" className={styles.closePanel} aria-label="Fermer les activités du bâtiment" onClick={closePanel}><X size={18} aria-hidden="true" /></button></div>
-      <nav className={styles.actions} aria-label={`Activités · ${contextualBuilding === "warehouse" ? "La ferme" : "Commerce"}`}>
+      <nav className={styles.actions} data-kq-palette="choices" aria-label={`Activités · ${contextualBuilding === "warehouse" ? "La ferme" : "Commerce"}`}>
         {contextualBuilding === "warehouse" ? <>
           <button type="button" data-placard-activity="game" onClick={() => onOpen("game")}><Sprout size={20} aria-hidden="true" /><span>{activeRun ? "Reprendre ma culture" : "Commencer une culture"}<small>Cultiver et récolter</small></span><ArrowRight size={17} aria-hidden="true" /></button>
           <button type="button" data-placard-activity="workshop" onClick={() => onOpen("workshop", { warehouseSection: "processing" })}><Warehouse size={20} aria-hidden="true" /><span>Ouvrir l’Atelier<small>Trim et machines</small></span><ArrowRight size={17} aria-hidden="true" /></button>

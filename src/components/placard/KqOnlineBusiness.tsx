@@ -119,7 +119,7 @@ export function KqOnlineBusiness({ data, busy, now, onAsk, onOpenShop, onBuyComp
       {businessDetails ? <details className={styles.rename}><summary>Calendrier et suivi du commerce</summary>{businessDetails}</details> : null}
     </> : <>
       {!workspaceNavigation ? <div className={styles.destination}><Link className={styles.secondary} href="/arene/placard?view=market&section=dashboard" prefetch={false} onClick={event => { if (onViewSales) { event.preventDefault(); onViewSales(); } }}>Mon stock en vente<ArrowRight size={16} aria-hidden="true" /></Link></div> : null}
-      {!workspaceNavigation ? <div className={styles.tabs} role="tablist" aria-label="Gérer ma boutique">{availableViews.map((item, index) => {
+      {!workspaceNavigation ? <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Gérer ma boutique">{availableViews.map((item, index) => {
         const Icon = item.icon;
         return <button type="button" key={item.code} data-shop-view={item.code} ref={node => { tabs.current[index] = node; }} id={`${id}-${item.code}-tab`} role="tab" aria-label={item.label} aria-describedby={`${id}-${item.code}-hint`} aria-selected={view === item.code} aria-controls={`${id}-panel`} tabIndex={view === item.code ? 0 : -1} onClick={() => selectView(item.code)} onKeyDown={event => navigate(event, index)}><Icon size={18} aria-hidden="true" /><span><strong>{item.label}</strong><small id={`${id}-${item.code}-hint`}>{item.hint}</small></span></button>;
       })}</div> : null}

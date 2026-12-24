@@ -21,6 +21,23 @@ const nutrientDeficiencies: ReadonlySet<KqIncidentCause> = new Set([
   "NITROGEN", "MAGNESIUM", "IRON", "CALCIUM", "PHOSPHORUS", "POTASSIUM",
 ]);
 
+// A single deterministic draw shared by the private start plan and catch-up.
+// Drawing a family here never assigns a species to an existing save.
+export function kqIncidentArrival(simulation: KqIncidentState, plantedDay: number) {
+  const draw = simulation.seedKey;
+  if (draw === undefined || draw % 5 === 0) return;
+  const candidates = simulation.soilSchedule ? soilCandidates
+    : simulation.extendedSchedule ? KQ_LIVE_INCIDENT_CAUSES : legacyCandidates;
+  const cause = candidates[Math.floor(draw / 7) % candidates.length];
+  if (simulation.nutritionNeedsEvidence && nutrientDeficiencies.has(cause)) return;
+  return { draw, cause, day: plantedDay + 2 + draw % 4 };
+}
+
+/** A V2 calendar is frozen at sowing. Legacy saved runs keep precisely their one original draw. */
+export function kqIncidentArrivals(simulation:KqIncidentState,plantedDay:number):{day:number;cause:KqIncidentCause;draw:number;initialPressure?:15|30}[]{
+ if(simulation.calendarV2)return simulation.calendarV2.arrivals;
+ const legacy=kqIncidentArrival(simulation,plantedDay);return legacy?[legacy]:[];
+}
 
 // Coefficient de gameplay, pas une efficacité issue d’un essai agronomique.
 export const KQ_BASIL_ARRIVAL_PERCENT = 15;
@@ -47,6 +64,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
   combined.lastGeneratedId = Math.max(...ready.map(r => r.simulation.lastGeneratedId));
   const injected = new Set<string>();
   const companionBlocked = new Set<string>();
+  const schedules=new Map(ordered.map(r=>[r.id,kqIncidentArrivals(r.simulation,r.plantedDay)]));
   const inject = (at: number) => {
     for (const r of ordered) {
       if (injected.has(r.id) || r.simulation.day > at) continue;
@@ -87,13 +105,14 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
       // Even if no pressure remains, never regenerate an old or blocked arrival.
       if (next <= r.simulation.day) continue;
       const zone = getKqLivingIncidentZone(r.state);
-      const age = next - r.plantedDay;
-      const draw = r.simulation.seedKey;
-      if (!zone || draw === undefined || age !== 2 + draw % 4 || draw % 5 === 0) continue;
-      if (combined.incidents.some(i => i.zoneId === zone.id && i.pressure > 0)) continue;
-      const candidates = r.simulation.soilSchedule ? soilCandidates : r.simulation.extendedSchedule ? KQ_LIVE_INCIDENT_CAUSES : legacyCandidates;
-      const cause = candidates[Math.floor(draw / 7) % candidates.length];
-      if (r.simulation.nutritionNeedsEvidence && nutrientDeficiencies.has(cause)) continue;
+      const arrival = schedules.get(r.id)?.find(a=>a.day===next);
+      if (!zone || !arrival || next !== arrival.day) continue;
+      const active=combined.incidents.filter(i=>i.zoneId===zone.id&&i.pressure>0);
+      // A V2 second arrival must not disappear merely because the player
+      // allowed the first to worsen. Limit simultaneous scheduled pressure,
+      // and never duplicate an already active condition of the same family.
+      if (r.simulation.calendarV2 ? active.length>=2||active.some(i=>i.cause===arrival.cause):active.length>0) continue;
+      const { draw, cause } = arrival;
       const id = r.id + "-" + next;
       if (r.simulation.extendedSchedule && isKqIncidentTransmissible(cause)) {
         const { preventionPercent } = getKqWarehousePreparationEffects(zone.width * zone.height,
@@ -107,7 +126,8 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
         continue;
       }
       combined = seedKqIncident(combined, { id, zoneId: zone.id, cause, day: next,
-        ...(typed?{pestSpecies:"myzus-persicae" as const}:{}) });
+        ...(typed?{pestSpecies:"myzus-persicae" as const}:{}),
+        ...(arrival.initialPressure!==undefined?{initialPressure:arrival.initialPressure}: {}) });
     }
   }
   const { unfocusedInterventions, pbiCohorts, preyV1, ...settled } = combined;
@@ -131,6 +151,7 @@ export function kqSettledIncidentRuns(runs: readonly KqLiveIncidentRun[], day: n
       ...(r.simulation.basilArrival ? {basilArrival:{...r.simulation.basilArrival,
         ...(companionBlocked.has(r.id)?{blocked:true as const}:{})}} : {}),
       ...(r.simulation.seedKey !== undefined ? { seedKey: r.simulation.seedKey } : {}),
+      ...(r.simulation.calendarV2 ? {calendarV2:r.simulation.calendarV2} : {}),
       ...(r.simulation.soilSchedule ? { soilSchedule: true as const } : {}),
       ...(r.simulation.nutritionNeedsEvidence ? { nutritionNeedsEvidence: true as const } : {}),
       ...(r.simulation.extendedSchedule ? { extendedSchedule: true as const } : {}),

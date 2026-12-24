@@ -28,7 +28,7 @@ export function KqTreasuryTutorial({ lesson, onProgress, onOpenShop }: {
   const locationName = lesson !== "business" ? "Banque" : businessAtMarket ? "Marché" : "Personnel";
   return <KqTutorialApiProvider api={api}>
     <section data-treasury-tutorial={lesson} aria-label={`${locationName} du didacticiel`}>
-      {lesson === "business" ? <nav className={styles.navigation} aria-label="Espaces de cet essai de gestion"><button type="button" aria-pressed={businessAtMarket} onClick={() => { setBusinessLocation("market"); setMarketSection("management"); }}>Marché · Gérer mon activité</button><button type="button" aria-pressed={!businessAtMarket} onClick={() => setBusinessLocation("accounting")}>Personnel · Comptabilité</button></nav> : null}
+      {lesson === "business" ? <nav className={styles.navigation} data-kq-palette="choices" aria-label="Espaces de cet essai de gestion"><button type="button" aria-pressed={businessAtMarket} onClick={() => { setBusinessLocation("market"); setMarketSection("management"); }}>Marché · Gérer mon activité</button><button type="button" aria-pressed={!businessAtMarket} onClick={() => setBusinessLocation("accounting")}>Personnel · Comptabilité</button></nav> : null}
       {notice ? <p role="status">{notice}</p> : null}
       {businessAtMarket ? <KqMarketDesk section={marketSection} onSectionChange={setMarketSection} onOpenShop={openShop}
         onOpenTreasury={() => setBusinessLocation("accounting")}

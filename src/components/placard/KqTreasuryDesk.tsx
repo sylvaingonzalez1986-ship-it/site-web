@@ -216,7 +216,7 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
   function selectTab(next: Tab) { setTab(next); }
   return <section className={embedded ? `${styles.page} ${styles.embedded}` : styles.page} aria-label="Comptabilité du personnel" data-staff-accounting>
     <KqChapterHeading title="Comptabilité" />
-    <nav className={styles.financeNav} aria-label="Dossiers comptables">
+    <nav className={styles.financeNav} data-kq-palette="choices" aria-label="Dossiers comptables">
       <button type="button" data-guide-invoices-tab aria-pressed={tab === "invoices"} onClick={() => selectTab("invoices")}><KqDeskStamp kind="payroll" />Factures & disponible</button>
       <button type="button" data-sylvain-target={tab === "invoices" ? "accounts-open" : undefined} aria-pressed={tab !== "invoices"} onClick={() => selectTab("overview")}><KqDeskStamp kind="overview" />Comptabilité détaillée</button>
     </nav>

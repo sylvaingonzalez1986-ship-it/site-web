@@ -37,7 +37,7 @@ export type KqCultureCycle = {
   rootNitrogenVersion?:1;
   rootPKVersion?:1;
   rootMgVersion?:1;
-  rootHarvestVersion?:1;
+  rootHarvestVersion?:1|2;
   /** Frozen game renderer/simulation model for new, server-authorized cycles. */
   plantModelVersion?:2;
   spedUpAt?: string;
@@ -65,7 +65,7 @@ export function isKqCultureCycle(value: unknown): value is KqCultureCycle {
     && (cycle.rootNitrogenVersion===undefined||cycle.rootNitrogenVersion===1)
     && (cycle.rootPKVersion===undefined||(cycle.rootPKVersion===1&&cycle.rootNitrogenVersion===1))
     && (cycle.rootMgVersion===undefined||(cycle.rootMgVersion===1&&cycle.rootNitrogenVersion===1))
-    && (cycle.rootHarvestVersion===undefined||(cycle.rootHarvestVersion===1&&cycle.rootNitrogenVersion===1))
+    && (cycle.rootHarvestVersion===undefined||((cycle.rootHarvestVersion===1||cycle.rootHarvestVersion===2)&&cycle.rootNitrogenVersion===1))
     && (cycle.plantModelVersion===undefined||(cycle.plantModelVersion===2&&!cycle.migratedAt&&!cycle.legacyStartedAt))
     && (cycle.spedUpAt === undefined || isDate(cycle.spedUpAt))
     && isDate(plantedAt) && KQ_CULTURE_EVENTS.includes(stage)

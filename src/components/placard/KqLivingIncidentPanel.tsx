@@ -40,16 +40,26 @@ function incidentReadout(view: KqIncidentView) {
   return {last,active,losses,review,controlled};
 }
 
+function releaseAlert(entry?: Observation) {
+  if(!entry||entry.stage==="controlled"||entry.awaitingEffect||!entry.afterRelease)return null;
+  return entry.afterRelease==="rising"
+    ? "Le foyer progresse après le lâcher. Examine les signes maintenant."
+    : "Le foyer reste actif. Vérifie son évolution au prochain jour de jeu.";
+}
+
 export function KqIncidentOutcome({view}: {view:KqIncidentView}) {
   const {impact,observations}=view;
   const {last,active,losses,review,controlled}=incidentReadout(view);
+  const alert = releaseAlert(observations.find(item=>item.afterRelease==="rising" && releaseAlert(item)))
+    ?? releaseAlert(observations.find(releaseAlert));
   if(!last&&!observations.length&&!losses&&!impact.recoverableStress&&!review)return null;
   return <section className={styles.incidentOutcome} aria-label="Bilan du soin">
     <dl>
       <div><dt>Dernier geste</dt><dd data-incident-latest-effect>{last?feedback[last.status]:"Aucun soin"}
         </dd></div>
       <div><dt>Suivi actuel</dt><dd>{active?`${active} ${active===1?"signe actif":"signes actifs"}`:"Aucun signe actif"}
-       {last?.status==="effective" && (active
+       {alert && <small role="status" data-release-watch>{alert}</small>}
+       {!alert && last?.status==="effective" && (active
          ? <small>Des signes restent actifs. Observe-les avant d’intervenir à nouveau.</small>
          : controlled ? <small>Le problème est maîtrisé. Surveille une éventuelle reprise.</small> : null)}
        {review&&<small>{review}</small>}
@@ -166,7 +176,11 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
           <Trend size={18} aria-hidden="true" />
           <strong>{entry.stage === "controlled" ? stage.controlled : trend[entry.trend]}</strong>
           {current && <span>· {stage[entry.stage]}</span>}
+          {current&&entry.intensity&&<span data-incident-intensity={entry.intensity}>· Signal {{limited:"léger",marked:"marqué",strong:"fort"}[entry.intensity]}</span>}
         </div>
+        {current && releaseAlert(entry) && <span data-release-followup={entry.afterRelease}>
+          <TriangleAlert size={17} aria-hidden="true" />{releaseAlert(entry)}
+        </span>}
         <IncidentImpact losses={entry.permanent} stress={entry.recoverableStress} />
         {entry.awaitingEffect ? <span data-incident-pending><Clock3 size={17} aria-hidden="true" />Soin appliqué. {entry.effectDueDay === undefined ? "Effet à vérifier." : due(entry.effectDueDay)}</span> : null}
         {entry.isolationUntil !== undefined ? <span><ShieldCheck size={17} aria-hidden="true" />Zone isolée temporairement.</span> : null}

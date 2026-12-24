@@ -196,7 +196,7 @@ export function KqTcoWorkbench({ onChange, embedded = false }: { onChange: () =>
                 <option value="standard">Classique</option><option value="mg">Avec magnésium</option>
               </select></label>}
               {!withMagnesium&&<label>Volume à préparer<select value={volume} onChange={e => setVolume(Number(e.currentTarget.value))}>{snapshot.rules.volumesMl.map(v => <option key={v} value={v}>{litres(v)}</option>)}</select></label>}
-              {withMagnesium&&<p>Lot de 2 L de jeu. Consomme 2 portions de sel d’Epsom du stock de soins ({snapshot.freeEpsomPortions??0} libres). Peut aggraver un excès de sels.</p>}
+              {withMagnesium&&<p>Soin d’incident, sans crédit de Mg dans le stock du bac. Lot de 2 L de jeu. Consomme 2 portions de sel d’Epsom du stock de soins ({snapshot.freeEpsomPortions??0} libres). Peut aggraver un excès de sels.</p>}
               <p>{quote.compostG} g de lombricompost · {quote.molassesMl} mL de mélasse · <strong>{formatKqCash(quote.cents)}</strong></p>
               <button type="button" className={board.control} disabled={working || worn.length > 0 || machine.compostG < quote.compostG || machine.molassesMl < quote.molassesMl || snapshot.cashCents < quote.cents || (withMagnesium&&(snapshot.freeEpsomPortions??0)<2)}
                 onClick={() => openConfirmation({ command: { action: "brew", volumeMl: brewVolume, expectedCents: quote.cents, ...(withMagnesium?{recipe:KQ_TCO_MAGNESIUM_RECIPE}:{}) }, label: `Lancer ${litres(brewVolume)} pour ${formatKqCash(quote.cents)} de jeu et consommer les ingrédients affichés ?` })}>Lancer la préparation</button>
@@ -233,8 +233,8 @@ export function KqTcoWorkbench({ onChange, embedded = false }: { onChange: () =>
               <p>Qualité estimée : {selected.estimated}/100 · indice du jeu, pas une mesure.</p>
               {target ? <>
                 <label>Zone<select value={target.id} onChange={e => setZone(e.currentTarget.value)}>{zones.map(z => <option key={z.id} value={z.id}>{z.id} · humidité {z.water} %</option>)}</select></label>
-                {mineral ? <p>1 L par application. Le magnésium ne corrige qu’un manque de magnésium et peut aggraver un excès de sels.</p>:<label>Quantité<select value={amount} onChange={e => setPortion(Number(e.currentTarget.value))}>{Array.from({ length: Math.floor(maxMl / 250) }, (_, index) => (index + 1) * 250).map(v => <option key={v} value={v}>{litres(v)}</option>)}</select></label>}
-                <p>{target.water > target.target - snapshot.watchGap ? "Humidité suffisante pour l’instant." : `Actuellement ${target.water} %, consigne ${target.target} %. ${mineral?"Apport d’eau et de magnésium.":"Apport d’eau."} Temps de travail : 30 min de jeu.`}</p>
+                {mineral ? <p>1 L par application. Le TCO traite un incident de magnésium sans alimenter le stock de Mg. Il peut aggraver un excès de sels.</p>:<label>Quantité<select value={amount} onChange={e => setPortion(Number(e.currentTarget.value))}>{Array.from({ length: Math.floor(maxMl / 250) }, (_, index) => (index + 1) * 250).map(v => <option key={v} value={v}>{litres(v)}</option>)}</select></label>}
+                <p>{target.water > target.target - snapshot.watchGap ? "Humidité suffisante pour l’instant." : `Actuellement ${target.water} %, consigne ${target.target} %. ${mineral?"Eau et soin au magnésium.":"Apport d’eau."} Temps de travail : 30 min de jeu.`}</p>
                 <button type="button" className={board.control} disabled={working || amount < 250 || target.water > target.target - snapshot.watchGap}
                   onClick={() => openConfirmation({ command: { action: "apply", lotId: selected.id, zoneId: target.id, volumeMl: amount },
                     label: `Appliquer ${litres(amount)} à ${target.id} ? Il restera ${litres(selected.remainingMl - amount)} dans ce lot.` })}>Appliquer à la zone</button>

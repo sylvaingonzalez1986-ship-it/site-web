@@ -1,6 +1,6 @@
 import {openKqPbiPopulation} from "./kq-pbi-population";
 import {getKqCareSectors} from "./kanab-quest-care-spatial";
-import {isKqBedPbiCode,kqPbiReleaseReceipt} from "./kq-pbi-cohort";
+import {isKqBedPbiCode,kqPbiReleaseReceipt,supportsKqPbiPursuit} from "./kq-pbi-cohort";
 import type {KqPbiOrigin} from "./kq-pbi-placement";
 import { queueKqIncidentIntervention, queueKqUnfocusedIntervention } from "./kanab-quest-incidents";
 import { kqIncidentSector } from "./kanab-quest-incident-run";
@@ -35,11 +35,12 @@ export function kqQueueRunCare(state: KqGameState, action: string, key: string, 
     }
     const phase=state.cultureCycle?.stage;
     const flowering=phase==="flowering"||phase==="maturation"||phase==="harvest";
+    const pursue=state.rulesVersion===3&&state.incidentVersion===1&&!state.campaign&&supportsKqPbiPursuit(action);
     const population=openKqPbiPopulation(action,coverage,flowering);
     simulation={...simulation,pbiCohorts:simulation.pbiCohorts.map(c=>{
       if(c.receipt!==receipt||c.zoneId!==target.zoneId)return c;
       const immature=action==="CARE-COCCINELLA"||action==="CARE-APHIDIUS";
-      return {...c,...(origin?{origin}:{}),population,...(immature?{developed:0}:{})};
+      return {...c,...(origin?{origin}:{}),population,...(pursue?{pursuitVersion:1 as const}:{}),...(immature?{developed:0}:{})};
     })};
   }
   return simulation;

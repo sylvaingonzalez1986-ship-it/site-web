@@ -23,7 +23,7 @@ export function kqBedUptake(cycle:KqCultureCycle|undefined,running:boolean,at:nu
   const stamp=Date.parse(r.at);
   if(!(stamp>=start&&stamp>=opening&&stamp<=at)||event.openedAt!==undefined&&stamp!==opening
    ||!Number.isSafeInteger(r.taken)||!Number.isSafeInteger(r.demand)
-   ||r.demand<=0||r.taken<0||r.taken>r.demand||r.status==="access-limited"&&r.taken!==0)return [];
+   ||r.demand<=0||r.taken<0||r.taken>r.demand||r.status==="access-limited"&&r.taken>(r.accessLimit??0))return [];
   return [{symbol,taken:r.taken,demand:r.demand}];
  });
 }

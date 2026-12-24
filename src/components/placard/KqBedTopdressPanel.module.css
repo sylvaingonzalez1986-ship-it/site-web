@@ -22,3 +22,6 @@
 }
 .apports .offers button[data-bed-topdress-action]:enabled b{color:#ffda8b}
 .apports .offers button[data-bed-topdress-action]:enabled:hover{background:#ffffff0b}
+.apports button.compare[data-topdress-compare]{display:grid;min-height:44px;min-width:0;gap:.12rem;white-space:normal;line-height:1.28;padding:.35rem .4rem;color:#ffe1a0;text-align:center}
+.apports button.compare[data-topdress-compare] small{font-weight:500;line-height:1.25}
+.apports .pick b{color:#ffda8b;font-size:.84rem}

@@ -176,7 +176,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
         onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending}
         onApplyReserve={(code, sector, key) => submit(null, code, sector, key)} />}
     {!view.observations.length && <KqCareFieldGuide />}
-    {!after && view.observations.some(observation => observation.awaitingEffect) && <button type="button" className={styles.qualityLink}
+    {!after && view.observations.some(observation => observation.awaitingEffect || observation.afterRelease) && <button type="button" className={styles.qualityLink}
       disabled={loading} onClick={() => void reload()}>{loading ? "Actualisation…" : "Actualiser le bilan"}</button>}
     {details && after?.(run.state, reload)}
   </div></>;

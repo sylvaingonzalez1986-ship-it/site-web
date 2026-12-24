@@ -1,4 +1,17 @@
 {
+  "bacCinqCyclesV2_20261223": {
+    "etat": "Recette locale sur 5cc299d. Jeu modifié jusqu’à fea5f6c. Aucune publication.",
+    "livraison": "Pertes proportionnelles sur les nouveaux semis, maintien temporaire des galeries, arrivée ciblée des pucerons et suivi des lâchers avec soutien floral vérifié.",
+    "verification": "344 tests unitaires, 101 contrôles PGlite et 97 contrôles PostgreSQL dont deux accès simultanés. Les suites SQL se recoupent. Le comparateur autonome a été contrôlé sous Chromium et WebKit.",
+    "resultats": "93 configurations sur 5 cycles avec le premier cycle commun. Stocks disponibles et réserves lentes épuisés dans 0, 0, 74, 39 puis 92 bacs. Aucune entrée de Mg au dernier cycle avec cette conduite.",
+    "suite": "Vérifier le parcours du jeu sur appareil. Les paillages fractionnés sont expérimentaux. Traiter le coût des deux matières, la persistance des recettes et les anciennes couches avant de les proposer dans le jeu."
+  },
+  "bacNutrition20261223": {
+    "etat": "Version locale de recette issue de 532f1f9, sans publication.",
+    "livraison": "Mon bac → Nutrition distingue le bilan acquis et le prochain besoin. Apports datés, galeries, exposition entre les bilans, compagnes et mélanges partagent les mêmes stocks. Six migrations documentées dans specs/bac-nutrition. Le rattrapage des compagnes réutilise localement les relevés antérieurs à la période de croissance. Le mycélium d’une couche vide reste à zéro. Un comparateur montre les besoins restants et la durée du dépôt. Le bac affiche un avertissement avant paillage et les ressources partagées avant plantation.",
+    "verification": "PGlite et PostgreSQL 18.7 isolés, deux connexions avec verrous observés. Semis autour de l’échéance, 151 dosages, 98 comparaisons de libération, quatre bilans, rattrapage de 60 périodes et comparaison des reçus avant et après optimisation. Navigation mobile simulée sous Chromium et WebKit. Pour le comparateur, 73 476 combinaisons théoriques, 737 alternatives et 15 parcours WebKit pour les écrans du bac. Noms et cadrans contrôlés jusqu’à 150 % dans Chromium.",
+    "suite": "Confirmer en préproduction les durées sur des bacs vides et peuplés. Vérifier les migrations et une sauvegarde existante, puis contrôler le dépôt et la rotation sur Safari iPhone."
+  },
   "albumClasseur20261223": {
     "livraison": "Classeur Buddies, index et histoires sans audio dans Mon album. Signets par compte. Les inventaires, soldes et gains restent ceux du serveur. Aucune migration.",
     "verification": "Profils fictifs en Chromium. Achat unique, choix de lot, recyclage des seuls doublons et rechargement. Pannes de lecture des soldes et séparation de deux profils. Commandes dans ALBUM-ARENA-UI.md.",

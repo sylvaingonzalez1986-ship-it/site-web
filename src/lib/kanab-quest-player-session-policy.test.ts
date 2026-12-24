@@ -62,7 +62,7 @@ describe("Kanab Quest player session ownership policy", () => {
       const source = playerPolicySource(route);
       // The named routes use the common check on the verified identity,
       // not a second profile lookup. Route tests exercise denial before RPCs.
-      const identityGateRoutes = ["summary", "staff", "bottes-v10", "competition", "competition-v8", "warehouse/room-life"]
+      const identityGateRoutes = ["summary", "staff", "bottes-v10", "competition", "competition-v8", "objectives-arena", "warehouse/room-life"]
         .map((segment) => join(playerRouteRoot, segment, "route.ts"));
       let gate = "!await isKqGameRequestEnabled()";
       if (identityGateRoutes.includes(route)) {

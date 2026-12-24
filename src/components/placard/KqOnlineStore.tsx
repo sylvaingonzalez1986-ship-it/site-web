@@ -284,7 +284,7 @@ export function KqOnlineDashboard({ data, busy, onAsk, onOpenBusiness, onOpenMer
 
     <KqOnlineSalesJournal revision={`${online.stats.orders}:${online.merch?.stats.unitsSold ?? ""}`} latestPayoutCents={activity.receipts[0]?.netPayoutCents} />
 
-    {showRayons ? <div className={styles.filters} role="group" aria-label="Choisir un rayon"><button type="button" aria-pressed={rayon === "flowers"} onClick={() => { setRayonsOpened(true); setRayon("flowers"); }}>Fleurs et extraits<span>{number(remainingPackets, 0)} paquets</span></button><button ref={merchTab} type="button" data-online-rayon="merch" aria-pressed={rayon === "merch"} onClick={() => { setRayonsOpened(true); setRayon("merch"); }}>Produits dérivés<span>{activity.merch.remainingUnits === null ? "—" : number(activity.merch.remainingUnits, 0)} articles</span></button></div> : null}
+    {showRayons ? <div className={styles.filters} role="group" data-kq-palette="choices" aria-label="Choisir un rayon"><button type="button" aria-pressed={rayon === "flowers"} onClick={() => { setRayonsOpened(true); setRayon("flowers"); }}>Fleurs et extraits<span>{number(remainingPackets, 0)} paquets</span></button><button ref={merchTab} type="button" data-online-rayon="merch" aria-pressed={rayon === "merch"} onClick={() => { setRayonsOpened(true); setRayon("merch"); }}>Produits dérivés<span>{activity.merch.remainingUnits === null ? "—" : number(activity.merch.remainingUnits, 0)} articles</span></button></div> : null}
     <div hidden={rayon !== "merch"}><KqMerchActivity data={data} onOpenMerch={onOpenMerch ?? onOpenBusiness} /></div>
     <div hidden={rayon !== "flowers"}>
     <section className={styles.currentStock} aria-labelledby={`${id}-title`} data-online-listings-heading tabIndex={-1}>

@@ -36,3 +36,4 @@
 @media(prefers-reduced-motion:reduce){.amount{transition:none;animation:none}.miniDial .miniArc{animation:none!important}}
 
 .lifeDial [data-state=vacated]{--life-state:#926722}
+.warningMark{color:#ffe0a2;font-weight:850}

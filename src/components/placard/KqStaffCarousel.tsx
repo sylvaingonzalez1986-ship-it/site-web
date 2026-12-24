@@ -90,7 +90,7 @@ export function KqStaffCarousel({ panels, activeId, onChange, disabled }: {
   return <section ref={root} className={styles.carousel} data-staff-carousel aria-label="Parcourir le personnel" aria-roledescription="carrousel"
     onTouchStart={startTouch} onTouchEnd={endTouch} onTouchCancel={() => { touch.current = null; }}>
     <div ref={controls} className={styles.controls} data-staff-carousel-controls>
-      <div className={styles.tabs} role="tablist" aria-label="Panneaux du personnel">
+      <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Panneaux du personnel">
         {panels.map((panel, index) => <button key={panel.id} type="button" role="tab" id={`${id}-tab-${panel.id}`} aria-controls={`${id}-panel-${panel.id}`}
           data-staff-tab={panel.id} aria-selected={index === currentIndex} tabIndex={index === currentIndex ? 0 : -1} disabled={disabled}
           onClick={() => select(index)} onKeyDown={event => {

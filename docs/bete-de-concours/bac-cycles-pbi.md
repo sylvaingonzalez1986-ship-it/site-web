@@ -1,6 +1,6 @@
 # Auxiliaires du bac — cycle v2
 
-Les nombres publiés sont des jours **réels** mesurés dans les conditions des études, pas des durées applicables au jeu ou à un autre milieu. Les coefficients sont des **jours de jeu**. Ils gardent des rythmes relatifs et n’appliquent aucune conversion universelle. Le moteur ne collecte pas de température réelle ou de nourriture alternative pour ces cohortes.
+Les nombres publiés sont des jours **réels** mesurés dans les conditions des études, pas des durées applicables au jeu ou à un autre milieu. Les coefficients sont des **jours de jeu**. Ils gardent des rythmes relatifs et n’appliquent aucune conversion universelle. Le moteur utilise la floraison observée des compagnes pour Orius. Il ne collecte pas de température réelle.
 
 ## Repères et décisions
 
@@ -22,6 +22,14 @@ Les nombres publiés sont des jours **réels** mesurés dans les conditions des 
 - Une descendance au maximum par lâcher. Sa vitalité et celle du groupe d’origine évoluent séparément. La présence d’un jeune visuel n’est ni une comptabilité de population ni une réduction supplémentaire de pression.
 - Les ressources restent le signal compatible et confirmé du moteur existant, non le simple fait d’être dans le bac. Pas de reproduction automatique au lâcher, pas de nourrissage sur une cause inconnue ou un foyer voisin, pas de changement dans les tirages d’arrivée, les dégâts ou la préparation préventive.
 - La coupe est une projection : taille croissante et visibilité décroissante selon le relevé serveur. En fin de cycle, le lâcher quitte la scène et reste dans l’historique ; « suivi clos à la récolte » n’est pas une preuve de mort de toute la faune.
+
+## Suivi des nouveaux lâchers dans le bac
+
+Ces valeurs sont des paramètres de jeu. Les anciens lâchers conservent leurs règles. Chaque nouveau lâcher admissible reçoit un marqueur `pursuitVersion` au moment de la confirmation.
+
+- Les fleurs d’une compagne en terre ou en pot dans le même bac aident les adultes d’Orius à tenir sans proie. Le serveur vérifie la floraison, la biomasse et le nombre de fleurs lors du lâcher. Pendant les deux jours d’incidents suivants, une journée sans proie coûte 9 points de vitalité au lieu de 18. Le soutien ne se cumule pas, ne crédite aucune ration et ne déclenche aucune naissance. Le plant principal en fleurs modifie seulement le lieu d’observation.
+- Pendant les trois jours suivant le bilan du soin, les adultes encore présents d’Orius et de Stratiolaelaps peuvent poursuivre un foyer initialement ciblé. Si la pression restante est comprise entre 1 et 24 et qu’une ration est disponible, elle baisse de 8 points au lieu de progresser, avec un minimum de zéro. La dernière capture consomme une ration sans nourrir une nouvelle génération.
+- Un seul suivi par jour, par foyer et par lâcher. Un autre soin efficace le même jour reste prioritaire. Les dégâts permanents sont conservés. Une intervention tardive, un manque de proies ou un retrait peuvent laisser le foyer repartir. Un lâcher sans cible ne protège pas des arrivées futures.
 
 ## Recette continue en base locale
 Un seul lâcher de Stratiolaelaps est confirmé dans un bac fictif avec un foyer compatible persistant. La recette relit l’enregistrement SQL à J9 (arrivée), J13 (descendance), J22 (descendance développée), J32 (groupe d’origine terminé, descendance toujours visible) et J46 (lâcher sorti de scène ; fin enregistrée à J45). À chaque palier, le rattrapage direct donne le même état que les reprises successives. Le point de dépôt est stable, le second bac n’hérite pas du lâcher, et une seule dose est consommée malgré la requête répétée. La pression, les atteintes et le reçu du soin sont identiques au témoin à qui on retire uniquement le calcul de cohorte.

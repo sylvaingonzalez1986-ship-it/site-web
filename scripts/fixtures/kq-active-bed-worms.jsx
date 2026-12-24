@@ -240,6 +240,24 @@ function snapshot(habitat=false){
     ...zoneOllas.bac,offers:[{litres:3,units:2,coverage:.5,priceCents:3200},{litres:6,units:1,coverage:1,priceCents:2600}],
     installed:parameters.has("installed")?{litres:6,x:450,units:1,remainingMl:bench.posts.some(p=>p.action==="bed-olla-refill")?6000:4000}:null};
  }
+ // Visual-only witnesses: independent snapshot variants, never a simulation
+ // result or a modification of an authenticated save. Keep the terrain seed
+ // and the actors constant so the appearance itself can be compared.
+ const expression=parameters.get("expression");
+ if(expression){
+  const water={dry:[26,34,42],wet:[82,75,68],contrast:[16,50,84],none:null}[expression];
+  if(water===null){delete h.pockets;h.water=50;h.waterExact=50;h.dryNow=false;}
+  else if(water){
+   h.pockets={...(h.pockets??{worms:[2,0,0],springtails:[0,0,0],woodlice:[0,0,0]}),water};
+   h.waterExact=h.water=water.reduce((sum,v)=>sum+v,0)/3;h.dryNow=h.water<40;
+  }
+  const trace=[[.58,.075],[.61,.12],[.644,.135],[.665,.18],[.69,.195],[.715,.236],[.74,.25],[.765,.29]];
+  h.gallerySegments=trace.slice(0,-1).map(([x1,y1],i)=>({
+   id:"expression-"+i,guild:"epigeic",actorId:1,inherited:true,x1,y1,x2:trace[i+1][0],y2:trace[i+1][1],
+   open:parameters.has("closed-gallery")&&i>=4?(i===4?.45:0):1,progress:1,
+  }));
+  h.mycelium=parameters.has("sparse-web")?[2,1,0]:[18,12,4];
+ }
  return {zones:[z],zoneOllas,cashCents,inventory:{},rules:{ingredients:{}},
  livingSoil:{topdressAvailable:parameters.has("four"),beds:{bac:b},requiredZoneIds:["bac"],mycorrhizaAvailable:myco,mlPerM2:250000,wormPriceCents:750,springtailPriceCents:450,compostFree:1,activeFaunaPlacement,activeFaunaReseed:reseed,individualFaunaRelocation:relocation,canVacateFauna:vacate,faunaBulkRemoval:parameters.has("habitants"),pbiWithdrawal,mulchWorkMinutes,
  ...(clover?{companionOptions:{potCents:300,prices:{basil:500,"white-clover":250}}}:{}),
@@ -374,9 +392,10 @@ function Trial(){
  const uptake=(demand,remaining)=>({at:specimenDate,demand,taken:demand,availableBefore:demand+remaining,remaining,credited:0,surfaceTaken:0,status:"covered",deficiencyActive:false,shortStreak:0});
  const displayedCycle=four?{...cycle,stage:"growth",events:cycle.events.map(e=>e.kind!=="growth"?e:{...e,
   rootNitrogen:uptake(2,22),rootPK:{p:uptake(1,11),k:uptake(1,23)},rootMg:uptake(1,7)})}:cycle;
+ const visualWater=search.has("expression")?({dry:34,wet:75,contrast:50,none:50}[search.get("expression")]??34):search.has("wet")?75:34;
  const handlers=four?{
   onOpenWater:()=>{},onOpenNutrition:()=>{},onOpenHealth:()=>{},
-  liquidNeed:{zoneId:"bac",runId:"mock-run",targetPercent:75,waterPercent:search.has("wet")?75:34,status:search.has("wet")?"good":"care",pending:null},
+  liquidNeed:{zoneId:"bac",runId:"mock-run",targetPercent:75,waterPercent:visualWater,status:visualWater>=75?"good":"care",pending:null},
   renderCare:({page,target})=><p data-fixture-task={page} data-target-zone={target?.zoneId}>{page}</p>,
  }:{};
  return <main data-kq-skin="estran"><KqLivingBedControls {...handlers} careInsideCutaway={search.has("exces")||search.has("individu")||search.has("retrait-pbi")||search.has("dernier")} pbiRunId={search.has("depot")?"run-example":undefined} zoneId="bac" cultureStage={search.has("flowers")?"Floraison":"Croissance"} cultureCycle={day===null?undefined:displayedCycle} cultureServerNow={at} disabled={false} onPaid={()=>{}} preparations={preparations}/></main>;

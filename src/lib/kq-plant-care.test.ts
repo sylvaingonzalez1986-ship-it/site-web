@@ -295,4 +295,5 @@ it("réserve le reçu Mg aux nouvelles cultures d’un pilote explicitement dat�
  expect(candidate.version).toBe(1);
  expect(candidate.leaves).toBeGreaterThan(0);
  expect(candidate.total).toBeGreaterThan(candidate.leaves);
+ expect(kqHarvestMgCandidate(dry,origin,true)).toEqual({...candidate,version:2});
 });

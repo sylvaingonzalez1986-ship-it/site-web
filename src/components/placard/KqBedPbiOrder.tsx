@@ -4,6 +4,7 @@ import {useState} from "react";
 import {getKqCareProductArtwork} from "@/lib/kanab-quest-care-artwork";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
 import {KQ_BED_PBI_SPECIES,type KqBedPbiCode} from "@/lib/kq-bed-pbi-reading";
+import {getKqLivingInterventionDelay} from "@/lib/kanab-quest-incident-delays";
 import {kqPbiPerCharge} from "@/lib/kq-pbi-population";
 import {formatKqCareDelivery,hasKqCareDelivery,KQ_CARE_DELIVERY_HOURS} from "@/lib/kq-care-delivery";
 import type {useWarehousePreparations} from "./useWarehousePreparations";
@@ -30,6 +31,7 @@ export function KqBedPbiOrder({register,code,stock,area,disabled,onReturn,onPlac
  const receipt=sent&&register.lastPackPurchase?.code===code?register.lastPackPurchase:null;
  const blocked=!!disabled||register.busy||register.uncertain||!!register.error;
  const prevention=code==="WAREHOUSE-PBI";
+ const delay=prevention?undefined:getKqLivingInterventionDelay(code);
  return <section className={css.pbiOrder} data-bed-pbi-order={code} aria-label="Commande pour le bac">
   <header>
    {art&&<Image src={art.src} alt="" width={76} height={72} sizes="76px" draggable={false}/>}
@@ -38,6 +40,7 @@ export function KqBedPbiOrder({register,code,stock,area,disabled,onReturn,onPlac
     <small>{delayed?KQ_CARE_DELIVERY_HOURS+" h de jeu":"Immédiat"} · {doses(stock)} disponible{stock>1?"s":""}</small>
    </div>
   </header>
+  {delay&&<small data-bed-pbi-delay>Bilan {delay} jour{delay>1?"s":""} de jeu après le lâcher. La commande seule ne déclenche aucun soin.</small>}
   {offer?.deliveryAt&&<small>Livraison prévue le {formatKqCareDelivery(offer.deliveryAt)}.</small>}
   {offer?.liveUseBy&&<small>Premier lot à utiliser avant le {formatKqCareDelivery(offer.liveUseBy)}.</small>}
   {register.error||register.uncertain||(!quoted&&!register.busy)?<>

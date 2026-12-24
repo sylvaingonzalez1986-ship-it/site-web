@@ -37,7 +37,11 @@ export function describeKqBedTimelineEvent(e:KqBedTimelineEvent) {
   }
   case "introduce": return e.detail&&own(introLabels,e.detail)?introLabels[e.detail]:"Habitants introduits";
   case "mulch-topup": return e.detail&&own(KQ_MULCH_LABELS,e.detail)?`Paillage complété · ${KQ_MULCH_LABELS[e.detail as KqMulchCode]}`:"Paillage complété";
-  case "mulch": return e.detail&&own(KQ_MULCH_LABELS,e.detail)?KQ_MULCH_LABELS[e.detail as KqMulchCode]+" : paillage posé":"Paillage modifié";
+  case "mulch": {
+   const mix=typeof e.detail==="string"?/^(leaves|straw|chips):(25|50|75)\+(leaves|straw|chips):(25|50|75)$/.exec(e.detail):null;
+   if(mix&&Number(mix[2])+Number(mix[4])===100)return `Paillage mélangé : ${mix[2]} % ${KQ_MULCH_LABELS[mix[1] as KqMulchCode]} + ${mix[4]} % ${KQ_MULCH_LABELS[mix[3] as KqMulchCode]}`;
+   return e.detail&&own(KQ_MULCH_LABELS,e.detail)?KQ_MULCH_LABELS[e.detail as KqMulchCode]+" : paillage posé":"Paillage modifié";
+  }
  }
 }
 type Values=Omit<KqBedTimelineCheckpoint,"at">;

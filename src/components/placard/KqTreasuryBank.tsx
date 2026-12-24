@@ -77,7 +77,7 @@ export function KqTutorialBank({ initialDesk = "loans", onDeskChange }: { initia
     event.preventDefault(); selectDesk(DESKS[target].id); document.getElementById(`bank-desk-${DESKS[target].id}`)?.focus();
   }
   return <section className={`${officeStyles.page} ${officeStyles.embedded} ${styles.bank}`} aria-label="Banque" data-treasury-bank>
-    <nav className={styles.desks} role="tablist" aria-label="Guichets de la banque">
+    <nav className={styles.desks} role="tablist" data-kq-palette="choices" aria-label="Guichets de la banque">
       {DESKS.map((item, index) => <button type="button" role="tab" key={item.id} id={`bank-desk-${item.id}`} aria-controls={`bank-panel-${item.id}`} aria-selected={desk === item.id} tabIndex={desk === item.id ? 0 : -1} onClick={() => selectDesk(item.id)} onKeyDown={event => navigate(event, index)}>
         <item.icon size={20} aria-hidden="true" /><span>{KQ_BANK_DESK_LABELS[item.id]}</span>
       </button>)}

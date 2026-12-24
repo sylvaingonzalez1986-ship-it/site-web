@@ -14,6 +14,7 @@ vi.mock("./admin", () => ({ createSupabaseServiceClient: mocks.client }));
 vi.mock("./kanab-quest-warehouse-backend", () => ({ getKqWarehouseRunSnapshot: mocks.warehouse }));
 vi.mock("./kanab-quest-equipment-backend", () => ({ getKqEquipmentShopSnapshot: mocks.equipment }));
 
+import { readKqGameClockCutover } from "./kanab-quest-culture-cycle-backend";
 import { getKqPlayerRunsSnapshot, mapKqPlayerCoreSnapshot, readKqRunSelection, startKqPlayerRun } from "./kanab-quest-backend";
 import { KQ_ACTIVE_CARDS, KQ_CARDS, startKqGame } from "../kanab-quest-game";
 import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "../kanab-quest-warehouse";
@@ -35,10 +36,12 @@ const game = (zone = zoneId) => startKqGame(71, { warehouse: getKqWarehouseRunSn
 type Row = Record<string, unknown>;
 const row = (id: string, zone = zoneId, userId = owner, status = "active") => ({ id, user_id: userId, status, state: game(zone), started_at: "2026-10-13T12:00:00Z", updated_at: "2026-10-13T12:00:00Z" });
 
-function database(options: { runs?: Row[]; replay?: unknown; receiptError?: string; startError?: string; recent?: string[] } = {}) {
+function database(options: { runs?: Row[]; replay?: unknown; receiptError?: string; startError?: string; recent?: string[]; incidentCutover?: string; calendarCapability?: boolean } = {}) {
   const reads: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
   const rpc = vi.fn().mockImplementation(async (name: string, args: Record<string, unknown> = {}) => {
     if (name === "rpc_kq_zone_run_receipt") return { data: options.replay ?? null, error: options.receiptError ? { message: options.receiptError } : null };
+    if (name === "rpc_kq_incident_clock_cutover" && options.incidentCutover) return { data: options.incidentCutover, error: null };
+    if (name === "rpc_kq_incident_calendar_v2_available") return { data: options.calendarCapability ?? null, error: options.calendarCapability === undefined ? { code: "PGRST202" } : null };
     if (name === "rpc_kq_reserved_cards") return { data: [], error: null };
     if (name === "rpc_kq_commerce_state") return { data: { business: { version: 1, startedAt: "2026-10-01T00:00:00.000Z", domiciliation: { mode: "home", active: true } } }, error: null };
     return { data: { run: { id: firstId, state: args.p_initial_state }, burnReceipt: null, replayed: false }, error: options.startError ? { message: options.startError } : null };
@@ -134,6 +137,71 @@ describe("idempotent zone launch boundary", () => {
     expect(mocks.warehouse).toHaveBeenCalledWith(owner, zoneId);
     expect(result.state.warehouse).toMatchObject({ version: 2, zoneId, sourceState: layout, zones: [layout.zones[0]], activeAreaM2: 1 });
     expect(rpc).toHaveBeenCalledWith("rpc_kq_start_zone_run", expect.objectContaining({ p_user_id: owner, p_zone_id: zoneId, p_request_key: requestKey, p_initial_state: result.state }));
+  });
+
+  it("enregistre le plan du basilic au semis et le garde privé, y compris au rejeu", async () => {
+    vi.stubEnv("KQ_LIVING_INCIDENTS", "1");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-02T13:00:00.000Z"));
+    const draw = vi.spyOn(crypto, "getRandomValues").mockImplementation(array => {
+      if (array instanceof Uint32Array) array[0] = 14;
+      return array;
+    });
+    try {
+      const { rpc } = database();
+      const input = { zoneId, requestKey, buddieCode: buddie, deckCodes: [] };
+      const result = await startKqPlayerRun(owner, input);
+      const state = rpc.mock.calls.find(([name]) => name === "rpc_kq_start_zone_run")![1].p_initial_state;
+      expect(state.incidentSimulation).toMatchObject({
+        seedKey: 14, day: 10, basilArrival: { day: 14, at: "2026-10-03T04:00:00.000Z" },
+      });
+      expect(result.state).not.toHaveProperty("incidentSimulation");
+      draw.mockClear();
+      database({ replay: { run: { id: firstId, state }, replayed: true } });
+      const replay = await startKqPlayerRun(owner, input);
+      expect(draw).not.toHaveBeenCalled();
+      expect(replay.state).toEqual(result.state);
+    } finally {
+      draw.mockRestore();
+      now.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each([
+    { release: "1", allow: owner, capability: true, world: true, incident: true, expected: true },
+    { release: "0", allow: owner, capability: true, world: true, incident: true, expected: false },
+    { release: "1", allow: stranger, capability: true, world: true, incident: true, expected: false },
+    { release: "1", allow: owner, capability: undefined, world: true, incident: true, expected: false },
+    { release: "1", allow: owner, capability: false, world: true, incident: true, expected: false },
+    { release: "1", allow: owner, capability: true, world: false, incident: true, expected: false },
+    { release: "1", allow: owner, capability: true, world: true, incident: false, expected: false },
+  ])("gates the private calendar at the real sowing boundary ($release/$allow/$capability/$world/$incident)", async ({ release, allow, capability, world, incident, expected }) => {
+    vi.stubEnv("KQ_LIVING_INCIDENTS", "1");
+    vi.stubEnv("KQ_INCIDENT_CALENDAR_V2_RELEASE", release);
+    vi.stubEnv("KQ_INCIDENT_CALENDAR_V2_USERS", allow);
+    const cutover="2026-10-01T00:00:00.000Z";
+    vi.mocked(readKqGameClockCutover).mockResolvedValue(world ? Date.parse(cutover) : undefined);
+    const now=vi.spyOn(Date,"now").mockReturnValue(Date.parse("2026-10-02T13:00:00.000Z"));
+    const draw=vi.spyOn(crypto,"getRandomValues").mockImplementation(array=>{ if(array instanceof Uint32Array) array[0]=38; return array; });
+    try {
+      const {rpc}=database({incidentCutover:incident ? cutover : undefined,calendarCapability:capability});
+      const input={zoneId, requestKey, buddieCode:buddie,deckCodes:[]};
+      const result=await startKqPlayerRun(owner,input);
+      const state=rpc.mock.calls.find(([name])=>name==="rpc_kq_start_zone_run")![1].p_initial_state;
+      expect(state.incidentSimulation).toBeDefined();
+      expect(!!state.incidentSimulation.calendarV2).toBe(expected);
+      expect(result.state).not.toHaveProperty("incidentSimulation");
+      expect(rpc.mock.calls.some(([name])=>name==="rpc_kq_incident_calendar_v2_available")).toBe(release==="1"&&allow===owner&&world&&incident);
+      draw.mockClear();
+      const replayDB=database({replay:{run:{id:firstId,state},replayed:true}});
+      const replay=await startKqPlayerRun(owner,input);
+      expect(replay.state).toEqual(result.state);
+      expect(draw).not.toHaveBeenCalled();
+      expect(replayDB.rpc).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.mocked(readKqGameClockCutover).mockResolvedValue(undefined);
+      draw.mockRestore(); now.mockRestore(); vi.unstubAllEnvs();
+    }
   });
 
   it("rejects a stale Buddie assignment before starting", async () => {

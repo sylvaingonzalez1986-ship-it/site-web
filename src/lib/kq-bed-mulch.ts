@@ -1,3 +1,5 @@
+import {KQ_LEGACY_GAME_DAY_MS} from "./kanab-quest-game-clock";
+
 export const KQ_MULCH_LABELS = {
  residues:"Résidus du bac", leaves:"Feuilles mortes", straw:"Paille de céréales", chips:"Broyat de feuillus", jute:"Toile de jute",
  "kitchen-compost":"Compost de cuisine", "garden-greens":"Fanes du jardin", "coffee-compost":"Marc composté",
@@ -8,11 +10,18 @@ export type KqMulchCode = keyof typeof KQ_MULCH_LABELS;
 export type KqMulchOrigin = "stock"|"collect"|"buy";
 /** Quantities are in m² of game coverage. Only the server quotes a top-up. */
 export type KqMulchTopUp = {remainingPercent:number;addedPercent:number} & (
- | {reason:"full"|"limit"|"expired"|"care"}
+ | {reason:"full"|"limit"|"expired"|"care"|"mixed"}
  | {percent:number;quantity:number;units:number;offers:Partial<Record<KqMulchOrigin,{cents:number;minutes:number}>>}
 );
 export type KqMulchNutrients = {n:number;p:number;k:number};
-export type KqMulchOption = {priceCents:number|null;collectMinutes:number|null;days:number;slow:number;matter:number;food:number;nutrients?:KqMulchNutrients};
+export type KqMulchOption = {priceCents:number|null;collectMinutes:number|null;days:number;releaseShape?:number;slow:number;matter:number;food:number;nutrients?:KqMulchNutrients};
+/** The catalogue uses 86 400 reference seconds, a crop day 14 400.
+ * Round the fauna-adjusted duration before conversion, as the RPC does.
+ * Dates of installed layers always come directly from the bed. */
+export function getKqMulchCultureDays(rule:KqMulchOption,fast=false) {
+ const duration=fast&&rule.matter>0?Math.ceil(rule.days*.75):rule.days;
+ return duration*86_400_000/KQ_LEGACY_GAME_DAY_MS;
+}
 export const KQ_MULCH_DESCRIPTIONS: Record<KqMulchCode,string> = {
  residues:"Recycle les restes de récolte. Le retour d’azote et de phosphore est progressif dans le jeu.",
  leaves:"Litière transformée rapidement dans le jeu, à renouveler plus souvent.",
@@ -98,4 +107,33 @@ export const KQ_TERRALBA_SURFACE={
 } as const satisfies Partial<Record<KqMulchCode,{entryId:string;variantId:string;cents:number;pack:string}>>;
 export function getKqTerralbaSurface(code:KqMulchCode){
  return Object.hasOwn(KQ_TERRALBA_SURFACE,code)?KQ_TERRALBA_SURFACE[code as keyof typeof KQ_TERRALBA_SURFACE]:undefined;
+}
+
+
+export const KQ_MIX_PAIRS=[["leaves","straw"],["leaves","chips"],["straw","chips"]] as const;
+export type KqMulchMixPart={material:"leaves"|"straw"|"chips";percent:25|50|75;origin:KqMulchOrigin};
+export type KqMulchMix={a:KqMulchMixPart["material"];b:KqMulchMixPart["material"];pct:25|50|75;slow:number;food:number;seconds:number};
+export function isKqMulchMixParts(value:unknown):value is [KqMulchMixPart,KqMulchMixPart]{
+ if(!Array.isArray(value)||value.length!==2)return false;
+ if(!value.every(p=>p&&typeof p==="object"&&!Array.isArray(p)&&Object.keys(p).length===3
+   &&[25,50,75].includes(p.percent)&&["stock","buy","collect"].includes(p.origin)))return false;
+ return KQ_MIX_PAIRS.some(([a,b])=>value[0].material===a&&value[1].material===b)&&value[0].percent+value[1].percent===100;
+}
+export function getKqMulchMixQuote(options:Partial<Record<KqMulchCode,KqMulchOption>>,area:number,parts:unknown){
+ if(!isKqMulchMixParts(parts)||!Number.isInteger(area)||area<1)return null;
+ let cents=0,minutes=15*area;
+ const stockNeeded:Partial<Record<KqMulchCode,number>>={},spare:Partial<Record<KqMulchCode,number>>={};
+ for(const part of parts){
+  const rule=options[part.material],quantity=area*part.percent/100,units=Math.ceil(quantity);
+  if(!rule)return null;
+  if(part.origin==="buy"){
+   if(rule.priceCents===null)return null;
+   cents+=rule.priceCents*units;minutes+=15;
+  }else if(part.origin==="collect"){
+   if(rule.collectMinutes===null)return null;
+   minutes+=rule.collectMinutes+15*units;
+  }else stockNeeded[part.material]=quantity;
+  if(part.origin!=="stock")spare[part.material]=units-quantity;
+ }
+ return {cents,minutes:Math.ceil(minutes/30)*30,stockNeeded,spare};
 }

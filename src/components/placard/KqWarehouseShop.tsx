@@ -205,7 +205,7 @@ export function KqWarehouseShop({
         {departments.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
       </select></label>}
     <div className={styles.layout} data-camera-placement={cameraPlacement || undefined}>
-      {!cameraPlacement && <div role="tablist" aria-label="Rayons" className={styles.departments}>
+      {!cameraPlacement && <div role="tablist" data-kq-palette="choices" aria-label="Rayons" className={styles.departments}>
         {departments.map(({ code, label, icon: Icon }, index) => <button key={code} type="button" role="tab"
           ref={element => { tabs.current[index] = element; }} id={`${id}-${code}`} aria-controls={`${id}-products`}
           aria-selected={code === department} tabIndex={code === department ? 0 : -1} data-warehouse-shop-category={code}

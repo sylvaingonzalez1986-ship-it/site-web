@@ -276,7 +276,7 @@ export function KqEquipmentInventoryModal({ownedCodes,purchasedCodes,equippedCod
             <div className={styles.listHeading}><strong>{workshopOnly?"Choisir une machine":"Choisir un emplacement"}</strong>{!workshopOnly&&<button type="button" data-warehouse-view-toggle onClick={()=>changeView(false)}><ImageIcon size={16} aria-hidden="true"/>Voir le décor</button>}</div>
             {!workshopOnly&&<KqTentSelector equipmentScopeVersion={equipmentScopeVersion} tents={tents} tentNumber={tentNumber} disabled={!tents.length||productionPending} onSelect={onSelectTent}/>}
             {visibleGroups.map(group=><section key={group.code} className={styles.listGroup} aria-label={group.label}>
-              <h3>{group.code==="services"&&buildingScope?`Entrepôt ${buildingNumber} · Services`:group.label}</h3><div className={styles.slots}>{group.slots.map(groupSlot=>{
+              <h3>{group.code==="services"&&buildingScope?`Entrepôt ${buildingNumber} · Services`:group.label}</h3><div className={styles.slots} data-kq-palette="choices">{group.slots.map(groupSlot=>{
                 const state=slotState(groupSlot);
                 return <button key={groupSlot} type="button" data-warehouse-slot={groupSlot} disabled={loading||!!loadError||busy} aria-pressed={slot===groupSlot} data-installed={state==="Installé"} onClick={()=>select(groupSlot)}><span>{KQ_EQUIPMENT_SLOT_LABELS[groupSlot]}</span><small>{state==="Installé" && <Check size={12} aria-hidden="true"/>}{state}</small></button>;
               })}</div>

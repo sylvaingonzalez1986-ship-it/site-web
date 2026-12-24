@@ -162,3 +162,11 @@
 .inner .topUp button:disabled, .inner .topUp [aria-disabled=true] { cursor: default; opacity: .8; }
 .inner .topUp :is(button,summary):focus-visible, .inner button[data-mulch-remove]:focus-visible,
 .remainder:focus-visible { outline: 3px solid var(--cutaway-ink,#155d52); outline-offset: 2px; }
+
+/* The new mix is a touch-first decision, including ratios and source lists. */
+.choice[data-mulch-mix] :is(button,select,summary) { min-height: 44px; }
+.choice[data-mulch-mix] select { width:100%; min-width:0; }
+.choice[data-mulch-mix] fieldset { display:flex; flex-wrap:wrap; gap:.3rem; min-width:0; border:0; padding:0; }
+.choice[data-mulch-mix] fieldset button { flex:1 1 4.5rem; }
+
+.help button { min-height:44px; }

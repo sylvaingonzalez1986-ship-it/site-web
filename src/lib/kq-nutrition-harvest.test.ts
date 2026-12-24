@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {getKqBuddieCultivationProfile} from "./kanab-quest-buddie-cultivation";
-import {createKqCultureCycle} from "./kanab-quest-culture-cycle";
+import {createKqCultureCycle,isKqCultureCycle} from "./kanab-quest-culture-cycle";
 import {getKqNutritionHarvest} from "./kq-nutrition-harvest";
 import {getKqHarvestBreakdown,startKqGame} from "./kanab-quest-game";
 import {createKqWarehouseStarter,getKqWarehouseRunSnapshot} from "./kanab-quest-warehouse";
@@ -35,6 +35,48 @@ describe("récolte liée à une carence confirmée (jeu)",()=>{
   expect(getKqHarvestBreakdown(state).nutritionLossPercent).toBe(2);
   const saturated={...state,care:{...state.care!,yieldLossPercent:40}};
   expect(getKqHarvestBreakdown(saturated).nutritionLossPercent).toBeUndefined();
+  expect(getKqHarvestBreakdown({...state,phase:"complete",harvestGrams:127.5}).finalHarvestGrams).toBe(127.5);
+ });
+});
+
+describe("carences graduées des nouveaux semis",()=>{
+ const v2={...model,rootHarvestVersion:2 as const};
+ it("relit le contrat du semis sans convertir les sauvegardes",()=>{
+  expect(isKqCultureCycle(JSON.parse(JSON.stringify(v2)))).toBe(true);
+  expect(isKqCultureCycle(model)).toBe(true);
+  expect(isKqCultureCycle({...v2,rootHarvestVersion:3})).toBe(false);
+  expect(isKqCultureCycle({...v2,rootNitrogenVersion:undefined})).toBe(false);
+  expect(getKqNutritionHarvest({...model,events:signatures}).lossPercent).toBe(2);
+  expect(getKqNutritionHarvest({...v2,events:signatures}).lossPercent).toBe(1.5);
+ });
+ function single(taken:number,accessLimit?:number){
+  const n={...reading,taken,availableBefore:taken,accessLimit};
+  const events=base.events.map((e,i)=>i===1?{...e,openedAt:e.opensAt,rootNitrogen:n}:e);
+  return getKqNutritionHarvest({...v2,events});
+ }
+ it("mesure les quantités manquantes et exclut la fraction inaccessible",()=>{
+  expect(single(0).lossPercent).toBe(0.5);
+  expect(single(3).lossPercent).toBe(0.3);
+  expect(single(5).lossPercent).toBe(0.1);
+  expect(single(2,3).lossPercent).toBe(0.1);
+  expect(getKqNutritionHarvest({...v2,events:signatures})).toEqual({stages:1,lossPercent:1.5});
+ });
+ it("totalise les fractions avant l’arrondi, sans compter le stade récolte",()=>{
+  const events=base.events.map(e=>({...e,openedAt:e.opensAt,rootNitrogen:{...reading,taken:5,availableBefore:5}}));
+  expect(getKqNutritionHarvest({...v2,events})).toEqual({stages:4,lossPercent:0.3});
+  expect(getKqNutritionHarvest({...v2,events:events.map(e=>({...e,openedAt:undefined}))})).toEqual({stages:0,lossPercent:0});
+ });
+ it("respecte les deux plafonds et le poids déjà mis en stock",()=>{
+  const mineral={...reading,observedReturn:0};
+  const events=base.events.map(e=>({...e,openedAt:e.opensAt,rootNitrogen:reading,rootPK:{p:mineral,k:mineral},rootMg:mineral}));
+  const cycle={...v2,events};
+  expect(getKqNutritionHarvest(cycle)).toEqual({stages:4,lossPercent:4});
+  const layout=createKqWarehouseStarter();
+  const zone={...layout.zones[0],active:true};
+  const warehouse=getKqWarehouseRunSnapshot({...layout,zones:[zone]},0,zone.id);
+  const state=startKqGame(442,{warehouse,cultivationProfile:profile,varietyCode:"HH2026-002",cultureCycle:cycle});
+  const limited={...state,care:{...state.care!,yieldLossPercent:39}};
+  expect(getKqHarvestBreakdown(limited).nutritionLossPercent).toBe(1);
   expect(getKqHarvestBreakdown({...state,phase:"complete",harvestGrams:127.5}).finalHarvestGrams).toBe(127.5);
  });
 });

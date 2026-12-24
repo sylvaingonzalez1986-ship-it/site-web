@@ -94,6 +94,56 @@ async function installIncidentCare(db: PGlite) {
   await db.exec(await sql("20261212075458_kq_incident_snapshot_integrity"));
 }
 
+// Called inside the rolled-back all-packs scenario, after the stock RPC.
+// Companion growth has its own integration tests. Only its output is fixed
+// here, to exercise payment, release, server attestation and receipt replay.
+async function verifyOriusFlowers(db:PGlite,initial:KqGameState) {
+  await db.exec(`
+    CREATE TABLE public.kq_living_beds(user_id uuid,zone_id text,active_run uuid,companion_state jsonb);
+    CREATE FUNCTION public.kq_bed_companion_project(jsonb,timestamptz,public.kq_living_beds)
+      RETURNS jsonb LANGUAGE sql AS $$ SELECT $1 $$;`);
+  const patch=await sql("20261223182000_kq_orius_companion_flowers");
+  await db.exec(patch.replace(/^BEGIN;/,"").replace(/COMMIT;\s*$/,""));
+  await db.exec(patch.replace(/^BEGIN;/,"").replace(/COMMIT;\s*$/,""));
+  const body=(await db.query<{s:string}>(`SELECT pg_get_functiondef(
+    'public.rpc_kq_apply_incident_care(uuid,uuid,text,uuid,timestamptz,jsonb,jsonb,integer)'::regprocedure) AS s`)).rows[0].s;
+  expect(body.split("public.kq_orius_flowers_v1(")).toHaveLength(2);
+  expect((await db.query(`SELECT has_function_privilege('authenticated',
+    'public.kq_orius_flowers_v1(public.kq_runs,uuid,jsonb,timestamptz)','execute') AS allowed`)).rows[0]).toEqual({allowed:false});
+  await db.query(`INSERT INTO kq_living_beds VALUES($1,'A',$2,jsonb_build_object('at',now()-interval '1 hour',
+    'plants',jsonb_build_array(jsonb_build_object('stage','flowering','biomass',80,'flowers',90,
+    'container','pot','plantedAt',now()-interval '3 days'))))`,[owner,ids[0]]);
+  const code="CARE-ORIUS", key=randomUUID();
+  const day=(await db.query<{d:number}>(`SELECT 1+floor(kq_game_elapsed_seconds(created_at,clock_timestamp(),
+    rpc_kq_incident_clock_cutover())/14400)::int AS d FROM kq_equipment_wallets WHERE user_id=$1`,[owner])).rows[0].d;
+  const state={...initial,incidentSimulation:seedKqIncident(createKqIncidentState(day),
+    {id:"thrips",zoneId:"A",cause:"THRIPS",day})};
+  await db.query("UPDATE kq_runs SET state=$1 WHERE id=$2",[state,ids[0]]);
+  const target=kqIncidentSector(state,"thrips")!;
+  const queued=kqQueueRunCare(state,code,key,target)!;
+  const next=applyKqCareProduct(state,code,target);
+  const submit=async()=> (await db.query<{data:{replayed:boolean;state:KqGameState}}>(
+    "SELECT rpc_kq_apply_incident_care($1,$2,$3,$4,$5,$6,$7) data",[owner,ids[0],code,key,version,next,queued])).rows[0].data;
+  const first=await submit();
+  expect(first).toMatchObject({replayed:false,state:{incidentSimulation:{pbiCohorts:[{receipt:key,companionFlowers:true}]}}});
+  const sim=first.state.incidentSimulation!;
+  const recheck=async(s:typeof sim)=> (await db.query<{s:typeof sim}>(
+    "SELECT kq_orius_flowers_v1(r,$2,$3,now()) AS s FROM kq_runs r WHERE r.id=$1",[ids[0],key,s])).rows[0].s;
+  expect((await recheck({...sim,day:day-1,pbiCohorts:sim.pbiCohorts!.map(c=>({...c,day:day-1}))})).pbiCohorts![0].companionFlowers).toBeUndefined();
+  await db.query("UPDATE kq_living_beds SET user_id=$1",[otherAccount]);
+  expect(await recheck(sim)).toEqual(queued);
+  await db.query("UPDATE kq_living_beds SET user_id=$1,active_run=$2",[owner,ids[1]]);
+  expect(await recheck(sim)).toEqual(queued);
+  await db.query("UPDATE kq_living_beds SET active_run=$1,companion_state=jsonb_set(companion_state,'{plants,0,flowers}','0')",[ids[0]]);
+  expect(await recheck(sim)).toEqual(queued);
+  const replay=await submit();
+  expect(replay.replayed).toBe(true);
+  expect(replay.state.incidentSimulation).toEqual(sim);
+  expect(projectKqBedPbi(ids[0],"A",replay.state.incidentSimulation,true,1)).toMatchObject({
+    releases:[{life:{flowerSupportUntil:day+2}}]});
+  expect((await db.query("SELECT consumed FROM kq_warehouse_run_inputs WHERE run_id=$1 AND code=$2",[ids[0],code])).rows).toEqual([{consumed:1}]);
+}
+
 describe("bilan persistant du soin après une absence", () => {
   it.each([
     {code:"CARE-STRATIOLAELAPS",cause:"SCIARIDS",price:1490,charges:5,expires:true,due:11},
@@ -201,6 +251,7 @@ describe("bilan persistant du soin après une absence", () => {
           expect(await available()).toEqual(packs.map(()=>0));
           await db.exec(patch.replace(/^BEGIN;/,"").replace(/COMMIT;\s*$/,""));
           expect(await available()).toEqual(packs.map(p=>p.code==="WAREHOUSE-PBI"?1:p.charges));
+          await verifyOriusFlowers(db,runs[0]);
           const coccinelles="CARE-COCCINELLA";
           await db.query("INSERT INTO kq_warehouse_run_inputs(run_id,code,reserved,consumed,held_units) VALUES($1,$2,1,0,'{[0,1)}')",[ids[1],coccinelles]);
           const counts=async()=> (await db.query<{available:number}>(

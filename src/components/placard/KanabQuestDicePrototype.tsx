@@ -412,7 +412,8 @@ function HarvestYieldBreakdown({ state }: { state: KqGameState }) {
       {state.roomHarvestReceipt && state.warehouse && state.roomHarvestReceipt.potentialGrams < state.warehouse.estimatedHarvestGrams &&
         <p>Potentiel de la pièce ramené de {grams(state.warehouse.estimatedHarvestGrams)} à {grams(state.roomHarvestReceipt.potentialGrams)} avant le calcul du lot.
           {state.roomHarvestReceipt.missingLightingPercent !== undefined && <> Éclairage indisponible pendant {state.roomHarvestReceipt.missingLightingPercent < .1 ? "moins de 0,1" : state.roomHarvestReceipt.missingLightingPercent.toLocaleString("fr-FR")} % du temps prévu.</>}</p>}
-      {!!breakdown.nutritionLossPercent&&<p data-harvest-nutrition-loss>Carence confirmée : {breakdown.nutritionLossPercent} points de perte de rendement, déjà inclus dans le total.</p>}
+      {!!breakdown.nutritionLossPercent&&<p data-harvest-nutrition-loss>Carence confirmée · perte de {breakdown.nutritionLossPercent.toLocaleString("fr-FR",{maximumFractionDigits:1})} point{breakdown.nutritionLossPercent>=2?"s":""} de rendement, déjà incluse dans le total.
+        {state.cultureCycle?.rootHarvestVersion===2&&" Elle dépend des quantités manquantes aux bilans, dans la limite de 4 points."}</p>}
       <p className={styles.tentHarvestTotal}><span>{isComplete ? "Total récolté" : "Total estimé"}{breakdown.harvestLossPercent > 0 ? " après pertes" : ""}</span><strong>{grams(breakdown.finalHarvestGrams)}</strong></p>
       {tentCount > 1 ? <p>Chaque tente contribue selon son propre matériel ; une tente de départ produit moins qu’une tente améliorée.</p> : null}
     </section>
@@ -520,7 +521,7 @@ function subscribeToReadDiceResults(notify: () => void) {
 
 export function KanabQuestDicePrototype(props: KqDiceProps) {
   const warehouseHref = `/arene/placard?view=workshop${props.initialZoneId ? `&zone=${encodeURIComponent(props.initialZoneId)}` : ""}`;
-  return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}:${props.focusCare ? "care" : "default"}`} {...props} /></>;
+  return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} data-kq-palette="choices" aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}:${props.focusCare ? "care" : "default"}`} {...props} /></>;
 }
 
 function KqGameSession({
@@ -3833,7 +3834,7 @@ function KqGameSession({
       </details> : <>{!topFarmReview && progressDetail}{cycleView && cultureQueue}</>}
       {(!inWarehouseZone || treatment) && <KqCultureRoom state={state} initialZoneId={initialZoneId} observe={isPlayerMode}
         treatment={treatment && { ...treatment, choose: deposit, cancel: cancelCareSelection }} />}
-      {!inWarehouseZone && !treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} aria-label="Actions de culture sur mobile">
+      {!inWarehouseZone && !treatment && cycleSceneOpen && <nav className={styles.roomShortcuts} data-kq-palette="choices" aria-label="Actions de culture sur mobile">
         {!zoneFollowup && <button type="button" onClick={() => focusTurnElement("[data-culture-options]")}>Santé</button>}
         <button type="button" data-room-show-dice onClick={() => focusTurnElement("[data-culture-decision]")}>{farmObservation ? "Voir le suivi" : "Voir les dés"}</button>
       </nav>}

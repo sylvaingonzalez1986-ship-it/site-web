@@ -129,7 +129,7 @@ export function ArenaFirstVisitTutorial({ label = "Comment fonctionne l’Arène
           </button>
         </header>
 
-        <nav className={styles.stepTabs} aria-label="Étapes du tutoriel">
+        <nav className={styles.stepTabs} data-kq-palette="choices" aria-label="Étapes du tutoriel">
           {ARENA_TUTORIAL_STEPS.map((tutorialStep, index) => (
             <button
               key={tutorialStep.id}

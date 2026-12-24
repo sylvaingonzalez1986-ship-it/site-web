@@ -111,7 +111,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
         toolsTrigger.current.focus();
       }}>
         {!embedded && <strong className={styles.identity}>Commerce</strong>}
-        {api.isTutorial ? <><div className={styles.tabs} data-lesson={api.isTutorial || undefined}>{primarySections.filter(item => item.code !== "prospecting" || !api.isTutorial).map(item => {
+        {api.isTutorial ? <><div className={styles.tabs} data-kq-palette="choices" data-lesson={api.isTutorial || undefined}>{primarySections.filter(item => item.code !== "prospecting" || !api.isTutorial).map(item => {
           const Icon = item.icon;
           const active = item.code === activeSection || (item.code === "sales" && activeSection === "demands");
           return <button key={item.code} type="button" className={retro.sectionSign} data-market-section={item.code} aria-current={active ? "page" : undefined} onClick={() => item.code === "dashboard" ? viewSales() : select(item.code)}><Icon size={18} aria-hidden="true" /><span>{item.code === "dashboard" && !api.isTutorial ? "Ma boutique" : item.label}</span></button>;
@@ -122,7 +122,7 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
         <div ref={toolsPanel} className={styles.tools} id={marketToolsId} data-open={toolsOpen || undefined}>
           <button type="button" className={`${styles.summaryLink} ${retro.sectionSign}`} aria-current={activeSection === "overview" ? "page" : undefined} onClick={() => select("overview")}><LayoutDashboard size={16} aria-hidden="true" />Synthèse</button>
           <button type="button" className={`${styles.summaryLink} ${retro.sectionSign}`} data-market-section="management" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management")}><Settings2 size={16} aria-hidden="true" />Développer ma boutique</button>
-        </div></> : <div className={styles.tabs} data-workspaces>{spaces.map(item => {
+        </div></> : <div className={styles.tabs} data-kq-palette="choices" data-workspaces>{spaces.map(item => {
           const Icon = item.icon;
           return <button key={item.code} type="button" className={retro.sectionSign} data-commerce-space={item.code} aria-current={activeSpace === item.code ? "page" : undefined} onClick={() => {
             if (activeSpace === item.code) return;
@@ -131,12 +131,12 @@ export function KqMarketHub({ embedded = false, onOpenShop, onOpenTreasury, onOp
           }}><Icon size={20} aria-hidden="true" /><span>{item.label}</span></button>;
         })}</div>}
       </nav>
-      {!api.isTutorial && activeSpace === "boutique" ? <nav className={styles.subnav} aria-label="Espaces de la boutique">
+      {!api.isTutorial && activeSpace === "boutique" ? <nav className={styles.subnav} data-kq-palette="choices" aria-label="Espaces de la boutique">
         <button type="button" className={retro.sectionSign} data-market-section="showcase" aria-current={activeSection === "showcase" || activeSection === "dashboard" ? "page" : undefined} onClick={() => select("showcase")}><Store size={17} aria-hidden="true"/>Vitrine</button>
         <button type="button" className={retro.sectionSign} data-market-section="sales" aria-current={activeSection === "sales" || activeSection === "demands" ? "page" : undefined} onClick={() => select("sales")}><ShoppingBag size={17} aria-hidden="true"/>Stock &amp; prix</button>
         <button type="button" className={retro.sectionSign} data-market-section="management" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management", "site")}><Globe2 size={17} aria-hidden="true"/>Site internet</button>
       </nav> : null}
-      {!api.isTutorial && activeSpace === "communication" ? <nav className={styles.subnav} aria-label="Espaces de communication">
+      {!api.isTutorial && activeSpace === "communication" ? <nav className={styles.subnav} data-kq-palette="choices" aria-label="Espaces de communication">
         <button type="button" className={retro.sectionSign} data-communication-section="networks" aria-current={activeSection === "networks" ? "page" : undefined} onClick={() => select("networks")}><Instagram size={17} aria-hidden="true"/>Réseaux</button>
         <button type="button" className={retro.sectionSign} data-communication-section="partnerships" aria-current={activeSection === "partnerships" ? "page" : undefined} onClick={() => select("partnerships")}><Handshake size={17} aria-hidden="true"/>Partenariats</button>
         <button type="button" className={retro.sectionSign} data-communication-section="campaigns" aria-current={activeSection === "management" ? "page" : undefined} onClick={() => select("management", "marketing")}><Megaphone size={17} aria-hidden="true"/>Campagnes</button>

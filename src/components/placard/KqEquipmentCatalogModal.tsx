@@ -604,7 +604,7 @@ function LegacyKqEquipmentCatalogModal({
       {notice ? <p className={styles.statusNotice} role="status">{notice}</p> : null}
 
       <div className={styles.catalogBody}>
-        <nav className={styles.categoryNav} aria-label="Catégories du catalogue">
+        <nav className={styles.categoryNav} data-kq-palette="choices" aria-label="Catégories du catalogue">
           <button type="button" disabled={mutationPending} aria-pressed={category === "all" || workshopOnly && category === "processing"} data-active={(category === "all" || workshopOnly && category === "processing") || undefined} onClick={() => setCategory("all")}><Package aria-hidden="true" /><span>{workshopOnly?"Toutes les machines":"Tout le matériel"}</span></button>
           {!workshopOnly&&!api.isTutorial ? <button type="button" disabled={careBusy} aria-pressed={category === "care"} data-active={category === "care" || undefined} onClick={() => setCategory("care")}><Leaf aria-hidden="true" /><span>Intrants & PBI</span></button> : null}
           {!workshopOnly&&KQ_EQUIPMENT_CATEGORIES.map((item) => {

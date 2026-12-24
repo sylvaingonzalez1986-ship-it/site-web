@@ -66,7 +66,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
           setTab(station === "competition-table" ? "modes" : "duels");
         }} />
       : <>
-        <nav className={styles.nav} aria-label="Dans l’Arène">
+        <nav className={styles.nav} data-kq-palette="choices" aria-label="Dans l’Arène">
           <button type="button" onClick={returnToHall}>Retour à l’intérieur</button>
         </nav>
         <section className={styles.tableMenu} aria-labelledby="competition-modes-heading" data-loic-arena-modes>
@@ -80,7 +80,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
                 <KqEmblem kind="dice" className={styles.matchStamp} /> <span>Partie du jour</span>
               </button>
             </div>
-            <div className={styles.matchSecondary}>
+            <div className={styles.matchSecondary} data-kq-palette="families">
               <div><button type="button" aria-describedby="kq-board-note" onClick={() => setTab("duels")}>
                 <KqEmblem kind="arena" className={styles.matchStamp} /> <span>Classement des duels</span>
               </button><p id="kq-board-note">Scores, division et replays.</p></div>

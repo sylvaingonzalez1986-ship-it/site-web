@@ -249,7 +249,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   }}>
     <header ref={headerNode} className={styles.header}>
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
-      <nav className={styles.headerActions} aria-label="Commandes du quartier">
+      <nav className={styles.headerActions} data-kq-palette="choices" aria-label="Commandes du quartier">
         <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} active={activeNav} locationLabel={locationLabel} onNavigate={key => { rememberMenu(); navigate(key); }} onHighlight={highlight} onOpenWorkshop={() => { rememberMenu(); openDestination("/arene/placard?view=workshop&section=processing"); }} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
           stableHud ? <>
             <button type="button" className={styles.contextCommand} data-village-toolbar-return={activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : "Recentrer le Quartier"} onClick={() => activityOpen ? navigate("hub") : reset()}>

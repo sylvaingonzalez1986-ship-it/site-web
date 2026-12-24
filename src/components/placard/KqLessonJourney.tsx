@@ -28,7 +28,7 @@ export function KqLessonJourney({lesson,hero,storageKey,customVisual,activity,re
   requestAnimationFrame(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:'start',behavior:'instant'});});
  };
  return <div className={styles.journey} data-learning-journey data-learning-phase={phase}>
-  <nav className={styles.phaseNav} aria-label="Étapes de cette leçon">{phases.map((p,index)=><button key={p.id} type="button" aria-current={phase===p.id?'step':undefined} data-learning-phase-button={p.id} onClick={()=>move(p.id)}><p.icon size={21} aria-hidden/><span>{index+1}. {p.label}</span></button>)}</nav>
+  <nav className={styles.phaseNav} data-kq-palette="choices" aria-label="Étapes de cette leçon">{phases.map((p,index)=><button key={p.id} type="button" aria-current={phase===p.id?'step':undefined} data-learning-phase-button={p.id} onClick={()=>move(p.id)}><p.icon size={21} aria-hidden/><span>{index+1}. {p.label}</span></button>)}</nav>
   <div ref={heading} tabIndex={-1} className={styles.stageHeading} aria-label={phase==='play'?lesson.activity.title:undefined}>{phase!=='play'?<h4>{phase==='observe'?lesson.question:'Une idée à la fois'}</h4>:null}</div>
   <section hidden={phase!=='observe'} data-learning-panel="observe">
    {customVisual?<div className={styles.visualSwitch}><button type="button" aria-pressed={!manipulate} onClick={()=>setManipulate(false)}>Les repères</button><button type="button" aria-pressed={manipulate} onClick={()=>setManipulate(true)}>Manipuler le schéma<ArrowRight size={16} aria-hidden/></button></div>:null}

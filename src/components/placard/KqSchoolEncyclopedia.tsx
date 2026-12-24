@@ -168,7 +168,7 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = fal
       ? <h2 id={titleId}>Encyclopédie du cannabis</h2>
       : <KqChapterHeading compact title={isHistory ? 'Histoire et anecdotes' : 'Encyclopédie du cannabis'} titleId={titleId}/>}</div>
     {(libraryOnly || !isHistory) ? <search className={styles.search} aria-label="Recherche encyclopédique"><label htmlFor={searchId}><Search size={19} aria-hidden/>Rechercher dans l’encyclopédie</label><div className={styles.inputRow}><input ref={input} id={searchId} type="search" autoComplete="off" maxLength={200} value={query} placeholder="Un symptôme, une variété, une molécule…" onChange={event => { returnTarget.current = { id: undefined, y: undefined }; setState({ ...INITIAL, view: event.target.value ? "search" : "home", query: event.target.value }); }}/>{query ? <button type="button" aria-label="Effacer la recherche" onClick={() => { setState(INITIAL); input.current?.focus(); }}><X size={18} aria-hidden/></button> : null}</div></search> : null}
-    <nav className={styles.mainNav} aria-label="Navigation de l’encyclopédie"><button type="button" aria-current={view === "home" ? "page" : undefined} onClick={() => navigate({ view: "home" })}>{isHistory ? <ArrowLeft size={17} aria-hidden/> : null}Rayons</button>{!isHistory ? <><button type="button" data-reference-index aria-current={view === "index" ? "page" : undefined} onClick={() => navigate({ view: "index" })}>Articles A–Z</button><button type="button" data-reference-glossary aria-current={view === "glossary" ? "page" : undefined} onClick={() => navigate({ view: "glossary" })}>Lexique A–Z</button></> : null}</nav>
+    <nav className={styles.mainNav} data-kq-palette="choices" aria-label="Navigation de l’encyclopédie"><button type="button" aria-current={view === "home" ? "page" : undefined} onClick={() => navigate({ view: "home" })}>{isHistory ? <ArrowLeft size={17} aria-hidden/> : null}Rayons</button>{!isHistory ? <><button type="button" data-reference-index aria-current={view === "index" ? "page" : undefined} onClick={() => navigate({ view: "index" })}>Articles A–Z</button><button type="button" data-reference-glossary aria-current={view === "glossary" ? "page" : undefined} onClick={() => navigate({ view: "glossary" })}>Lexique A–Z</button></> : null}</nav>
     <div ref={content} className={styles.content} data-reference-content>
         {view === "home" ? <>
           <div className={styles.readingRoom}>
@@ -180,7 +180,7 @@ export function KqSchoolEncyclopedia({ onOpen, initialShelfId, libraryOnly = fal
                 {readingPaused ? <Play size={20} aria-hidden/> : <Pause size={20} aria-hidden/>}
               </button>
             </div>
-            <nav className={styles.directory} aria-label="Rayons de la bibliothèque">
+            <nav className={styles.directory} data-kq-palette="choices" aria-label="Rayons de la bibliothèque">
               <h3>Choisir un rayon</h3>
               <ul>{CANNABIS_REFERENCE_TOPICS.map(item => <li key={item.id}>
                 <a href={`?view=school&section=learn&passage=library-theme-${item.id}${scopedLibraryHref}`}

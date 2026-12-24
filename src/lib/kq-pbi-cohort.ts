@@ -1,3 +1,4 @@
+import {getKqLivingInterventionDelay} from "./kanab-quest-incident-delays";
 import {advanceKqPopulation,validKqPbiPopulation,type KqPbiPopulation} from "./kq-pbi-population";
 import {isKqPbiPlacement,kqPbiMedium,type KqPbiOrigin} from "./kq-pbi-placement";
 /** A small, versioned ecological model. All durations and energy are game units;
@@ -29,6 +30,15 @@ export const kqPbiReleaseReceipt=(id:string)=>id.match(receipt)?.[1]?.toLowerCas
 // First gameplay tranche: one below-ground and one canopy predator.
 const relayCodes = new Set<KqBedPbiCode>(["CARE-STRATIOLAELAPS","CARE-ORIUS"]);
 export const KQ_PBI_RELAY_PRESSURE = 4;
+// Game tuning for a single paid release. An adult group can pursue a small
+// residual focus on three days after settlement. One real prey ration per day.
+export const KQ_PBI_PURSUIT = {days:3, maxPressure:24, reduction:8} as const;
+const flowerDays = 2;
+export const supportsKqPbiPursuit=(code:KqBedPbiCode)=>relayCodes.has(code);
+export function isKqPbiPursuitDay(code:KqBedPbiCode,release:number,day:number) {
+ const delay=getKqLivingInterventionDelay(code);
+ return delay!==undefined&&day>release+delay&&day<=release+delay+KQ_PBI_PURSUIT.days;
+}
 export const canKqPbiRelay = (c:KqPbiCohort,day:number) =>
  c.version===2&&c.relayEnabled===true&&c.endedDay===undefined&&c.broodDay!==undefined&&
  c.broodDay<day&&day-c.broodDay<KQ_PBI_CYCLE_V2[c.code].young+KQ_PBI_CYCLE_V2[c.code].lifespan&&
@@ -43,6 +53,7 @@ export const needsKqPbiRation=(c:KqPbiCohort,day:number)=>{
 type KqPbiEndReason="resources"|"age"|"harvest"|"removed";
 export type KqPbiCohort={
  version:1|2; receipt:string; zoneId:string; code:KqBedPbiCode; day:number;
+ pursuitVersion?:1; lastPursuitDay?:number; companionFlowers?:true;
  population?:KqPbiPopulation; origin?:KqPbiOrigin; energy:number; fedDays:number; developed:number; broodDay?:number; broodProgress?:number; endedDay?:number;
  parentEndedDay?:number; broodEnergy?:number; endReason?:KqPbiEndReason; relayEnabled?:true; lastRelayDay?:number; foodBudgetVersion?:1; foodLimited?:true;
 };
@@ -67,6 +78,12 @@ export function isKqPbiCohort(value:unknown,day:number):value is KqPbiCohort {
       Math.min(c.endedDay??day,c.broodDay+KQ_PBI_CYCLE_V2[c.code].young+KQ_PBI_CYCLE_V2[c.code].lifespan-1))))return false;
  if(c.foodBudgetVersion!==undefined&&(c.version!==2||c.foodBudgetVersion!==1))return false;
  if(c.foodLimited!==undefined&&(c.foodBudgetVersion!==1||c.foodLimited!==true||c.endedDay!==undefined||day<=Number(c.day)))return false;
+ if(c.pursuitVersion!==undefined&&(c.version!==2||c.pursuitVersion!==1||!c.population||
+    c.foodBudgetVersion!==1||!supportsKqPbiPursuit(c.code)))return false;
+ if(c.companionFlowers!==undefined&&(c.pursuitVersion!==1||c.companionFlowers!==true||c.code!=="CARE-ORIUS"))return false;
+ if(c.lastPursuitDay!==undefined&&(c.pursuitVersion!==1||!c.relayEnabled||
+    !integer(c.lastPursuitDay,Number(c.day),c.parentEndedDay??c.endedDay??day)||
+    !isKqPbiPursuitDay(c.code,Number(c.day),c.lastPursuitDay)))return false;
  if(!validKqPbiPopulation(c as KqPbiCohort,day))return false;
  if(c.version===1)return c.endReason!=="removed"&&(c.endedDay===undefined?Number(c.energy)>0:integer(c.endedDay,Number(c.day),day)&&c.energy===0);
  if((c.broodDay===undefined)!==(c.broodEnergy===undefined)||
@@ -117,7 +134,11 @@ function advanceV2(c:KqPbiCohort,day:number,food:boolean):KqPbiCohort{
  const p=KQ_PBI_CYCLE_V2[c.code];
  const parentFed=food&&(c.code!=="CARE-CHRYSOPERLA"||c.developed<p.young);
  const ageLimit=c.energy>0&&day-c.day>=p.lifespan;
- const energy=c.energy&&!ageLimit?changeEnergy(c.energy,parentFed,p.hunger):0;
+ // Companions observed at release only temper hunger. No prey credit,
+ // reproductive progress, relay or transfer to a future infestation.
+ const flowers=c.code==="CARE-ORIUS"&&c.companionFlowers&&day<=c.day+flowerDays;
+ const hunger=flowers?Math.ceil(p.hunger/2):p.hunger;
+ const energy=c.energy&&!ageLimit?changeEnergy(c.energy,parentFed,hunger):0;
  const parentEndedDay=c.parentEndedDay??(energy===0?day:undefined);
  const fedDays=energy&&parentFed?c.fedDays+1:0;
  // The purchased Aphidius is initially a mummy. Adult emergence is
@@ -175,5 +196,7 @@ export function describeKqPbiCohort(c:KqPbiCohort){
  return {stage,scale:.43+progress*.57,...(c.broodDay===undefined?{}:{broodDay:c.broodDay}),
   ...(c.endedDay===undefined?{}:{endedDay:c.endedDay}),
   ...(modern?{version:2 as const,vitality:showingBrood?c.broodEnergy??0:c.energy,
+   ...(c.companionFlowers?{flowerSupportUntil:c.day+flowerDays}:{}),
+   ...(c.lastPursuitDay!==undefined?{lastPursuitDay:c.lastPursuitDay}:{}),
    parentPresent:showingBrood&&c.energy>0,...(c.lastRelayDay===undefined?{}:{lastRelayDay:c.lastRelayDay}),...(c.foodLimited?{foodLimited:true as const}:{}),...(c.endReason?{endReason:c.endReason}:{})}:{})} as const;
 }

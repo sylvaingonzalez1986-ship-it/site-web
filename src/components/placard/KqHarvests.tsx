@@ -164,7 +164,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
   ].filter(item => item.value > 0);
   return <main ref={page} className={styles.page} data-placard-harvests data-embedded={embedded || undefined}>
     {!embedded && <KqChapterHeading title="Mes récoltes" />}
-    <nav className={styles.tabs} aria-label="Parcours des récoltes">
+    <nav className={styles.tabs} data-kq-palette="choices" aria-label="Parcours des récoltes">
       <button className={retro.sectionSign} type="button" data-harvest-overview aria-current={section === "overview" ? "page" : undefined} onClick={() => onSectionChange("overview", targetFlowerId)}>Toutes mes récoltes</button>
       <button className={retro.sectionSign} type="button" aria-current={section === "storage" ? "page" : undefined} onClick={() => onSectionChange("storage", targetFlowerId)}>Stockage & affinage</button>
       <button className={retro.sectionSign} type="button" onClick={() => onOpenArena(targetFlowerId)}>Jury & duels</button>

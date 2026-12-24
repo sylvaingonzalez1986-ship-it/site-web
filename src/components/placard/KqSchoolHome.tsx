@@ -18,8 +18,8 @@ export function KqSchoolHome({ onChoose }: {
       <span><strong>{action}</strong><small data-game-caption>{detail}</small></span>
       <ArrowRight size={19} className={styles.direction} aria-hidden />
     </button>;
-  return <nav className={styles.home} aria-label="Les espaces de l’École" data-school-home>
-    <div className={styles.signs}>
+  return <nav className={styles.home} data-kq-palette="choices" aria-label="Les espaces de l’École" data-school-home>
+    <div className={styles.signs} data-kq-palette="choices">
       {destination(schoolDestinations[0])}
       <a className={styles.sign} href="?view=competition">
         <KqEstranSeal size={32} mark="ranking" />

@@ -257,7 +257,7 @@ export function KqPlacardHud({
           <div><Banknote size={21} aria-hidden="true" /><span><small>Disponible</small><strong>{formatKqCash(snapshot.cashCents)}</strong></span></div>
           <div><Trophy size={21} aria-hidden="true" /><span><small>Réputation · {reputationProgress.tier.name}</small><strong>{reputationProgress.reputation}</strong></span></div>
         </div>
-        {mode === "dashboard" ? <nav className={styles.tabs} aria-label="Vues du tableau de bord">{tabs.map((tab) => <button key={tab.id} id={`hud-tab-${tab.id}`} type="button" aria-pressed={activeTab === tab.id} aria-controls="placard-hud-content" onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}</nav> : null}
+        {mode === "dashboard" ? <nav className={styles.tabs} data-kq-palette="choices" aria-label="Vues du tableau de bord">{tabs.map((tab) => <button key={tab.id} id={`hud-tab-${tab.id}`} type="button" aria-pressed={activeTab === tab.id} aria-controls="placard-hud-content" onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}</nav> : null}
         <div id="placard-hud-content" className={styles.content} role="region" aria-labelledby={mode === "progression" ? "placard-hud-title" : `hud-tab-${activeTab}`}>
           {activeTab === "overview" ? <>
             <article className={styles.nextAction}>

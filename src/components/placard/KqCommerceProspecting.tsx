@@ -52,7 +52,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
     </header>
     <KqStaffOperationsStatus controller={controller} label="Prospection" disabled={!!controller.pending} />
     {snapshot ? <>
-      <nav className={styles.panes} aria-label="Organiser la prospection">
+      <nav className={styles.panes} data-kq-palette="choices" aria-label="Organiser la prospection">
         <button type="button" className={retro.sectionSign} aria-current={pane === "prepare" ? "page" : undefined} onClick={() => selectPane("prepare")}><MapPin size={18} aria-hidden="true"/>Préparer</button>
         <button type="button" className={retro.sectionSign} aria-current={pane === "follow" ? "page" : undefined} onClick={() => selectPane("follow")}><Route size={18} aria-hidden="true"/>{inProgress ? "Suivre · en cours" : "Suivre"}</button>
         <button type="button" className={retro.sectionSign} aria-current={pane === "contacts" ? "page" : undefined} onClick={() => selectPane("contacts")}><Users size={18} aria-hidden="true"/>Contacts · {contacts.length}</button>

@@ -129,3 +129,17 @@
  .panel .actions{margin-top:5px}
  .panel .sowing{margin-top:5px}
 }
+
+/* The keep/remove controls remain reachable in compact portrait and landscape. */
+.panel.panel .actions button { min-height:44px; }
+
+.population{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;border-bottom:1px solid var(--rule);padding:4px 0 8px}
+.population span{display:flex;align-items:center;gap:4px;font-size:.95em;color:var(--soft);min-width:0}
+.population span strong{font-size:1.35em;color:var(--pine)}
+.population span svg{flex:none}
+.population [data-end-of-life]{color:#724b26}
+.population small{grid-column:1/-1;color:var(--soft);font-size:.84em;line-height:1.24}
+.occupied{display:inline-block;background:#f8dfac;color:#643613;padding:3px 6px;margin:2px 0 5px;font-size:.83em;line-height:1.2;font-weight:750}
+.plant[data-stage=senescent] .locator svg{fill:#c9a66c}
+.plant[data-stage=senescent] .actions>button{grid-column:1/-1}
+.panel .litter small{display:block;color:var(--soft);margin-top:4px}

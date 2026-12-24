@@ -1,0 +1,23 @@
+.compare{margin:.5rem 0;padding:.42rem .5rem;background:#19382d;border:1px solid #9aab84;color:#fff4d9;min-width:0}
+.compare summary{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;min-height:44px;font-weight:800;cursor:pointer}
+.compare summary small{margin-left:auto;font-weight:500;line-height:1.2}
+.pageNav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:.35rem;align-items:center;margin:.3rem 0}
+.pageNav strong{text-align:center}
+.compare button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#254e40;color:#fff4d9;border:1px solid #b5ba95;font-weight:700;font-size:.86rem;cursor:pointer}
+.compare button:disabled{opacity:.42;cursor:default}
+.compare button:focus-visible,.compare summary:focus-visible{outline:2px solid #ffe29b;outline-offset:1px}
+.periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem}
+.periods>div{display:grid;gap:.15rem;min-width:0;padding:.4rem;border:1px solid #829875;background:#243f31;font-size:.82rem;overflow-wrap:anywhere}
+.periods>div:first-child{border-top:3px solid #a5c9b0}.periods>div:last-child{border-top:3px solid #e5b34a}
+.periods small{line-height:1.2}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;margin:.5rem 0}
+.tabs button[aria-pressed=true]{background:#e5b34a;color:#173b31;border-color:#f5dc8e}
+.rows{display:grid;gap:.35rem;margin:.4rem 0}
+.row{padding:.35rem;background:#162d26;border:1px solid #58735d;min-width:0}
+.row header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.2rem .35rem}
+.row b{display:flex;align-items:center;gap:.25rem;font-size:.86rem}.row header span{font-size:.77rem;color:#e5d6a5}
+.pairValues{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;font-variant-numeric:tabular-nums;margin:.3rem 0}
+.pairValues strong{overflow-wrap:anywhere;color:#b9daca;font-size:1.02rem}.pairValues strong:last-child{color:#ffdc8a;text-align:right}
+.bars{background:#405044;display:grid;grid-template-rows:5px 5px;gap:3px}
+.bars i{display:block;height:5px;max-width:100%}.bars i[data-cycle-bar=older]{grid-row:1;background:#a5c9b0}.bars i[data-cycle-bar=newer]{grid-row:2;background:#e5b34a}
+.compare>small{display:block;font-size:.8rem;margin-top:.4rem;line-height:1.3}

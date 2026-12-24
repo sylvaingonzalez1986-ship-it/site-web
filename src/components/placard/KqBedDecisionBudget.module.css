@@ -1,0 +1,8 @@
+.balance{border-block-start:1px solid #8b9b80;padding-block:.45rem;min-width:0;color:#173b31}
+.balance h4{font-size:.875rem;line-height:1.2;margin:0 0 .4rem}.balance h4 small{font-weight:500;font-size:.8rem}
+.rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.rows>div{border:1px solid #98a58d;background:#e4ead5;padding:.4rem;min-width:0;display:grid;grid-template-columns:auto 1fr;gap:.12rem .25rem;align-items:center}
+.rows span{font-size:.8rem;line-height:1.15;overflow-wrap:anywhere}
+.rows strong{grid-column:1/-1;font-size:1.05rem;line-height:1.18;overflow-wrap:anywhere}
+.rows small{grid-column:1/-1;line-height:1.2;font-size:.8rem;overflow-wrap:anywhere}
+@media(min-width:650px){.rows strong{font-size:1.2rem}}

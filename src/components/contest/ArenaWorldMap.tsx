@@ -72,7 +72,7 @@ export function ArenaWorldMap({ activitiesLocked, notebookOpen, gameOpen = true,
             </g>;
           })}
         </svg>
-        <nav aria-label="Choisir une activité">
+        <nav data-kq-palette="choices" aria-label="Choisir une activité">
           {ARENA_LOBBY_MODE_ORDER.map(id => {
             const { Icon } = PLACES[id];
             const locked = !isAvailable(id);

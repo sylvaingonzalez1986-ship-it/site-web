@@ -1,0 +1,6 @@
+*,*::before,*::after{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;line-height:1.35;background:#153b39}
+button,input,select{font:inherit}
+main{width:100%;max-width:760px;margin:0 auto}
+h1{font-size:1.4rem;margin:0 0 8px}
+.fixture-only{font-size:.82rem;margin:0 0 8px;color:#49675c}

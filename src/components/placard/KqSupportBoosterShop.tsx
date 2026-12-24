@@ -247,7 +247,7 @@ function KqSupportBoosterCounter({
         </header>
         {!embedded ? interior : null}
         <div className={styles.shelves}>
-          <nav className={styles.tabs} aria-label="Rayons de la boutique">
+          <nav className={styles.tabs} data-kq-palette="choices" aria-label="Rayons de la boutique">
             <button type="button" data-shop-section="botte" aria-pressed={section === "botte"} disabled={busy} onClick={() => selectSection("botte")}>Botte du Chanvrier</button>
             {!api.isTutorial ? <button type="button" data-shop-section="buddies" aria-pressed={section === "buddies"} disabled={busy} onClick={() => selectSection("buddies")}>Buddies</button> : null}
           </nav>

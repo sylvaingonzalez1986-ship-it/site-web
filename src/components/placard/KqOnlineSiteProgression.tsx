@@ -121,12 +121,12 @@ export function KqOnlineSiteProgression({ online, cashCents, currentHostingCents
   return <section className={styles.progression} aria-label="Améliorer et gérer mon site" data-online-progression>
     <header className={styles.heading}><h3>{next ? "Améliorer mon site" : "Mon site"}</h3><p data-online-current>Site actuel : <strong>niveau {current.level} / {KQ_ONLINE_SITE_TIERS.length} · {current.name}</strong></p></header>
     <details className={styles.explorer} data-online-tier-explorer><summary>Explorer les autres niveaux</summary>
-    <div className={styles.levels} role="group" aria-label="Explorer les niveaux du site">{KQ_ONLINE_SITE_TIERS.map((item, index) => {
+    <div className={styles.levels} role="group" data-kq-palette="choices" aria-label="Explorer les niveaux du site">{KQ_ONLINE_SITE_TIERS.map((item, index) => {
       const owned = item.level <= current.level;
       const active = item.code === current.code;
       return <button key={item.code} type="button" ref={node => { buttons.current[index] = node; }} data-online-tier={item.code} data-owned={owned} data-current={active} aria-pressed={target.code === item.code} aria-controls={panelId}
         aria-label={`Niveau ${item.level} · ${item.name}${active ? " · installé" : owned ? " · acquis" : ""}`} onClick={() => choose(index)} onKeyDown={event => navigate(event, index)}>
-        <span className={styles.levelNumber}>{owned && !active ? <Check size={16} aria-hidden="true" /> : item.level}</span><strong>{labels[item.code]}</strong><small>{active ? "Installé" : owned ? "Acquis" : item.level === current.level + 1 ? "Prochain" : "À atteindre"}</small>
+        <span className={styles.levelNumber} data-kq-palette-badge>{owned && !active ? <Check size={16} aria-hidden="true" /> : item.level}</span><strong>{labels[item.code]}</strong><small>{active ? "Installé" : owned ? "Acquis" : item.level === current.level + 1 ? "Prochain" : "À atteindre"}</small>
       </button>;
     })}</div></details>
 
