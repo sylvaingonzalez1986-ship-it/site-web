@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
     turbopackFileSystemCacheForDev: false,
     optimizePackageImports: ["lucide-react", "simple-icons"],
   },
-  serverExternalPackages: ["@napi-rs/canvas"],
+  serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   async redirects() {
     return [{
       source: "/a-propos",
