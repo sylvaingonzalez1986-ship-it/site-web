@@ -75,11 +75,14 @@ export async function PUT(request: Request) {
     }
 
     const current = await readStoreByBackend();
-    const incomingProducts = Array.isArray(payload.products) ? payload.products : [];
-    const editableProducts = incomingProducts.filter(
-      (product) =>
-        !isPrintfulProduct(product as unknown as { id?: string; source?: unknown }),
-    );
+    const currentAromas = new Map(current.products.map((product) => [product.id, product.aromaIds]));
+    const editableProducts = payload.products.filter((product) => !isPrintfulProduct(product)).map((product) => {
+      // Older editors omit this field. Only explicit null restores the inherited notes.
+      const previous = currentAromas.get(product.id);
+      return product.aromaIds === undefined && previous !== undefined
+        ? { ...product, aromaIds: previous }
+        : product;
+    });
     const preservedPrintfulProducts = current.products.filter((product) =>
       isPrintfulProduct(product as unknown as { id?: string; source?: unknown }),
     );

@@ -53,6 +53,8 @@ export type Product = {
   images?: string[];
   producerId?: string;
   analysisPdf?: string;
+  /** Ordered pictograms. [] hides all notes, null restores the original profile. */
+  aromaIds?: string[] | null;
   description: string;
   badge?: string;
   featuredInPopup?: boolean;

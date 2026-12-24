@@ -99,4 +99,25 @@ describe("admin store write safeguards", () => {
     await notify();
     expect(mocks.notifyIndexNow).toHaveBeenCalledWith(["/boutique"]);
   });
+
+  it("keeps aroma choices from older editors but accepts explicit replacement, hiding and reset", async () => {
+    mocks.readStore.mockResolvedValue({ ...store, products: [
+      { id: "saved", aromaIds: ["pin"] }, { id: "hidden", aromaIds: [] },
+      { id: "reset", aromaIds: ["citron"] }, { id: "replace", aromaIds: ["pin"] },
+      { id: "hide", aromaIds: ["pin"] },
+    ] });
+    const products = [
+      { id: "hidden" }, { id: "saved", name: "Nouveau nom" }, { id: "new" },
+      { id: "reset", aromaIds: null }, { id: "replace", aromaIds: ["agrumes"] }, { id: "hide", aromaIds: [] },
+    ];
+    const response = await PUT(new Request("http://localhost/api/admin/store", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...store, products }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.writeStore.mock.calls[0][0].products).toEqual([
+      { id: "hidden", aromaIds: [] }, { id: "saved", name: "Nouveau nom", aromaIds: ["pin"] },
+      ...products.slice(2),
+    ]);
+  });
 });

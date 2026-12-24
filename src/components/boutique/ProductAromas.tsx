@@ -1,10 +1,9 @@
 import Image from "next/image";
-import type { Product } from "@/data/products";
-import { getProductAromas } from "@/lib/product-aromas";
+import { getProductAromas, type AromaProduct } from "@/lib/product-aromas";
 import styles from "./ProductAromas.module.css";
 
 type Props = {
-  product: Pick<Product, "id" | "description" | "category" | "isPack">;
+  product: AromaProduct;
   compact?: boolean;
 };
 

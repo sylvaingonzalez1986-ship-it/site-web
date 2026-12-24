@@ -10,6 +10,7 @@ import {
 } from "@/data/products";
 import { mergeOwnProducer } from "@/lib/own-producer";
 import { normalizeProducerImagePath } from "@/lib/producer-image-storage";
+import { normalizeAromaIds } from "@/lib/product-aromas";
 import { normalizeProductAnalysisPath, normalizeProductVideoPath } from "@/lib/product-media-paths";
 import { normalizeProductImagePath } from "@/lib/product-image-storage";
 import { normalizeExternalUrl } from "@/lib/external-url";
@@ -657,6 +658,7 @@ function mapBlogRow(row: Record<string, unknown>): BlogPost {
 function mapProductRow(
   row: Record<string, unknown>,
   packProductIdsByPackId: Map<string, string[]>,
+  productAromasById: Record<string, unknown>,
 ): Product {
   const id = toStringValue(row.id);
   const isPack = row.is_pack === true;
@@ -700,6 +702,7 @@ function mapProductRow(
     images: normalizedImages,
     producerId: toOptionalString(row.producer_id),
     analysisPdf: normalizeProductAnalysisPath(toOptionalString(row.analysis_pdf)),
+    aromaIds: normalizeAromaIds(productAromasById[id]),
     description: sanitizeDisplayText(row.description),
     badge: toOptionalString(sanitizeDisplayText(row.badge)),
     featuredInPopup: toBoolean(row.featured_in_popup, false),
@@ -711,6 +714,17 @@ function mapProductRow(
       ? { stockNotice: row.stock_notice } : {}),
     variantLabel,
     variantOptions,
+  };
+}
+
+// Keep the catalogue index out of both API responses, including withdrawn products.
+function readSiteContent(value: unknown) {
+  const siteContentRow = value ? toObject(value) : null;
+  const { productAromasById, ...boutique } = toObject(siteContentRow?.boutique);
+  return {
+    siteContentRow,
+    productAromasById: toObject(productAromasById),
+    content: mergeContent(siteContentRow ? { ...siteContentRow, boutique } : null),
   };
 }
 
@@ -871,9 +885,10 @@ export async function readStoreFromSupabase(includeAdminRevision = false): Promi
     packProductIdsByPackId.set(packId, list);
   }
 
+  const { siteContentRow, content, productAromasById } = readSiteContent(siteContentResult.data);
   const products = (productsResult.data ?? []).map((rawRow): Product => {
     const row = toObject(rawRow);
-    const product = mapProductRow(row, packProductIdsByPackId);
+    const product = mapProductRow(row, packProductIdsByPackId, productAromasById);
     return isPrintfulProductRecord(row) ? { ...product, source: "printful" } : product;
   });
 
@@ -939,8 +954,6 @@ export async function readStoreFromSupabase(includeAdminRevision = false): Promi
   }
 
   const orders = orderRows.map((row) => mapOrderRow(row, orderItemsByOrderId));
-  const siteContentRow = siteContentResult.data ? toObject(siteContentResult.data) : null;
-  const content = mergeContent(siteContentRow);
   const sections = mergeSections(sectionsResult.data ? toObject(sectionsResult.data) : null);
   const updatedAt = siteContentRow?.updated_at
     ? toIsoString(siteContentRow.updated_at)
@@ -1106,10 +1119,15 @@ export async function writeStoreToSupabase(nextStore: CmsStore, expected: AdminS
     updated_at: post.updatedAt,
   }));
 
+  // Save with the same revision and transaction as the products. [] hides inherited notes.
+  const productAromasById = Object.fromEntries(editableProducts.flatMap(({ id, aromaIds }) => {
+    const ids = normalizeAromaIds(aromaIds);
+    return ids === undefined ? [] : [[id, ids] as const];
+  }));
   const contentRow = {
     id: 1,
     home: sanitizeNestedText(nextStore.content.home),
-    boutique: sanitizeNestedText(nextStore.content.boutique),
+    boutique: { ...sanitizeNestedText(nextStore.content.boutique), productAromasById },
     application: sanitizeNestedText(nextStore.content.application),
     blog: sanitizeNestedText(nextStore.content.blog),
     profile: sanitizeNestedText(nextStore.content.profile),
@@ -1201,8 +1219,9 @@ export async function readPublicStoreFromSupabase(): Promise<PublicStoreResponse
     packProductIdsByPackId.set(packId, list);
   }
 
+  const { siteContentRow, content, productAromasById } = readSiteContent(siteContentResult.data);
   const mappedProducts = (productsResult.data ?? []).map((row) =>
-    sanitizePublicProductCopy(mapProductRow(toObject(row), packProductIdsByPackId)),
+    sanitizePublicProductCopy(mapProductRow(toObject(row), packProductIdsByPackId, productAromasById)),
   );
   const withdrawnIds = new Set(mappedProducts.filter((product) => product.withdrawnFromSale).map((product) => product.id));
   const products = mappedProducts.filter((product) =>
@@ -1211,8 +1230,6 @@ export async function readPublicStoreFromSupabase(): Promise<PublicStoreResponse
 
   const producers = (producersResult.data ?? []).map((row) => mapProducerRow(toObject(row)));
   const blog = (blogResult.data ?? []).map((row) => mapBlogRow(toObject(row)));
-  const siteContentRow = siteContentResult.data ? toObject(siteContentResult.data) : null;
-  const content = mergeContent(siteContentRow);
   const sections = mergeSections(sectionsResult.data ? toObject(sectionsResult.data) : null);
   const updatedAt = siteContentRow?.updated_at
     ? toIsoString(siteContentRow.updated_at)

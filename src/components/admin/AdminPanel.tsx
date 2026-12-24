@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { ProductAromaField } from "@/components/admin/ProductAromaField";
 import { ProductStockNoticeField } from "@/components/admin/ProductStockNoticeField";
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import dynamic from "next/dynamic";
@@ -2431,6 +2432,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                     />
                   </div>
                   {renderProductCultureModeField(product, index)}
+                  <ProductAromaField product={product} disabled={saving} onChange={(ids) => updateProduct(index, "aromaIds", ids)} />
                   <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.08em] text-charcoal">
                     Points bonus
                     <input
@@ -2935,6 +2937,7 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
                               />
                             </div>
                             {renderProductCultureModeField(product, index)}
+                            <ProductAromaField product={product} disabled={saving} onChange={(ids) => updateProduct(index, "aromaIds", ids)} />
                             <label className="mt-3 block text-xs font-semibold uppercase tracking-[0.08em] text-charcoal">
                               Points bonus
                               <input

@@ -1,5 +1,57 @@
 import type { Product } from "@/data/products";
 
+export const MAX_PRODUCT_AROMAS = 3;
+
+export const AROMA_GROUPS: readonly [name: string, choices: readonly [id: string, label: string][]][] = [
+  ["Agrumes", [
+    ["agrumes", "Agrumes"], ["citron", "Citron"], ["citron-vert", "Citron vert"],
+    ["citron-confit", "Citron confit"], ["mandarine", "Mandarine"], ["orange", "Orange"],
+    ["orange-sanguine", "Orange sanguine"], ["pamplemousse", "Pamplemousse"],
+  ]],
+  ["Fruits", [
+    ["fruite", "Fruité"], ["fruits", "Fruits"], ["baies", "Baies"], ["cerise", "Cerise"],
+    ["fraise", "Fraise"], ["fruits-des-bois", "Fruits des bois"], ["myrtille", "Myrtille"],
+    ["pomme", "Pomme"], ["pomme-verte", "Pomme verte"], ["raisin", "Raisin"],
+    ["fruits-tropicaux", "Fruits tropicaux"], ["ananas", "Ananas"], ["banane", "Banane"],
+    ["kiwi", "Kiwi"], ["mangue", "Mangue"],
+  ]],
+  ["Notes gourmandes", [
+    ["sucre", "Sucré"], ["acidule", "Acidulé"], ["miel", "Miel"], ["creme", "Crème"],
+    ["caramel", "Caramel"], ["chocolat", "Chocolat"], ["cafe", "Café"], ["cookie", "Cookie"],
+    ["bonbon-cannelle", "Bonbon à la cannelle"], ["pomme-confite", "Pomme confite"],
+  ]],
+  ["Fleurs et plantes", [
+    ["floral", "Floral"], ["lavande", "Lavande"], ["mimosa", "Mimosa"],
+    ["vegetal", "Végétal"], ["menthe", "Menthe"], ["pin", "Pin"],
+  ]],
+  ["Bois et épices", [
+    ["bois", "Boisé"], ["sous-bois", "Sous-bois"], ["terre", "Terreux"], ["epices", "Épices"],
+    ["poivre", "Poivre"], ["anis", "Anis"], ["cannelle", "Cannelle"], ["gingembre", "Gingembre"],
+  ]],
+  ["Autres notes", [
+    ["diesel", "Diesel"], ["encens", "Encens"], ["musque", "Musqué"], ["truffe", "Truffe"],
+    ["fromage", "Fromage"], ["ail", "Ail"], ["oignon", "Oignon"],
+  ]],
+];
+
+const aromaLabels = new Map<string, string>(AROMA_GROUPS.flatMap(([, choices]) => choices));
+
+export function normalizeAromaIds(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const ids = new Set<string>();
+  for (const id of value) {
+    if (typeof id === "string" && aromaLabels.has(id)) ids.add(id);
+    if (ids.size === MAX_PRODUCT_AROMAS) break;
+  }
+  return [...ids];
+}
+
+export type AromaProduct = Pick<Product, "id" | "description" | "category" | "isPack" | "aromaIds" | "source">;
+
+export function canPickProductAromas(product: AromaProduct) {
+  return !product.isPack && product.category !== "accessoires" && product.source !== "printful";
+}
+
 type AromaNote = Readonly<{ icon: string; label: string; evidence: string }>;
 
 // Notes relevées le 3 décembre 2026 dans les fiches du Marché.
@@ -120,11 +172,21 @@ function fold(text: string): string {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-export function getProductAromas(product: Pick<Product, "id" | "description" | "category" | "isPack">, limit = 3) {
-  if (product.category !== "fleurs" || product.isPack || !product.description) return [];
-  const notes = PRODUCT_AROMAS[product.id];
-  if (!notes) return [];
+function originalAromas(product: AromaProduct) {
+  if (product.category !== "fleurs" || !product.description || !Object.hasOwn(PRODUCT_AROMAS, product.id)) return [];
   const description = ` ${fold(product.description)}`;
-  // If the listing is rewritten for a new lot, omit notes that are no longer supported.
-  return notes.filter(({ evidence }) => description.includes(` ${evidence}`)).slice(0, limit);
+  return PRODUCT_AROMAS[product.id].filter(({ evidence }) => description.includes(` ${evidence}`));
+}
+
+export function getProductAromas(product: AromaProduct, limit = MAX_PRODUCT_AROMAS): { icon: string; label: string }[] {
+  if (!canPickProductAromas(product)) return [];
+  const original = originalAromas(product);
+  const selected = normalizeAromaIds(product.aromaIds);
+  if (!selected) return original.slice(0, limit);
+
+  // Some lots use a more precise label for a shared icon (e.g. "Biscuit doré").
+  return selected.slice(0, limit).map((icon) => ({
+    icon,
+    label: original.find((note) => note.icon === icon)?.label ?? aromaLabels.get(icon)!,
+  }));
 }
