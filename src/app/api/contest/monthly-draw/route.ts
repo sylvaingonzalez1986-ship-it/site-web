@@ -6,9 +6,16 @@ export const runtime = "nodejs";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 
-export async function GET() {
+// An older tab may still have the previous account in memory after a sign-in elsewhere.
+function changedAccount(request: Request, customerId?: string) {
+  const expected = request.headers.get("x-draw-account");
+  return expected !== null && expected !== customerId;
+}
+
+export async function GET(request: Request) {
   try {
     const session = await getCurrentCustomerSessionByBackend("identity");
+    if (changedAccount(request, session?.customerId)) return Response.json({ error: "Session modifiée." }, { status: 401, headers });
     const draw = await getMonthlyReviewDraw(session?.customerId ?? null);
     return Response.json({ draw }, { headers });
   } catch {
@@ -22,7 +29,7 @@ export async function POST(request: Request) {
   }
   try {
     const session = await getCurrentCustomerSessionByBackend("identity");
-    if (!session) return Response.json({ error: "Non autorisé." }, { status: 401, headers });
+    if (!session || changedAccount(request, session.customerId)) return Response.json({ error: "Non autorisé." }, { status: 401, headers });
 
     const body = await readRequestBody(request, 1024);
     if (!body.ok) {

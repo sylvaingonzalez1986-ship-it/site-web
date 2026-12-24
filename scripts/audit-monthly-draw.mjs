@@ -54,8 +54,8 @@ async function checkFit(page, selector) {
   return fit;
 }
 
-function makeFixture() {
-  let state = "unrevealed";
+function makeFixture(initialState = "unrevealed") {
+  let state = initialState;
   let attemptId;
   const requested = [];
   let launches = 0;
@@ -122,20 +122,18 @@ try {
     for (const [label, outcome] of [["Gagnant", "won"], ["Perdant", "lost"], ["Non-participant", "none"]]) {
       await clickText(demo, label);
       if (outcome !== "none") {
+        await demo.waitForSelector(`${dialog} [data-phase="ready"]`);
         if (width === 1440 && outcome === "won") {
-          await demo.waitForSelector(`${dialog} [data-phase="ready"]`);
           await demo.screenshot({ path: `${out}/piece-neutre-${width}.png` });
         }
+        await clickText(demo, "Lancer la pièce", dialog);
         await demo.waitForSelector(`${dialog} [data-phase="spinning"]`);
         if (width === 1440 && outcome === "won") await demo.screenshot({ path: `${out}/animation-${width}.png` });
-        if (width !== 1440) {
-          await demo.keyboard.press("Tab");
-          await demo.keyboard.press("Enter");
-        }
+        if (width !== 1440) await clickText(demo, "Voir le résultat", dialog);
         await demo.waitForSelector(`${dialog} [data-phase="result"][data-outcome="${outcome}"]`);
         const fit = await checkFit(demo, dialog);
         const message = await demo.$eval(`${dialog} [role="status"]`, element => element.textContent);
-        assert.match(message, outcome === "won" ? /10 g/ : /Perdu/);
+        assert.match(message, outcome === "won" ? /10 g/ : /Pas de gain/);
         if (width !== 1440) assert.equal(await demo.$eval(`${dialog} [role="status"]`, element => element === document.activeElement), true);
         checks.push({ outcome, width, height, fit });
         await demo.screenshot({ path: `${out}/${outcome}-${width}x${height}.png` });
@@ -153,14 +151,27 @@ try {
   }
   await demo.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
   await clickText(demo, "Gagnant");
+  await clickText(demo, "Lancer la pièce", dialog);
   await demo.waitForSelector(`${dialog} [data-phase="result"]`, { timeout: 2500 });
-  await clickText(demo, "Voir mon gain", dialog);
+  await clickText(demo, "Voir mon bon", dialog);
   await demo.waitForSelector(dialog, { hidden: true });
   await clickText(demo, "Tirage en attente");
   await demo.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("est en attente"), {}, panel);
   await clickText(demo, "Erreur réseau");
   await demo.waitForSelector(`${panel} [role="alert"]`);
   await demo.close();
+
+  // Next month's eligibility must never override the closed draw.
+  const excluded = makeFixture("not-participant");
+  const ineligible = await (await browser.createBrowserContext()).newPage();
+  await excluded.attach(ineligible);
+  await open(ineligible, "/profil#tirage-mensuel");
+  await ineligible.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("à la clôture de ce tirage"), {}, panel);
+  await new Promise(resolve => setTimeout(resolve, 1800));
+  assert.equal(await ineligible.$(dialog), null);
+  assert.deepEqual(excluded.requested, []);
+  checks.push({ integrated: "non-participant malgré l’éligibilité au prochain tirage" });
+  await ineligible.close();
 
   const fixture = makeFixture();
   const first = await (await browser.createBrowserContext()).newPage();
@@ -171,7 +182,7 @@ try {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => active ? "visible" : "hidden" });
     window.simulateMonthlyDrawTabReturn = () => { active = true; document.dispatchEvent(new Event("visibilitychange")); };
   });
-  await open(first, "/profil");
+  await open(first, "/profil#tirage-mensuel");
   await first.waitForSelector(panel);
   assert.equal(await first.$(dialog), null);
   await first.evaluate(() => {
@@ -185,7 +196,7 @@ try {
   assert.deepEqual(fixture.requested, []);
   assert.equal(await first.$(dialog), null);
   await first.evaluate(() => document.getElementById("draw-writing-fixture").remove());
-  await first.waitForSelector(`${dialog} [data-phase="spinning"]`, { timeout: frontOfPage });
+  await first.waitForSelector(`${dialog} [data-phase="ready"]`, { timeout: frontOfPage });
   await first.keyboard.press("Escape");
   await first.waitForSelector(dialog, { hidden: true });
   assert.deepEqual(fixture.requested, ["reserve", "launch"]);
@@ -195,34 +206,42 @@ try {
   const other = await (await browser.createBrowserContext()).newPage();
   await fixture.attach(other);
   await open(other, "/profil#tirage-mensuel");
-  await other.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("Gagné · 10 g"), {}, panel);
+  await other.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("Découvrir mon résultat"), {}, panel);
+  await new Promise(resolve => setTimeout(resolve, 1800));
   assert.equal(await other.$(dialog), null);
-  await clickText(other, "Marquer le résultat comme lu", panel);
-  await other.waitForFunction(selector => !document.querySelector(selector)?.textContent.includes("Marquer le résultat comme lu"), {}, panel);
+  assert.equal(await other.$eval(panel, element => element.textContent.includes("Gagné · 10 g de fleurs CBD")), false);
+  await clickText(other, "Découvrir mon résultat", panel);
+  await clickText(other, "Voir sans animation", dialog);
+  await clickText(other, "Voir mon bon", dialog);
+  await other.waitForSelector(dialog, { hidden: true });
+  await other.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("Gagné · 10 g de fleurs CBD")
+    && !document.querySelector(selector)?.textContent.includes("Marquer le résultat comme lu"), {}, panel);
   await clickText(other, "Marquer ce gain comme lu", panel);
   await other.waitForFunction(selector => !document.querySelector(selector)?.textContent.includes("Marquer ce gain comme lu"), {}, panel);
   await other.reload({ waitUntil: "domcontentloaded", timeout: 90000 });
   await other.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("Gagné · 10 g"), {}, panel);
   assert.equal(await other.$(dialog), null);
   assert.equal(fixture.launches, 1);
-  assert.deepEqual(fixture.requested, ["reserve", "launch", "consult", "consult"]);
-  checks.push({ integrated: "retour d’onglet, saisie prioritaire, fermeture pendant le lancer, reprise sur autre session Chrome, lecture du gain historique et rechargement" });
+  assert.deepEqual(fixture.requested, ["reserve", "launch", "present", "consult", "consult"]);
+  checks.push({ integrated: "retour d’onglet, saisie prioritaire, fermeture avant le lancer, reprise sur autre session Chrome, lecture du gain historique et rechargement" });
   await other.close();
 
   const recovery = makeFixture();
   const retry = await browser.newPage();
   await recovery.attach(retry);
   recovery.failLaunch();
-  await open(retry, "/profil");
-  await retry.waitForSelector(`${dialog} [data-phase="error"]`);
-  await clickText(retry, "Réessayer", dialog);
+  await open(retry, "/profil#tirage-mensuel");
+  await retry.waitForFunction(selector => document.querySelector(selector)?.textContent.includes("Découvrir mon résultat"), {}, panel);
+  assert.equal(await retry.$(dialog), null);
+  await clickText(retry, "Découvrir mon résultat", panel);
+  await clickText(retry, "Voir sans animation", dialog);
   await retry.waitForSelector(`${dialog} [data-phase="result"]`);
-  await clickText(retry, "Voir mon gain", dialog);
+  await clickText(retry, "Voir mon bon", dialog);
   await retry.waitForSelector(dialog, { hidden: true });
   assert.equal(recovery.launches, 1);
   assert.equal(recovery.state, "revealed");
-  assert.deepEqual(recovery.requested, ["reserve", "launch", "reserve", "launch", "present", "consult"]);
-  checks.push({ integrated: "perte de réponse du lancement, reprise directe et accès au gain" });
+  assert.deepEqual(recovery.requested, ["reserve", "launch", "present", "consult"]);
+  checks.push({ integrated: "perte de réponse du lancement, reprise manuelle et accès au gain sans second lancement" });
   await writeFile(`${out}/verification.json`, JSON.stringify(checks, null, 2));
   console.log(`${checks.length} vérifications Chrome. Captures et rapport dans ${out}.`);
 } catch (error) {

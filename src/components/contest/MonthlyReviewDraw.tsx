@@ -22,10 +22,10 @@ export function MonthlyReviewDraw({ account = false, loginHref = "/compte/connex
   loginHref?: string;
 }) {
   const { user, sessionLoading } = useCart();
-  return <MonthlyDrawRequest key={user?.id ?? "public"} account={account} loginHref={loginHref} sessionLoading={sessionLoading} />;
+  return <MonthlyDrawRequest key={user?.id ?? "public"} account={account} loginHref={loginHref} sessionLoading={sessionLoading} accountId={user?.id} />;
 }
 
-function MonthlyDrawRequest({ account, loginHref, sessionLoading }: { account: boolean; loginHref: string; sessionLoading: boolean }) {
+function MonthlyDrawRequest({ account, loginHref, sessionLoading, accountId }: { accountId?: string; account: boolean; loginHref: string; sessionLoading: boolean }) {
   const [draw, setDraw] = useState<DrawStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -40,7 +40,7 @@ function MonthlyDrawRequest({ account, loginHref, sessionLoading }: { account: b
   useEffect(() => {
     if (sessionLoading) return;
     const controller = new AbortController();
-    void fetchMonthlyDraw(controller.signal).then(result => {
+    void fetchMonthlyDraw(controller.signal, accountId).then(result => {
       if (controller.signal.aborted) return;
       setDraw(result);
       setError(false);
@@ -51,14 +51,15 @@ function MonthlyDrawRequest({ account, loginHref, sessionLoading }: { account: b
       setLoading(false);
     });
     return () => controller.abort();
-  }, [refreshKey, sessionLoading]);
+  }, [refreshKey, sessionLoading, accountId]);
 
-  return <MonthlyDrawSummary account={account} draw={draw} error={error} loading={loading} loginHref={loginHref}
+  return <MonthlyDrawSummary accountId={accountId} account={account} draw={draw} error={error} loading={loading} loginHref={loginHref}
     onRefresh={() => { setLoading(true); setRefreshKey(value => value + 1); }} />;
 }
 
-export function MonthlyDrawSummary({ account = false, draw, error = false, loading = false, loginHref = "/compte/connexion", onRefresh, onOpen, onConsult }: {
+export function MonthlyDrawSummary({ accountId, account = false, draw, error = false, loading = false, loginHref = "/compte/connexion", onRefresh, onOpen, onConsult }: {
   account?: boolean;
+  accountId?: string;
   draw: DrawStatus | null;
   error?: boolean;
   loading?: boolean;
@@ -73,8 +74,11 @@ export function MonthlyDrawSummary({ account = false, draw, error = false, loadi
   const Title = account ? "h2" : "h3";
   const current = draw?.current;
   const legacy = draw?.rulesVersion === "avis-v1";
-  const availableReward = draw?.rewards.some(reward => reward.status === "available");
-  const hasOlderGain = draw?.rewards.some(reward => reward.drawDate !== current?.drawDate && !reward.consulted);
+  // Opening the invitation consumes the automatic launch. Keep the surprise until the result is shown.
+  const resume = current?.state === "launched";
+  const rewards = draw?.rewards.filter(reward => !resume || reward.drawDate !== current?.drawDate) ?? [];
+  const availableReward = rewards.some(reward => reward.status === "available");
+  const hasOlderGain = rewards.some(reward => reward.drawDate !== current?.drawDate && !reward.consulted);
   const consult = async (drawDate: string) => {
     if (consulting) return;
     setConsulting(drawDate);
@@ -82,7 +86,7 @@ export function MonthlyDrawSummary({ account = false, draw, error = false, loadi
     try {
       if (onConsult) await onConsult(drawDate);
       else {
-        await updateMonthlyDraw({ drawDate, action: "consult" });
+        await updateMonthlyDraw({ drawDate, action: "consult" }, undefined, accountId);
         window.dispatchEvent(new Event(MONTHLY_DRAW_CHANGED));
       }
     } catch { setConsultError(true); }
@@ -102,13 +106,13 @@ export function MonthlyDrawSummary({ account = false, draw, error = false, loadi
         <p><strong>Tirage de <time dateTime={current.drawDate}>{formatDrawDate(current.drawDate, true)}</time></strong></p>
         {current.state === "pending" ? <p>Le tirage est en attente. Le résultat apparaîtra ici dès qu’il sera prêt.</p> : null}
         {current.state === "not-participant" ? <p>Ton compte ne remplissait pas les conditions à la clôture de ce tirage.</p> : null}
-        {current.state === "unrevealed" ? <>
+        {current.state === "unrevealed" || resume ? <>
           <p>Ton résultat est prêt.</p>
-          {account ? <button type="button" className={styles.action} onClick={onOpen ?? (() => window.dispatchEvent(new Event(MONTHLY_DRAW_OPEN)))}>Voir le tirage <ArrowRight size={17} aria-hidden="true" /></button>
+          {account ? <button type="button" className={styles.action} onClick={onOpen ?? (() => window.dispatchEvent(new CustomEvent(MONTHLY_DRAW_OPEN, { detail: current.drawDate })))}>{resume ? "Découvrir mon résultat" : "Voir le tirage"} <ArrowRight size={17} aria-hidden="true" /></button>
             : <Link className={styles.action} href={MONTHLY_DRAW_ACCOUNT_LINK}>Voir le tirage dans mon compte <ArrowRight size={17} aria-hidden="true" /></Link>}
         </> : null}
         {current.state === "reserved" ? <p>La révélation est en préparation. Si elle a été interrompue, réessaie dans quelques instants.</p> : null}
-        {current.outcome ? <>
+        {!resume && current.outcome ? <>
           <p role="status"><strong>{current.outcome === "won" ? "Gagné · 10 g de fleurs CBD" : "Perdu pour ce tirage"}</strong></p>
           {current.state !== "revealed" ? <button type="button" className={styles.refresh} disabled={Boolean(consulting)} onClick={() => void consult(current.drawDate)}>Marquer le résultat comme lu</button> : null}
         </> : null}
@@ -122,10 +126,10 @@ export function MonthlyDrawSummary({ account = false, draw, error = false, loadi
         : legacy ? "Ton compte ne remplit pas encore les conditions du prochain tirage." : "Tu n’as pas de commande admissible pour le prochain tirage à ce jour."}</p> : null}
       {legacy ? <p className={styles.detail}>Le prochain tirage suit le règlement des avis. À compter du 1er janvier 2027, la participation dépend des commandes admissibles des six derniers mois.</p>
         : <p className={styles.detail}>À la clôture, chaque compte ayant au moins une commande admissible dans les six derniers mois participe une fois.</p>}
-      {draw.rewards.length > 0 ? <div className={styles.win}>
+      {rewards.length > 0 ? <div className={styles.win}>
         <strong><Gift size={18} aria-hidden="true" /> Mes gains du tirage</strong>
         {hasOlderGain ? <p>Tu as un gain d’un tirage précédent à consulter.</p> : null}
-        <ul>{draw.rewards.map(reward => <li key={reward.claimId}>{draw.prizeGrams} g de fleurs · <time dateTime={reward.drawDate}>{formatDrawDate(reward.drawDate, true)}</time> · {claimLabels[reward.status]}
+        <ul>{rewards.map(reward => <li key={reward.claimId}>{draw.prizeGrams} g de fleurs · <time dateTime={reward.drawDate}>{formatDrawDate(reward.drawDate, true)}</time> · {claimLabels[reward.status]}
           {reward.drawDate !== current?.drawDate && !reward.consulted ? <button type="button" className={styles.refresh} disabled={Boolean(consulting)} onClick={() => void consult(reward.drawDate)}>Marquer ce gain comme lu</button> : null}
         </li>)}</ul>
         {availableReward ? <><p>Dans le panier, choisis ton bon de 10 g dans « Bon / cadeau », puis sélectionne « Utiliser ». Les fleurs seront jointes à ta commande payée.</p>

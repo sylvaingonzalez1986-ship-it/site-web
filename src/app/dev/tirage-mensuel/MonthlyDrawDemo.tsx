@@ -20,7 +20,7 @@ export function MonthlyDrawDemo() {
 
   const select = (value: Scenario) => {
     setScenario(value);
-    setHasLaunched(false);
+    setHasLaunched(value === "won" || value === "lost");
     setHasConsulted(false);
     setPhase(value === "won" || value === "lost" ? "ready" : null);
   };
@@ -41,9 +41,9 @@ export function MonthlyDrawDemo() {
     </div>
     {scenario ? <MonthlyDrawSummary account draw={data} error={scenario === "error"} onRefresh={() => select(scenario)}
       onOpen={() => setPhase("ready")} onConsult={async () => setHasConsulted(true)} /> : null}
-    {phase && outcome ? <MonthlyDrawReveal drawDate={drawDate} phase={phase} outcome={outcome}
+    {phase && outcome ? <MonthlyDrawReveal demo firstName="Camille" nextDrawDate="2027-02-01" eligible drawDate={drawDate} phase={phase} outcome={outcome}
       accountHref="#tirage-mensuel" onReady={() => { setHasLaunched(true); setPhase("spinning"); }}
-      onRest={() => setPhase("result")} onRetry={() => setPhase("ready")} onVisibleResult={() => undefined}
+      onRest={() => { setHasLaunched(true); setPhase("result"); }} onVisibleResult={() => undefined}
       onClose={() => { if (phase === "result") setHasConsulted(true); setPhase(null); }} /> : null}
   </div>;
 }

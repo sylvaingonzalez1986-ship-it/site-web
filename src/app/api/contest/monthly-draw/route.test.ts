@@ -28,7 +28,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("monthly review draw API", () => {
   it("uses the session identity and opens independently of the game's beta", async () => {
-    const response = await GET();
+    const response = await GET(request(null));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ draw: { prizeGrams: 10 } });
     expect(mocks.session).toHaveBeenCalledWith("identity");
@@ -37,25 +37,33 @@ describe("monthly review draw API", () => {
   });
   it("requests a public preview for guests without inventing a customer identity", async () => {
     mocks.session.mockResolvedValue(null);
-    expect((await GET()).status).toBe(200);
+    expect((await GET(request(null))).status).toBe(200);
     expect(mocks.draw).toHaveBeenCalledWith(null);
   });
   it("keeps the customer draw independent of the notebook feature switch", async () => {
     vi.stubEnv("CONTEST_NOTEBOOK_ENABLED", "false");
-    expect((await GET()).status).toBe(200);
+    expect((await GET(request(null))).status).toBe(200);
     expect(mocks.draw).toHaveBeenCalledWith("session-customer");
   });
   it("reports unavailability without leaking database errors or reporting zero participants", async () => {
     mocks.draw.mockRejectedValue(new Error("private SQL candidates"));
-    const response = await GET();
+    const response = await GET(request(null));
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "Tirage mensuel momentanément indisponible." });
     expect(response.headers.get("Cache-Control")).toContain("no-store");
   });
   it("never falls back to a guest preview after a session lookup fails", async () => {
     mocks.session.mockRejectedValue(new Error("auth unavailable"));
-    expect((await GET()).status).toBe(503);
+    expect((await GET(request(null))).status).toBe(503);
     expect(mocks.draw).not.toHaveBeenCalled();
+  });
+  it("blocks stale tabs on both read and launch when the signed-in customer changed", async () => {
+    const stale = request(launch);
+    stale.headers.set("X-Draw-Account", "previous-customer");
+    expect((await GET(stale)).status).toBe(401);
+    expect((await POST(stale)).status).toBe(401);
+    expect(mocks.draw).not.toHaveBeenCalled();
+    expect(mocks.present).not.toHaveBeenCalled();
   });
   it("uses only the session identity when presenting a result", async () => {
     const result = { reveal: { drawDate: launch.drawDate, state: "launched", outcome: "lost", firstLaunch: true } };
