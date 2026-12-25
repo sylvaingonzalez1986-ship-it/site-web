@@ -225,6 +225,67 @@ describe("bilan persistant du soin après une absence", () => {
       expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions")).rows[0]).toEqual({count:0});
       // Fixture clock only: move the batch to just after its arrival.
       await db.query("UPDATE kq_warehouse_live_batches SET available_from=clock_timestamp()-interval '1 second',use_by=clock_timestamp()+interval '48 hours' WHERE user_id=$1",[owner]);
+      if(code==="CARE-TERRALBA-EPSOM") {
+        await db.exec("BEGIN");
+        try {
+          // The production predecessor exists on all live databases.
+          for(const name of ["20261219180000_kq_pbi_zone_release","20261225170000_kq_input_zone_care"]){
+            await db.exec((await sql(name)).replace(/^BEGIN;/,"").replace(/COMMIT;\s*$/,""));
+          }
+          expect((await db.query("SELECT has_function_privilege('authenticated','public.rpc_kq_apply_input_zone(uuid,uuid,text,uuid,timestamptz,jsonb,integer,jsonb)','execute') AS allowed")).rows[0]).toEqual({allowed:false});
+          const prepare=async(area:number)=>{
+            const state=structuredClone(runs[0]);state.warehouse!.activeAreaM2=area;
+            const zone=state.warehouse!.zones.find(z=>z.id==="A")!;
+            zone.width=5;zone.height=area/5;
+            await db.query("UPDATE kq_runs SET state=$1,updated_at=$2 WHERE id=$3",[state,version,ids[0]]);
+            let current:KqGameState=state;
+            const steps=Array.from({length:area},(_,i)=>{
+              const target={zoneId:"A",x:i%5,y:Math.floor(i/5)},key=i===0?careKey:randomUUID();
+              const simulation=kqQueueRunCare(current,code,key,target)!;
+              const next=applyKqCareProduct(current,code,target);
+              current={...next,incidentSimulation:simulation};
+              return {target,key,care:next.care,simulation};
+            });
+            return {state,steps,submit:(count=area,submitted=steps,user=owner)=>db.query<{data:{inputCoverage:number;replayed:boolean;chargedCents:number;state:KqGameState;inventory:{productCode:string;quantity:number}[]}}>(
+              "SELECT rpc_kq_apply_input_zone($1,$2,$3,$4,$5,$6,$7,$8) data",
+              [user,ids[0],code,careKey,version,steps[0].target,count,submitted])};
+          };
+          const failed=await prepare(15);
+          await db.exec("SAVEPOINT insufficient");
+          await expect(failed.submit()).rejects.toThrow();
+          await db.exec("ROLLBACK TO insufficient");
+          expect((await db.query("SELECT state FROM kq_runs WHERE id=$1",[ids[0]])).rows[0]).toEqual({state:failed.state});
+          expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions")).rows[0]).toEqual({count:0});
+          expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:10});
+          await db.exec("SAVEPOINT exact_stock");
+          const ten=await prepare(10);
+          const entire=(await ten.submit()).rows[0].data;
+          expect(entire).toMatchObject({inputCoverage:10,replayed:false,chargedCents:0});
+          expect(entire.state.care).toEqual(ten.steps[9].care);
+          expect(entire.state.incidentSimulation).toEqual(ten.steps[9].simulation);
+          expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:0});
+          await db.exec("ROLLBACK TO exact_stock");
+          const planned=await prepare(5);
+          const invalid=async(count:number,steps=planned.steps,user=owner)=>{
+            await db.exec("SAVEPOINT invalid_zone");
+            await expect(planned.submit(count,steps,user)).rejects.toThrow();
+            await db.exec("ROLLBACK TO invalid_zone");
+          };
+          await invalid(4);
+          await invalid(5,planned.steps,otherAccount);
+          await invalid(5,planned.steps.map((item,i)=>i===4?{...item,target:planned.steps[0].target}:item));
+          expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions")).rows[0]).toEqual({count:0});
+          const result=(await planned.submit()).rows[0].data;
+          expect(result).toMatchObject({inputCoverage:5,replayed:false,chargedCents:0});
+          expect(result.state.care!.applications.map(a=>a.target)).toEqual(planned.steps.map(step=>step.target));
+          expect((await planned.submit()).rows[0].data).toMatchObject({inputCoverage:5,replayed:true});
+          await invalid(4);
+          expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions")).rows[0]).toEqual({count:5});
+          expect((await db.query("SELECT quantity FROM kq_warehouse_input_stock WHERE user_id=$1 AND code=$2",[owner,code])).rows[0]).toEqual({quantity:5});
+          expect((await db.query("SELECT state FROM kq_runs WHERE id=$1",[ids[1]])).rows[0]).toEqual({state:runs[1]});
+          expect((await db.query("SELECT cash_cents FROM kq_equipment_wallets WHERE user_id=$1",[owner])).rows[0]).toEqual({cash_cents:20000-price});
+        } finally {await db.exec("ROLLBACK");}
+      }
       if (code==="CARE-STRATIOLAELAPS"&&origin) {
         // A newly bought pack must be usable from the bed, including on an
         // existing run which had no stock at sowing. Exercise the exact shop
@@ -382,7 +443,7 @@ describe("bilan persistant du soin après une absence", () => {
       expect((await db.query("SELECT count(*)::int count FROM kq_care_interventions WHERE run_id=$1",[ids[0]])).rows[0]).toEqual({count:1});
       expect((await db.query("SELECT has_function_privilege('authenticated','public.kq_warehouse_next_live_delivery(uuid,text,timestamptz)','execute') AS helper")).rows[0]).toEqual({helper:false});
     } finally { await db.close(); }
-  }, 30000);
+  }, 90000);
 
   it("records the inspection and debits one care dose on confirmation, then reports its result after login", async () => {
     const db = new PGlite();

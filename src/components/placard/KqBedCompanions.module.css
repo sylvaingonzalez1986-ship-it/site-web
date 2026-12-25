@@ -143,3 +143,16 @@
 .plant[data-stage=senescent] .locator svg{fill:#c9a66c}
 .plant[data-stage=senescent] .actions>button{grid-column:1/-1}
 .panel .litter small{display:block;color:var(--soft);margin-top:4px}
+
+
+.cutReading { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:5px 9px; margin-top:8px; padding:8px 10px; background:#e2ebce; border-left:4px solid #33764a; color:var(--pine); }
+.cutReading>div { grid-column:1/-1; display:flex; align-items:center; gap:7px; }
+.cutReading>span { font-size:.88em; overflow-wrap:anywhere; }
+.cutReading>span>b { font-size:1.12em; color:#176344; }
+.cutReading>small { grid-column:1/-1; color:var(--soft); font-size:.76em; line-height:1.2; }
+.lastCut { font-size:.83em; margin-top:5px; color:var(--soft); line-height:1.25; }
+.cutHistory { padding-top:10px; color:var(--pine); }
+.cutHistory h3 { font-size:1em; margin:0 0 5px; }
+.cutHistory ol { list-style:none; padding:0; margin:0; display:grid; gap:5px; }
+.cutHistory li { padding:7px 8px; display:grid; gap:3px; border-bottom:1px solid var(--rule); font-size:.86em; }
+.cutHistory li small,.cutHistory>small { color:var(--soft); font-size:.82em; line-height:1.25; }

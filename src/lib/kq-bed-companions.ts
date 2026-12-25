@@ -12,6 +12,14 @@ export type KqBedCompanion = {
   stage:keyof typeof KQ_BED_COMPANION_STAGES;biomass:number;cover:number;roots:number;flowers:number;water:number|null;
   plantedAt:string;shadedByStraw?:boolean;rootLayer?:0|1|2;placement?:KqBedPlacement;
 };
+export type KqCompanionCutPreview = { companionId:string; matterPoints:number; nitrogenMilliPoints:number|null };
+export type KqCompanionCutReceipt = KqCompanionCutPreview & { id:string; species:KqBedCompanionSpecies; at:string; disposition:"keep"|"outside" };
+export type KqCompanionCutReading = { previews:KqCompanionCutPreview[]; history:KqCompanionCutReceipt[] };
+/** The book tracks only simulated organic N. No estimate of unmeasured P, K or Mg. */
+export function formatKqCutNitrogen(value:number|null|undefined) {
+ if(typeof value!=="number"||!Number.isSafeInteger(value)||value<0)return null;
+ return new Intl.NumberFormat("fr-FR",{maximumFractionDigits:3}).format(value/1000);
+}
 export type KqBedCompanionOptions = {potCents:number;prices:Partial<Record<KqBedCompanionSpecies,number>>};
 export const KQ_BED_COMPANION_POSITION = ["Bord gauche","À gauche","À droite","Bord droit"] as const;
 export const KQ_BED_COMPANION_HINTS:Record<KqBedCompanionSpecies,string>={

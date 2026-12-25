@@ -66,17 +66,20 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
       setReserveError(error instanceof Error ? error.message : "Réserve indisponible.");
     } finally { setReserveLoading(false); }
   };
-  const submit = async (observationId: string | null, productCode: string, target: KqCareSector, requestKey: string) => {
+  const submit = async (observationId: string | null, productCode: string, target: KqCareSector, requestKey: string, coverage?: number) => {
     if (!run || run.runId !== runId || run.zoneId !== zoneId || target.zoneId !== zoneId || !isKqRunSector(run.state, target)) throw new Error("Cette case n’est plus disponible dans ce bac.");
     if (observationId !== null && !run.state.incidentView?.observations.some(o => o.id === observationId && o.stage !== "controlled" && o.sector?.zoneId === zoneId
       && o.sector.x === target.x && o.sector.y === target.y)) throw new Error("Cette observation n’est plus active sur ce bac.");
     if (observationId === null && getKqCareProduct(productCode)?.kind !== "input") throw new Error("Utilise le suivi des auxiliaires pour effectuer un lâcher.");
     const permission = canApplyKqCareProduct(run.state, productCode, target);
-    if (!permission.allowed) throw new Error(permission.reason);
-    const result = await applyKqRemoteCare(runId, { productCode, target, requestKey }, createKqScopedRequest("player", api.request));
+    // The server checks receipts before eligibility. A repeated confirmed
+    // request must remain recoverable even when the cells now show pending.
+    if (!permission.allowed && !coverage) throw new Error(permission.reason);
+    const result = await applyKqRemoteCare(runId, { productCode, target, requestKey, ...(coverage ? {expectedInputCoverage:coverage} : {}) }, createKqScopedRequest("player", api.request));
+    if (coverage && result.inputCoverage !== coverage) throw new Error("Le soin de la zone n’est pas confirmé. Vérifie la même demande.");
     // A replay can contain a newer receipt than the current screen; reload also reconciles older receipts.
     setRun(current => current && { ...current, state: result.state, updatedAt: result.updatedAt });
-    setNotice(result.replayed ? "Soin déjà enregistré. Aucune charge supplémentaire." : "Soin enregistré · 1 charge utilisée, aucun nouveau paiement.");
+    setNotice(result.replayed ? "Soin déjà enregistré. Aucune charge supplémentaire." : coverage ? `Toute la zone traitée · ${coverage} m² · ${coverage} charges utilisées, aucun nouveau paiement.` : "Soin enregistré · 1 charge utilisée, aucun nouveau paiement.");
     if (result.replayed) void reload();
     api.notify("kq:preparations-updated", { cashCents: result.cashCents });
     void loadReserve();
@@ -138,7 +141,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
       <summary>Intrants et auxiliaires en réserve</summary>
       <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
         reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }} onOrder={order} onPendingChange={setPending}
-        onApplyReserve={(code, sector, key) => submit(null, code, sector, key)} />
+        onApplyReserve={(code, sector, key, coverage) => submit(null, code, sector, key, coverage)} />
     </details>
   </div>;
   const mineralAlerts = inBed && run ? <KqSimulationAlerts state={run.state} mineralsOnly /> : null;
@@ -174,7 +177,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
       <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
         reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }}
         onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending}
-        onApplyReserve={(code, sector, key) => submit(null, code, sector, key)} />}
+        onApplyReserve={(code, sector, key, coverage) => submit(null, code, sector, key, coverage)} />}
     {!view.observations.length && <KqCareFieldGuide />}
     {!after && view.observations.some(observation => observation.awaitingEffect || observation.afterRelease) && <button type="button" className={styles.qualityLink}
       disabled={loading} onClick={() => void reload()}>{loading ? "Actualisation…" : "Actualiser le bilan"}</button>}

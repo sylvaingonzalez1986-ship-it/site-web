@@ -120,3 +120,21 @@ it("les places en fin de vie restent occupées, le vivant et le résidu sont dis
  expect(freed).not.toMatch(/data-bed-companion-plant="true"[^>]+disabled=""/);
  expect(freed).toContain("Matière des compagnes non relevée");
 });
+
+it("affiche le potentiel organique d'une coupe et son reçu sans inventer d'autres nutriments",()=>{
+ const plant:KqBedCompanion={id:"thyme",species:"thyme",container:"bed",position:1,stage:"growing",biomass:60,water:70,cover:45,roots:20,flowers:0,plantedAt:"2026-12-01"};
+ const bed={area:1,volumeMl:250000,revision:1,cycles:0,covered:true,springtails:false,careDue:false,feedReadyAt:null,reserve:2,companions:[plant],
+  companionCuts:{previews:[{companionId:"thyme",matterPoints:20,nitrogenMilliPoints:800}],history:[{id:"old",companionId:"thyme",species:"thyme" as const,at:"2026-12-24",disposition:"keep" as const,matterPoints:13,nitrogenMilliPoints:520}]},
+  companionLitter:{fresh:13,processed:0,nitrogenCredited:0}};
+ const html=renderToStaticMarkup(createElement(KqBedCompanions,{bed,zoneId:"bac",options:{potCents:300,prices:{}},cash:500,disabled:false,choose:vi.fn()}));
+ expect(html).toContain("Si tu laisses la coupe");
+ expect(html).toContain("+20");
+ expect(html).toContain("0,8 pt organique à recycler");
+ expect(html).toContain("Pas d’apport immédiat. P, K et Mg non mesurés ici.");
+ expect(html).toContain("Dernière coupe : 13 pts laissés");
+ expect(html).toContain("0,52");
+ expect(html).toContain("Tailler et laisser");
+ const legacy=renderToStaticMarkup(createElement(KqBedCompanions,{bed:{...bed,companionCuts:undefined},zoneId:"bac",options:{potCents:300,prices:{}},cash:500,disabled:false,choose:vi.fn()}));
+ expect(legacy).toContain("N</b> non mesuré");
+ expect(legacy).not.toContain("0,8 pt organique");
+});

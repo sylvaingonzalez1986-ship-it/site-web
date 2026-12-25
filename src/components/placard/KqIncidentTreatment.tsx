@@ -28,21 +28,28 @@ const countLabel = (count: number, unit: string) => `${count} ${unit}${count ===
 const stockLabel = (count: number, kind: Category) => countLabel(count, kind === "pbi" ? "lâcher" : "charge");
 const categories = [{ kind: "pbi", name: "Auxiliaires (PBI)", icon: Bug }, { kind: "input", name: "Intrants", icon: FlaskConical }] as const;
 
-// Use exactly one cultivated cell; no implicit dose or automatic target for a multi-cell bac.
+// Select an explicit square or the exact whole cultivated zone, never an implicit partial selection.
 export function KqReserveInputAction({ state, zoneId, code, reserve, disabled, onChoose }: {
   state: KqGameState; zoneId: string; code: string; reserve: KqCareReserveSnapshot; disabled: boolean;
-  onChoose: (sector: KqCareSector) => void;
+  onChoose: (sector: KqCareSector, coverage?: number) => void;
 }) {
   const [picked, setPicked] = useState("");
   const sectors = getKqCareSectors(state).filter(cell => cell.zoneId === zoneId);
   const stock = getKqCareZoneStock(reserve, code, zoneId);
   const eligible = stock > 0 ? sectors.filter(cell => canApplyKqCareProduct(state, code, cell).allowed) : [];
   const selected = eligible.length === 1 ? eligible[0] : eligible.find(cell => sectorKey(cell) === picked);
+  const area = sectors.length;
+  const wholeAllowed = state.incidentVersion === 1 && !state.campaign && area > 1 && area <= 100;
+  const wholeReady = wholeAllowed && eligible.length === area && stock >= area;
+  const wholeReason = wholeAllowed && !wholeReady
+    ? stock < area ? `Stock insuffisant · ${area} charges nécessaires, ${stock} disponibles.`
+      : `${area - eligible.length} case(s) indisponible(s) pour ce soin. Choisis une case disponible.`
+    : undefined;
   const reason = stock < 1 ? "Aucune charge disponible dans ce bac."
     : !sectors.length ? "Aucune case cultivée disponible dans ce bac."
       : !eligible.length ? canApplyKqCareProduct(state, code, sectors[0]).reason : undefined;
-  return <div data-reserve-input-action={code}>
-    {eligible.length > 1 && <label>Case à traiter <select aria-label={`Case à traiter avec ${KQ_CARE_PRODUCTS.find(p => p.code === code)?.name ?? code}`}
+  return <div data-reserve-input-action={code} className={styles.reserveInputAction}>
+    {eligible.length > 1 && <label>Un carré · 1 m² <select aria-label={`Case à traiter avec ${KQ_CARE_PRODUCTS.find(p => p.code === code)?.name ?? code}`}
       value={selected ? sectorKey(selected) : ""} disabled={disabled} onChange={event => setPicked(event.target.value)}>
       <option value="">Choisir une case</option>
       {eligible.map(cell => <option key={sectorKey(cell)} value={sectorKey(cell)}>{getKqCareSectorLabel(state, cell)}</option>)}
@@ -52,6 +59,11 @@ export function KqReserveInputAction({ state, zoneId, code, reserve, disabled, o
       onClick={() => { if (!disabled && selected && stock > 0 && canApplyKqCareProduct(state, code, selected).allowed) onChoose(selected); }}>
       Utiliser · 1 charge
     </button>
+    {wholeAllowed && <button type="button" className={styles.reserveWholeZone} data-reserve-whole={code}
+      disabled={disabled || !wholeReady} onClick={() => { if (!disabled && wholeReady) onChoose(sectors[0], area); }}>
+      Toute la zone · {area} m² <small>{area} charges</small>
+    </button>}
+    {wholeReason && <small data-reserve-whole-reason>{wholeReason}</small>}
     {reason && <small data-reserve-use-reason>{reason}</small>}
   </div>;
 }
@@ -65,14 +77,14 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
   onOrder?: (code: string, key: string, price: number) => Promise<void>;
   onPendingChange?: (pending: boolean) => void;
   onOpenPbi?: () => void;
-  onApplyReserve?: (code: string, sector: KqCareSector, key: string) => Promise<void>;
+  onApplyReserve?: (code: string, sector: KqCareSector, key: string, coverage?: number) => Promise<void>;
 }) {
   const reserveOnly = !sector;
   // The cutaway can point to the front row or the whole zone. Keep the
   // exact observed sector available even when it is hidden behind that row.
   const exactSector = sector && (state.warehouse?.activeAreaM2 ?? 1) > 1;
   const [kind, setKind] = useState<Category | null>(null);
-  const [choice, setChoice] = useState<{ code: string; key: string; sector?: KqCareSector } | null>(null);
+  const [choice, setChoice] = useState<{ code: string; key: string; sector?: KqCareSector; coverage?: number } | null>(null);
   const [order, setOrder] = useState<{code:string; key:string; price:number; retry?:boolean} | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -107,17 +119,23 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
     } finally { lock.current = false; setSending(false); onPendingChange?.(false); }
   };
   const chosenSector = choice?.sector ?? sector;
-  const chosenTarget = choice?.sector ? getKqCareSectorLabel(state, choice.sector) : target;
-  const quote = choice && chosenTarget && describeKqLivingCare(choice.code, chosenTarget, true);
+  const coverage = choice?.coverage ?? 1;
+  const chosenTarget = coverage > 1 ? `Toute la zone · ${coverage} m²` : choice?.sector ? getKqCareSectorLabel(state, choice.sector) : target;
+  const quote = choice && chosenTarget && describeKqLivingCare(choice.code, chosenTarget, coverage === 1);
+  const allowedChoice = !!choice && !!chosenSector && (coverage > 1
+    ? state.incidentVersion === 1 && !state.campaign && getKqCareSectors(state).filter(cell => cell.zoneId === chosenSector.zoneId).length === coverage &&
+      getKqCareSectors(state).filter(cell => cell.zoneId === chosenSector.zoneId).every(cell => canApplyKqCareProduct(state, choice.code, cell).allowed)
+    : canApplyKqCareProduct(state, choice.code, chosenSector).allowed);
   const chosenArtwork = choice ? getKqCareProductArtwork(choice.code) : undefined;
   const chosenUse = productUse(KQ_CARE_PRODUCTS.find(product => product.code === choice?.code)?.targets ?? []);
   const pending = sector && state.incidentView?.pendingSectors.some(cell => cell.zoneId === sector.zoneId && cell.x === sector.x && cell.y === sector.y);
   const apply = async () => {
     const submit = reserveOnly ? onApplyReserve : onApply;
-    if (!choice || !chosenSector || !submit || disabled || lock.current || !canApplyKqCareProduct(state, choice.code, chosenSector).allowed || (!error && stockOf(choice.code) < 1)) return;
+    if (!choice || !chosenSector || !submit || disabled || lock.current || (!error && (!allowedChoice || stockOf(choice.code) < coverage))) return;
     lock.current = true; setSending(true); setError(""); onPendingChange?.(true);
     try {
-      await submit(choice.code, chosenSector, choice.key);
+      if (reserveOnly) await onApplyReserve!(choice.code, chosenSector, choice.key, choice.coverage);
+      else await onApply!(choice.code, chosenSector, choice.key);
       setChoice(null); setKind(null);
       moveFocus("[data-incident-treatment-title]");
     } catch (reason) {
@@ -127,7 +145,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
   };
   return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment={!reserveOnly || undefined} data-care-stock-only={reserveOnly || undefined}>
     <h4 id={id} tabIndex={-1} data-incident-treatment-title>{reserveOnly ? "Réserve de soins" : "Choisir un soin"}</h4>
-    {reserveOnly && !onOpenPbi && <p>{onApplyReserve ? "Utilise un intrant disponible sur une case cultivée. Les commandes rejoignent la réserve commune." : "Les commandes rejoignent la réserve commune. Aucun soin n’est appliqué depuis cette liste."}</p>}
+    {reserveOnly && !onOpenPbi && <p>{onApplyReserve ? "Choisis un intrant disponible, puis un carré ou toute la zone. Le nombre de charges est affiché avant confirmation." : "Les commandes rejoignent la réserve commune. Aucun soin n’est appliqué depuis cette liste."}</p>}
     {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan indiquera si le problème a ralenti ou s’il est maîtrisé.</p> : <>
       {!choice && <div className={styles.incidentTreatmentChoices} data-bed-treatment={onOpenPbi ? exactSector ? "multi" : "simple" : undefined}>
         {onOpenPbi && <button type="button" data-bed-care-pbi className={styles.qualityLink}
@@ -135,7 +153,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
         {categories.filter(c => !onOpenPbi || c.kind !== "pbi" || exactSector).map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
           aria-expanded={kind === value} aria-controls={kind === value ? id + "-products" : undefined} disabled={disabled || sending || !!order}
           onClick={() => { setKind(kind === value ? null : value); if (kind !== value && !reserve && !loading) onLoad(); }}>
-          {!onOpenPbi && <Icon size={18} aria-hidden="true" />}<span>{onOpenPbi && value === "pbi" ? "Auxiliaires sur cette case" : name}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
+          {!onOpenPbi && <Icon size={18} aria-hidden="true" />}<span>{onOpenPbi && value === "pbi" ? "Auxiliaires sur cette case" : value === "input" && reserveOnly ? (kind === value ? "Masquer les intrants" : "Choisir un intrant") : name}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
         </button>)}
       </div>}
       {kind && !choice && <div id={id + "-products"}>
@@ -160,7 +178,7 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
                     <small>{productUse(p.targets) || "Usage polyvalent"}</small>
                     <small className={styles.incidentTreatmentStock}>{stockLabel(stock, p.kind)} en réserve</small>{timing}
                     {onApplyReserve && p.kind === "input" && zoneId && <KqReserveInputAction state={state} zoneId={zoneId} code={p.code} reserve={reserve}
-                      disabled={disabled || sending || !!order} onChoose={cell => { setError(""); setChoice({ code: p.code, key: createClientRequestKey(), sector: cell }); moveFocus("[data-incident-treatment-quote]"); }} />}
+                      disabled={disabled || sending || !!order} onChoose={(cell, coverage) => { setError(""); setChoice({ code: p.code, key: createClientRequestKey(), sector: cell, coverage }); moveFocus("[data-incident-treatment-quote]"); }} />}
                   </div>
                 </div> : <button type="button" data-incident-product={p.code} disabled={disabled || !!order || !permission?.allowed} onClick={() => {
                   setError(""); setChoice({ code: p.code, key: createClientRequestKey() }); moveFocus("[data-incident-treatment-quote]");
@@ -221,16 +239,17 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
             {chosenUse && <small className={styles.incidentTreatmentUse} data-incident-expected-use>Usage dans le jeu : {chosenUse}</small>}
           </div>
         </div>
-        <dl><div><dt>Cible</dt><dd>{quote.target}</dd></div><div><dt>Coût</dt><dd>{kind === "pbi" ? "1 lâcher" : "1 charge"} · 0 € à payer</dd></div><div><dt>Suivi</dt><dd>{quote.timing}</dd></div></dl>
+        <dl><div><dt>Cible</dt><dd>{quote.target}</dd></div><div><dt>Coût</dt><dd>{kind === "pbi" ? "1 lâcher" : stockLabel(coverage, "input")} · 0 € à payer</dd></div><div><dt>Suivi</dt><dd>{quote.timing}</dd></div></dl>
+        {coverage > 1 && <p>Les {coverage} carrés seront traités ensemble. Si un carré ou le stock devient indisponible, aucune charge ne sera utilisée.</p>}
         <p>Effet non garanti. Les pertes déjà subies restent.</p>
-        {error && <p role="alert" tabIndex={-1} data-incident-treatment-error>{error}</p>}
+        {error && <p role="alert" tabIndex={-1} data-incident-treatment-error>{error}{coverage > 1 && " Vérifie cette même demande avant de relancer un soin."}</p>}
         <div className={styles.incidentTreatmentChoices}>
           <button type="button" className={styles.basicCare} disabled={sending} onClick={() => {
             setChoice(null); setError(""); moveFocus(reserveOnly ? `[data-reserve-use="${choice?.code}"]` : `[data-incident-product="${choice?.code}"]`);
-          }}>Annuler</button>
+          }}>{error && coverage > 1 ? "Fermer le suivi" : "Annuler"}</button>
           <button type="button" data-incident-treatment-confirm className={styles.qualityLink}
-            disabled={sending || disabled || !choice || !canApplyKqCareProduct(state, choice.code, chosenSector).allowed || (!error && stockOf(choice.code) < 1)} onClick={() => void apply()}>
-            {sending ? "Enregistrement…" : error ? "Vérifier l’application" : "Confirmer le soin"}
+            disabled={sending || disabled || !choice || (!error && (!allowedChoice || stockOf(choice.code) < coverage))} onClick={() => void apply()}>
+            {sending ? "Enregistrement…" : error ? "Vérifier l’application" : coverage > 1 ? "Confirmer toute la zone" : "Confirmer le soin"}
           </button>
         </div>
       </div>}

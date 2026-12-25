@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useId,useState,useRef,type ReactNode} from "react";
 import {formatKqCash} from "@/lib/kanab-quest-equipment";
-import {describeKqCompanionNeed,describeKqCompanionWater,kqBedPlantX,kqBedPlantPositionLabel,KQ_BED_PLANT_ANCHORS,KQ_BED_COMPANION_HINTS,KQ_BED_COMPANION_NAMES,KQ_BED_COMPANION_POSITION,KQ_BED_COMPANION_STAGES,isKqBedCompanionSpecies,type KqBedPlacement,type KqBedCompanion,type KqBedCompanionContainer,type KqBedCompanionOptions,type KqBedCompanionSpecies} from "@/lib/kq-bed-companions";
+import {describeKqCompanionNeed,describeKqCompanionWater,formatKqCutNitrogen,kqBedPlantX,kqBedPlantPositionLabel,KQ_BED_PLANT_ANCHORS,KQ_BED_COMPANION_HINTS,KQ_BED_COMPANION_NAMES,KQ_BED_COMPANION_POSITION,KQ_BED_COMPANION_STAGES,isKqBedCompanionSpecies,type KqBedPlacement,type KqBedCompanion,type KqBedCompanionContainer,type KqBedCompanionOptions,type KqBedCompanionSpecies,type KqCompanionCutPreview,type KqCompanionCutReceipt} from "@/lib/kq-bed-companions";
 import type {KqLivingBed,KqMediumCommand} from "@/lib/kq-medium-recipes";
 import type {KqCutawayTools} from "./KqBedEcosystem";
 import {ChevronRight,Droplet,Leaf,LockKeyhole,MapPin,Plus,Recycle,Scissors,Sprout} from "lucide-react";
@@ -23,8 +23,8 @@ function Reading({kind,label,value,threshold}:{
  </div>;
 }
 
-function PlantRow({plant:p,disabled,act,confirmation}:{
- plant:KqBedCompanion;disabled:boolean;confirmation?:ReactNode;
+function PlantRow({plant:p,disabled,act,confirmation,preview,lastCut}:{
+ plant:KqBedCompanion;disabled:boolean;confirmation?:ReactNode;preview?:KqCompanionCutPreview;lastCut?:KqCompanionCutReceipt;
  act:(plant:KqBedCompanion,action:"bed-companion-prune"|"bed-companion-remove"|"bed-companion-water",disposition?:"keep"|"outside")=>void;
 }){
  const prefix=useId();
@@ -34,6 +34,9 @@ function PlantRow({plant:p,disabled,act,confirmation}:{
  const name=KQ_BED_COMPANION_NAMES[p.species],position=kqBedPlantPositionLabel(p);
  const pruneId=`${prefix}-prune-${p.id}`,waterId=`${prefix}-water-${p.id}`;
  const canCut=p.biomass>=35,canWater=p.water!==null&&p.water<65;
+ const predictedMatter=preview?.matterPoints??Math.min(22,Math.floor(p.biomass/3));
+ const predictedN=formatKqCutNitrogen(preview?.nitrogenMilliPoints);
+ const lastN=formatKqCutNitrogen(lastCut?.nitrogenMilliPoints);
  const container=clover?"Couvert vivant":pot?"Pot séparé":"Bac partagé";
  return <li data-bed-companion={p.id} data-stage={p.stage} className={ui.plant}>
   <div className={ui.profile}>
@@ -67,13 +70,23 @@ function PlantRow({plant:p,disabled,act,confirmation}:{
   </div>
   {living&&p.shadedByStraw&&<p className={ui.alert} data-bed-clover-shade>La paille fraîche ralentit sa levée.</p>}
   {need&&<p className={ui.alert} data-bed-companion-need>{need}</p>}
+  {!pot&&living&&canCut&&<div className={ui.cutReading} data-companion-cut-preview>
+   <div><Recycle size={19} aria-hidden="true"/><strong>Si tu laisses la coupe</strong></div>
+   <span><b>+{predictedMatter}</b> pts de matière au bac</span>
+   <span><b>N</b> {predictedN===null?"non mesuré":`${predictedN} pt${Number(preview?.nitrogenMilliPoints)>1000?"s":""} organique à recycler`}</span>
+   <small>Pas d’apport immédiat. P, K et Mg non mesurés ici.</small>
+  </div>}
+  {lastCut&&<div className={ui.lastCut} data-companion-last-cut>
+   Dernière coupe : {lastCut.matterPoints} pts {lastCut.disposition==="outside"?"sortis":"laissés"}
+   {lastCut.disposition==="outside"?" · aucun apport":lastN===null?" · N non mesuré":` · N ${lastN} pt(s) à recycler`}.
+  </div>}
   <div className={ui.actions} role="group" aria-labelledby={prefix+"-name"}>
    {pot&&living&&<button type="button" className={ui.sign} data-primary={canWater||undefined}
     onClick={()=>act(p,"bed-companion-water")} aria-describedby={waterId} disabled={disabled||!canWater}>Arroser le pot
     <Droplet size={18} aria-hidden="true"/>{!canWater&&<span>{p.water===null?"Eau non relevée":"Eau < 65"}</span>}
    </button>}
    {living&&<button type="button" className={ui.sign} data-primary={!pot||!canWater||undefined}
-    onClick={()=>act(p,"bed-companion-prune")} aria-describedby={pruneId} disabled={disabled||!canCut}>{clover?"Couper et laisser":"Tailler"}
+    onClick={()=>act(p,"bed-companion-prune")} aria-describedby={pruneId} disabled={disabled||!canCut}>{clover?"Couper et laisser":pot?"Tailler":"Tailler et laisser"}
     {canCut?<Scissors size={19} aria-hidden="true"/>:<><LockKeyhole size={16} aria-hidden="true"/><span>Biomasse ≥ 35</span></>}
    </button>}
    {!pot&&living&&<button type="button" className={ui.sign} disabled={disabled||!canCut}
@@ -123,14 +136,16 @@ export function KqBedCompanions({bed,zoneId,options,cash,disabled,choose,confirm
  const reason=unitPrice===undefined?"Cette plante n’est pas disponible.":position<0?endOfLife.length?"Plus d’emplacement libre. Libère d’abord une place en fin de vie.":"Plus d’emplacement libre.":full?endOfLife.some(p=>p.container==="bed")?`Le bac est occupé, y compris par des compagnes en fin de vie. Libère une place${clover?"":" ou choisis un pot séparé"}.`:clover?"Plus de place dans le bac.":"Plus de place pour les racines communes. Choisis un pot séparé.":cash<price?"Trésorerie insuffisante.":tooClose?"Ce point est trop près d’une autre compagne. Choisis un nouvel emplacement.":null;
  function act(p:KqBedCompanion,action:"bed-companion-prune"|"bed-companion-remove"|"bed-companion-water",disposition?:"keep"|"outside"){
   const name=`${KQ_BED_COMPANION_NAMES[p.species]} (${kqBedPlantPositionLabel(p).toLowerCase()}, ${p.container==="pot"?"pot séparé":"bac partagé"})`;
-  const clip=Math.min(22,Math.floor(p.biomass/3));
+  const cutPreview=bed.companionCuts?.previews.find(c=>c.companionId===p.id);
+  const clip=cutPreview?.matterPoints??Math.min(22,Math.floor(p.biomass/3));
+  const n=formatKqCutNitrogen(cutPreview?.nitrogenMilliPoints);
   if(action==="bed-companion-remove")requestedRemoval.current=p.id;
   const outside=action==="bed-companion-remove"||p.container==="pot"||disposition==="outside";
   const label=action==="bed-companion-water"?`Arroser le pot de ${name} ? 0 € · réserve du pot seulement.`:
-   action==="bed-companion-prune"?`Tailler ${name} ? 0 € · environ ${clip} points de matière végétale ${outside?"seront retirés hors du bac":"resteront sur le bac"}.`:
+   action==="bed-companion-prune"?`Tailler ${name} ? 0 € · ${clip} points de matière prévus. ${outside?"La coupe sort du bac : aucun nutriment ajouté.":`La coupe reste sur le bac. N organique prévu : ${n===null?"non mesuré":n+" point(s) de jeu à recycler"}. Restitution progressive, pas immédiate.`}`:
    `Libérer l’emplacement de ${name} ? 0 € · la compagne sera retirée. Biomasse relevée : ${p.biomass}/100 (indice de jeu, pas un poids). Aucun apport de nutriments annoncé.`;
   choose({action,zoneId,expectedRevision:bed.revision,companionId:p.id,...(action==="bed-companion-water"?{}:{residueDisposition:outside?"outside":"keep"})},label,
-    action==="bed-companion-water"?"Réserve du pot rechargée.":action==="bed-companion-prune"?"Taille enregistrée.":"Emplacement libéré. Choisis ensuite une autre compagne si tu souhaites replanter.");
+    action==="bed-companion-water"?"Réserve du pot rechargée.":action==="bed-companion-prune"?(outside?"Coupe sortie du bac : aucun apport.":"Coupe laissée sur le bac. Détail dans la dernière coupe."):"Emplacement libéré. Choisis ensuite une autre compagne si tu souhaites replanter.");
  }
  return <section aria-label="Plantes compagnes" data-bed-companions className={ui.panel}>
   {plants.length>0&&<div className={ui.population} aria-label="État des compagnes" data-companion-population>
@@ -139,7 +154,7 @@ export function KqBedCompanions({bed,zoneId,options,cash,disabled,choose,confirm
    {endOfLife.length>0&&<small>Les compagnes en fin de vie occupent encore leur place. Retire-les pour replanter.</small>}
   </div>}
   {plants.length>0?<ul className={ui.list}>
-   {plants.map(p=><PlantRow key={p.id} plant={p} act={act} disabled={disabled} confirmation={p.id===pendingId?confirmation:null}/>)}
+   {plants.map(p=><PlantRow key={p.id} plant={p} act={act} disabled={disabled} preview={bed.companionCuts?.previews.find(c=>c.companionId===p.id)} lastCut={bed.companionCuts?.history.slice().reverse().find(c=>c.companionId===p.id)} confirmation={p.id===pendingId?confirmation:null}/>)}
   </ul>:<p className={ui.empty}>Aucune compagne dans ce bac.</p>}
   {plants.length>0&&onObserve&&<button type="button" onClick={onObserve} className={ui.sign} disabled={disabled}>Retrouver les plantes dans la coupe</button>}
   <details ref={sowingPanel} key={plants.length} className={ui.sowing} data-companion-sowing open={plants.length===0&&placementTools?true:undefined}
@@ -184,6 +199,16 @@ export function KqBedCompanions({bed,zoneId,options,cash,disabled,choose,confirm
     Matière des compagnes (points de jeu) : fraîche {litterValue(bed.companionLitter.fresh)} · fragmentée {litterValue(bed.companionLitter.fragments)} · transformée {litterValue(bed.companionLitter.processed)}.
     <small>Azote déjà restitué : {litterValue(bed.companionLitter.nitrogenCredited)}. Autres nutriments : non mesurés ici.</small>
    </p>:<p className={ui.litter} data-bed-companion-litter="unknown">Matière des compagnes non relevée. L’indice de biomasse ne mesure ni les résidus ni les nutriments restitués.</p>}
+   {bed.companionCuts&&<div className={ui.cutHistory} data-companion-cut-history>
+    <h3>Dernières coupes</h3>
+    {bed.companionCuts.history.length?<ol>{[...bed.companionCuts.history].reverse().map(cut=>{
+     const n=formatKqCutNitrogen(cut.nitrogenMilliPoints);
+     return <li key={cut.id}><strong>{KQ_BED_COMPANION_NAMES[cut.species]??"Compagne"}</strong>
+      <span>{cut.matterPoints} pts de matière · {cut.disposition==="outside"?"sortie du bac":"laissée sur place"}</span>
+      <small>N {cut.disposition==="outside"?"0 pt apporté":n===null?"non mesuré":`${n} pt(s) organique à recycler`}</small></li>;
+    })}</ol>:<p>Les prochaines coupes enregistrées apparaîtront ici. Les précédentes ne sont pas recalculées.</p>}
+    <small>La restitution est suivie pour l’ensemble du bac, pas attribuée artificiellement à une coupe.</small>
+   </div>}
   </details>
   {!plants.some(p=>p.id===pendingId)&&confirmation}
  </section>;

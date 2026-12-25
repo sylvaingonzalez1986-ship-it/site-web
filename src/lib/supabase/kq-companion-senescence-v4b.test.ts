@@ -156,6 +156,15 @@ it("retains already deposited material, removes the dead slot once, and explicit
  await db.exec("ALTER FUNCTION public.rpc_kq_medium(uuid,uuid,jsonb) RENAME TO kq_medium_before_reinforce;");
  await db.exec(source("20261223222000_kq_companion_disposition_v3"));
  await db.exec("CREATE FUNCTION public.rpc_kq_medium(uuid,uuid,jsonb) RETURNS jsonb LANGUAGE sql AS $$SELECT public.kq_medium_before_reinforce($1,$2,$3)$$;");
+ // Install the original companion snapshot under the same name it has in
+ // production after the fauna wrapper, with only the unrelated base stubbed.
+ await db.exec(`CREATE FUNCTION public.kq_living_bed_snapshot_before_companions(p_user uuid) RETURNS jsonb
+ LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('beds',coalesce(jsonb_object_agg(zone_id,jsonb_build_object('colonies',jsonb_build_object('habitat',jsonb_build_object('water',70)))),'{}'::jsonb)) FROM public.kq_living_beds WHERE user_id=p_user$$;`);
+ const snapshotSql=source("20261215173000_kq_bed_companions").match(/CREATE FUNCTION public\.kq_living_bed_snapshot\([\s\S]*?\$\$;/)?.[0];
+ if(!snapshotSql)throw Error("Missing companion snapshot");
+ await db.exec(snapshotSql.replace("public.kq_living_bed_snapshot(","public.kq_living_bed_snapshot_before_fauna_placement("));
+ await db.exec(source("20261225180000_kq_companion_cut_nutrient_reading"));
+
  await functions("20261223160200_kq_companion_growth_budget",["kq_bed_companion_nitrogen_checkpoint"]);
  await db.exec(`CREATE TRIGGER fixture_companion_nitrogen BEFORE UPDATE OF companion_state ON public.kq_living_beds
  FOR EACH ROW EXECUTE FUNCTION public.kq_bed_companion_nitrogen_checkpoint();`);
@@ -188,4 +197,29 @@ it("retains already deposited material, removes the dead slot once, and explicit
  expect(await command(key,remove)).toEqual(planted); // old receipt can't remove the replacement
  const proof=(await db.query<{n:number}>("SELECT count(*)::int n FROM public.kq_medium_receipts WHERE user_id=$1",[owner])).rows[0];
  expect(proof.n).toBe(2);
-},30000);
+
+ // The new reading is an observation of the existing funded book. It does
+ // not add anything to the balance, nor credit a kept clipping immediately.
+ const living={...initial(60,12,70,2400),fresh:0,
+   organicAccountV2:{purchased:3,returned:0,matured:0}};
+ const cutter=await create(living,true);
+ await db.query("INSERT INTO public.kq_equipment_wallets VALUES($1,20000,now())",[cutter]);
+ await db.query("INSERT INTO public.kq_warehouse_layouts VALUES($1,$2)",[cutter,{zones:[{id:"bac",active:true,width:1,height:1,optionCodes:["SIM-SUBSTRATE-01"]}]}]);
+ await db.query("INSERT INTO public.kq_bed_root_water_windows(user_id,zone_id,plant_id,phase,starts_at,ends_at,demand_per_day) VALUES($1,'bac',$2,1,now()-interval '1 day',now()+interval '1 day',1)",[cutter,plantId]);
+ const readCuts=async()=>(await db.query<{s:{previews:unknown[];history:unknown[]}}>("SELECT public.kq_living_bed_snapshot_before_fauna_placement($1)#>'{beds,bac,companionCuts}' s",[cutter])).rows[0].s;
+ const initialReading=await readCuts();
+ expect(initialReading).toMatchObject({previews:[{companionId:plantId,matterPoints:20,nitrogenMilliPoints:800}],history:[]});
+ expect(await readCuts()).toEqual(initialReading); // read-only projection
+ const cutKey=randomUUID(),cut={action:"bed-companion-prune",zoneId:"bac",expectedRevision:0,companionId:plantId,residueDisposition:"keep"};
+ const cutCommand=async(key:string,c:object)=>(await db.query<{s:{state:State;cash:number;revision:number}}>("SELECT public.rpc_kq_medium($1,$2,$3) s",[cutter,key,c])).rows[0].s;
+ const cutDone=await cutCommand(cutKey,cut);
+ expect(cutDone).toMatchObject({cash:20000,revision:1,state:{fresh:20,organicV2:{litterN:800,processedN:0}}});
+ expect(await cutCommand(cutKey,cut)).toEqual(cutDone);
+ const afterCut=await readCuts();
+ expect(afterCut).toMatchObject({previews:[{matterPoints:13,nitrogenMilliPoints:520}],history:[{id:cutKey,companionId:plantId,matterPoints:20,nitrogenMilliPoints:800,disposition:"keep"}]});
+ const exported=await cutCommand(randomUUID(),{...cut,expectedRevision:1,residueDisposition:"outside"});
+ expect(exported).toMatchObject({cash:20000,revision:2,state:{fresh:20,organicV2:{litterN:800},outsideCompanionN:520}});
+ expect((await readCuts()).history).toMatchObject([{id:cutKey,nitrogenMilliPoints:800},{matterPoints:13,nitrogenMilliPoints:0,disposition:"outside"}]);
+ expect((await db.query<{n:string}>("SELECT nitrogen_sealed::text n FROM public.kq_living_beds WHERE user_id=$1",[cutter])).rows[0].n).toBe("0");
+ expect((await db.query<{v:unknown}>("SELECT public.kq_companion_cut_reading($1,false) v",[living])).rows[0].v).toMatchObject({previews:[{nitrogenMilliPoints:null}],history:[]});
+},60000);

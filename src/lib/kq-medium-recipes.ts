@@ -3,7 +3,7 @@ import type {KqBedResources,ResourcePoints} from "./kq-bed-resources";
 import type {KqCultureCycle} from "./kanab-quest-culture-cycle";
 import type {KqBedIncidentNotice,KqBedPbiReading} from "./kq-bed-pbi-reading";
 import type {KqBedPlacement} from "./kq-bed-companions";
-import {isKqBedCompanionSpecies,type KqBedCompanion,type KqBedCompanionContainer,type KqBedCompanionOptions,type KqBedCompanionSpecies} from "./kq-bed-companions";
+import {isKqBedCompanionSpecies,type KqBedCompanion,type KqBedCompanionContainer,type KqBedCompanionOptions,type KqBedCompanionSpecies,type KqCompanionCutReading} from "./kq-bed-companions";
 import {KQ_MULCH_LABELS,isKqMulchMixParts,type KqMulchMix,type KqMulchMixPart,type KqMulchCode,type KqMulchOption,type KqMulchNutrients,type KqMulchOrigin,type KqMulchTopUp} from "./kq-bed-mulch";
 export const KQ_MEDIUM_ACCOUNT = "X-Kq-Medium-Account";
 export const KQ_MEDIUM_ROUTE = "/api/arena/placard/warehouse/medium";
@@ -92,6 +92,7 @@ const TOPDRESS_MATERIALS: ReadonlySet<string> = new Set(["kitchen-compost","gard
 export type KqLivingBed = { pbi?:KqBedPbiReading; incidentNotices?:KqBedIncidentNotice[]; area:number; volumeMl:number; revision:number; cycles:number; covered:boolean;
  resources?:KqBedResources;
  recyclingV3?:{pending:ResourcePoints;released:ResourcePoints;nextAt:string|null;awaiting:boolean};
+ companionCuts?:KqCompanionCutReading;
  companionMineralReading?:{at:string;plants:{id:string;taken:ResourcePoints}[]};
  cultureObservation?:KqBedCultureObservation;
  mulchTopUp?:KqMulchTopUp|null;

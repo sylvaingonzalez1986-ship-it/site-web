@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { KqGameState } from "@/lib/kanab-quest-game";
 import { startKqGame } from "@/lib/kanab-quest-game";
-import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
+import { createKqWarehouseStarter, getKqWarehouseQuote, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
 import { KqIncidentTreatment, KqReserveInputAction } from "./KqIncidentTreatment";
 
 function render(area: number, pending = false, inBed = true) {
@@ -59,6 +59,31 @@ describe("Intrants disponibles dans la réserve du bac", () => {
     const html = control("CARE-TERRALBA-EPSOM", "autre-bac");
     expect(html).toContain('disabled=""');
     expect(html).toContain("Aucune case cultivée");
+  });
+  it.each([5,10])("présente la zone complète de %i m² et le coût exact", area => {
+    const base=createKqWarehouseStarter();
+    const plan=getKqWarehouseQuote({...base,zones:[{...base.zones[0],width:5,height:area/5}]}).nextState;
+    const multi={...startKqGame(31,{warehouse:getKqWarehouseRunSnapshot(plan,0,"starter"),careInvestigations:true}),incidentVersion:1 as const};
+    const html=renderToStaticMarkup(createElement(KqReserveInputAction,{state:multi,zoneId:"starter",code:"CARE-TERRALBA-EPSOM",
+      reserve:{inventory:{"CARE-TERRALBA-EPSOM":area},prices:{},cashCents:0},disabled:false,onChoose(){}}));
+    expect(html).toContain(`Toute la zone · ${area} m²`);
+    expect(html).toContain(`${area} charges`);
+    expect(html).toMatch(/data-reserve-whole="CARE-TERRALBA-EPSOM"(?![^>]*disabled)[^>]*>/);
+    expect(html).toContain("Un carré · 1 m²");
+    const insufficient=renderToStaticMarkup(createElement(KqReserveInputAction,{state:multi,zoneId:"starter",code:"CARE-TERRALBA-EPSOM",
+      reserve:{inventory:{"CARE-TERRALBA-EPSOM":area-1},prices:{},cashCents:0},disabled:false,onChoose(){}}));
+    expect(insufficient).toContain("Stock insuffisant");
+    expect(insufficient).toMatch(/data-reserve-whole="CARE-TERRALBA-EPSOM"[^>]*disabled=""/);
+  });
+  it("ne transforme pas une sélection partielle en application sur toute la zone", () => {
+    const base=createKqWarehouseStarter();
+    const plan=getKqWarehouseQuote({...base,zones:[{...base.zones[0],width:5,height:1}]}).nextState;
+    const multi={...startKqGame(31,{warehouse:getKqWarehouseRunSnapshot(plan,0,"starter"),careInvestigations:true}),incidentVersion:1 as const};
+    multi.care!.applications.push({productCode:"CARE-TERRALBA-EPSOM",stageIndex:0,target:{zoneId:"starter",x:0,y:0}});
+    const html=renderToStaticMarkup(createElement(KqReserveInputAction,{state:multi,zoneId:"starter",code:"CARE-TERRALBA-EPSOM",
+      reserve:{inventory:{"CARE-TERRALBA-EPSOM":10},prices:{},cashCents:0},disabled:false,onChoose(){}}));
+    expect(html).toMatch(/data-reserve-whole="CARE-TERRALBA-EPSOM"[^>]*disabled=""/);
+    expect(html).toContain("1 case(s) indisponible(s)");
   });
   it("n'autorise pas de charge absente", () => {
     const html = control("CARE-TERRALBA-EPSOM", "starter", { ...inventory, "CARE-TERRALBA-EPSOM": 0 });

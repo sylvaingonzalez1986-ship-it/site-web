@@ -67,6 +67,18 @@ describe("care inventory and interventions endpoints", () => {
     expect((await intervene(request({ action: "basic", requestKey: "key", basicPriceCents: 500, target }), context)).status).toBe(400);
     expect(mocks.apply).toHaveBeenCalledTimes(1);
   });
+  it("binds a whole-zone quote to the session and rejects mixed scopes",async()=>{
+    const command={productCode:"CARE-TERRALBA-EPSOM",requestKey:"key",target:{zoneId:"serre",x:0,y:0},expectedInputCoverage:5};
+    expect((await intervene(request({...command,userId:"forged"}),context)).status).toBe(200);
+    expect(mocks.apply).toHaveBeenLastCalledWith({...command,userId:"session-owner",runId:"requested-run"});
+    expect((await administer(request({...command,userId:"forged"}),context)).status).toBe(200);
+    expect(mocks.apply).toHaveBeenLastCalledWith({...command,userId:"admin-owner",runId:"requested-run"});
+    for(const bad of [{expectedInputCoverage:1},{expectedInputCoverage:101},{expectedInputCoverage:2.5},{expectedInputCoverage:"5"},{target:undefined},{expectedPbiCoverage:5},{placement:{medium:"soil",x:0,y:0}},{confirmedFocus:true}]){
+      expect((await intervene(request({...command,...bad}),context)).status).toBe(400);
+      expect((await administer(request({...command,...bad}),context)).status).toBe(400);
+    }
+    expect(mocks.apply).toHaveBeenCalledTimes(2);
+  });
   it("rejects malformed payloads and quantities without coercing them", async () => {
     for (const body of [null, [], { ...purchase, quantity: "2" }, { ...purchase, requestKey: undefined }]) expect((await POST(request(body))).status).toBe(400);
     expect((await intervene(request({ action: "invented", requestKey: "key", productCode: "CARE-SEAWEED" }), context)).status).toBe(400);

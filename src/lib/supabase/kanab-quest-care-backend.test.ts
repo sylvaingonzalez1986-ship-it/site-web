@@ -73,6 +73,32 @@ describe("server-authoritative care transitions", () => {
         population: expect.objectContaining({ coverage: 2 }), origin: expect.objectContaining(zone.placement) })] })
     }));
   });
+  it("plans every cell of a whole-zone input atomically, on authoritative state", async()=>{
+    const base=createKqWarehouseStarter();
+    const plan=getKqWarehouseQuote({...base,zones:[{...base.zones[0],id:"bac",width:5,height:1}]}).nextState;
+    const state={...startKqGame(442,{warehouse:getKqWarehouseRunSnapshot(plan,0,"bac"),careInvestigations:true}),incidentVersion:1 as const,incidentSimulation:createKqIncidentState(9)};
+    mocks.maybeSingle.mockResolvedValue({data:{state,status:"active",updated_at:"revision"},error:null});
+    mocks.rpc.mockImplementation(async(name:string)=>({data:name==="rpc_kq_care_intervention_receipt"?null:{state,inputCoverage:5,replayed:false},error:null}));
+    const target={zoneId:"bac",x:0,y:0};
+    const command={...input,productCode:"CARE-TERRALBA-EPSOM",target,expectedInputCoverage:5};
+    await expect(applyKqPlayerCare({...command,expectedInputCoverage:4})).rejects.toThrow(/surface de la zone/);
+    await applyKqPlayerCare(command);
+    const [rpc,args]=mocks.rpc.mock.calls.at(-1)!;
+    expect(rpc).toBe("rpc_kq_apply_input_zone");
+    expect(args).toMatchObject({p_expected_coverage:5,p_request_key:requestKey,p_expected_updated_at:"revision"});
+    expect(args.p_steps.map((s:{target:unknown})=>s.target)).toEqual(Array.from({length:5},(_,x)=>({zoneId:"bac",x,y:0})));
+    expect(new Set(args.p_steps.map((s:{key:string})=>s.key)).size).toBe(5);
+    expect(args.p_steps[4].care.applications).toHaveLength(5);
+  });
+  it("binds a batch retry to the exact input scope", async()=>{
+    const saved={state:{phase:"complete"},inventory:[],replayed:true,inputCoverage:5};
+    mocks.rpc.mockResolvedValue({data:saved,error:null});
+    const command={...input,target:{zoneId:"bac",x:0,y:0},expectedInputCoverage:5};
+    expect(await applyKqPlayerCare(command)).toEqual(saved);
+    await expect(applyKqPlayerCare({...command,expectedInputCoverage:4})).rejects.toThrow(/autre intervention/);
+    await expect(applyKqPlayerCare({...command,expectedInputCoverage:undefined})).rejects.toThrow(/autre intervention/);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
   it("does not apply against a stale browser version", async () => {
     await expect(applyKqPlayerCare({ ...input, expectedUpdatedAt: "older" })).rejects.toThrow("La culture a évolué");
     expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["rpc_kq_care_intervention_receipt","rpc_kq_care_intervention_receipt"]);

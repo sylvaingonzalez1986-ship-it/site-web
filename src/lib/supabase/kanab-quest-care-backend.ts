@@ -1,4 +1,5 @@
 import "server-only";
+import {randomUUID} from "node:crypto";
 import {isKqBedPbiCode} from "@/lib/kq-pbi-cohort";
 import {isKqPbiPlacement,kqPbiMedium,kqPbiPlacementSector,type KqPbiPlacement} from "@/lib/kq-pbi-placement";
 import { publicKqIncidentRun } from "@/lib/kanab-quest-incident-run";
@@ -21,7 +22,7 @@ function assertId(value: string) {
 
 export type KqCareInventoryItem = { productCode: string; quantity: number; deliveryAt?: string; legacyQuantity?: number; areaQuantity?: number; zoneQuantities?: Record<string, number> };
 export type KqCareShopSnapshot = { cashCents: number; basicCarePriceCents?: number; areaM2?: number | null; pricingUnits?: number; runId?: string | null; inventory: KqCareInventoryItem[]; catalog: typeof KQ_CARE_PRODUCTS };
-export type KqCareInterventionResult = { pbiCoverage?: number | null; state: KqGameState; updatedAt: string; inventory: KqCareInventoryItem[]; cashCents: number; chargedCents: number; replayed: boolean };
+export type KqCareInterventionResult = { pbiCoverage?: number | null; inputCoverage?: number | null; state: KqGameState; updatedAt: string; inventory: KqCareInventoryItem[]; cashCents: number; chargedCents: number; replayed: boolean };
 
 function careError(operation: string, error: { message: string }): never {
   const messages: Record<string, string> = {
@@ -74,7 +75,7 @@ export async function purchaseKqCareProduct(input: { userId: string; productCode
 
 const targetPbi=(code:string|null,placement:KqPbiPlacement)=>!!code&&isKqBedPbiCode(code)&&kqPbiMedium(code)===placement.medium;
 export async function applyKqPlayerCare(input: {
-  confirmedFocus?: true; placement?:KqPbiPlacement; expectedPbiCoverage?:number;
+  confirmedFocus?: true; placement?:KqPbiPlacement; expectedPbiCoverage?:number; expectedInputCoverage?:number;
   userId: string; runId: string; productCode?: string; action?: "basic"; basicPriceCents?: number; target?: KqCareSector; requestKey: string; expectedUpdatedAt?: string;
 }): Promise<KqCareInterventionResult> {
   assertId(input.userId);
@@ -90,8 +91,13 @@ export async function applyKqPlayerCare(input: {
   const coverage=input.expectedPbiCoverage;
   if(coverage!==undefined&&(!input.placement||!Number.isSafeInteger(coverage)||coverage<2||coverage>1600))
     throw new Error("Surface de lâcher invalide.");
+  const inputCoverage=input.expectedInputCoverage;
+  if (inputCoverage!==undefined&&(!input.target||input.placement||coverage!==undefined||input.confirmedFocus||
+    !Number.isSafeInteger(inputCoverage)||inputCoverage<2||inputCoverage>100||
+    !productCode||getKqCareProduct(productCode)?.kind!=="input"))
+    throw new Error("Surface de soin invalide.");
   const verifyCoverage=(receipt:KqCareInterventionResult)=>{
-    if((receipt.pbiCoverage??1)!==(coverage??1))
+    if((receipt.pbiCoverage??1)!==(coverage??1)||(receipt.inputCoverage??1)!==(inputCoverage??1))
       careError("rpc_kq_care_intervention_receipt",{message:"kq_care_request_mismatch"});
   };
   const target = input.target && { zoneId: input.target.zoneId, x: input.target.x, y: input.target.y };
@@ -147,6 +153,35 @@ export async function applyKqPlayerCare(input: {
       const check=canApplyKqCareProduct(state,productCode,cell);
       if(!check.allowed)return replayOrReject(check.reason);
     }
+  }
+  if (inputCoverage!==undefined) {
+    const cells=getKqCareSectors(state).filter(cell=>cell.zoneId===target?.zoneId);
+    if (!target||!productCode||state.incidentVersion!==1||!state.incidentSimulation||state.campaign||
+       cells.length!==inputCoverage||!sameKqCareSector(target,cells[0]))
+      return replayOrReject("La surface de la zone a changé. Vérifie le nombre de charges.");
+    // Compute the exact sequence of ordinary single-cell interventions on the
+    // authoritative save. The database commits the whole sequence or none of it.
+    let next=state;
+    const steps=[];
+    for (const [index,cell] of cells.entries()) {
+      const check=canApplyKqCareProduct(next,productCode,cell);
+      if(!check.allowed)return replayOrReject(check.reason);
+      const key=index===0?input.requestKey:randomUUID();
+      const simulation=kqQueueRunCare(next,productCode,key,cell);
+      if(!simulation||simulation===next.incidentSimulation)return replayOrReject("Suivi de la zone indisponible. Aucun soin enregistré.");
+      const applied=applyKqCareProduct(next,productCode,cell);
+      steps.push({key, target:cell, care:applied.care, simulation});
+      next={...applied,incidentSimulation:simulation};
+    }
+    const result=await supabase.rpc("rpc_kq_apply_input_zone",{
+      p_user_id:input.userId,p_run_id:input.runId,p_product_code:productCode,
+      p_request_key:input.requestKey,p_expected_updated_at:run.data.updated_at,
+      p_target:target,p_expected_coverage:inputCoverage,p_steps:steps,
+    });
+    if(result.error)careError("rpc_kq_apply_input_zone",result.error);
+    const stored=result.data as KqCareInterventionResult;
+    verifyCoverage(stored);
+    return {...stored,state:publicKqIncidentRun(stored.state)};
   }
   if (!target && productCode && getKqCareSectors(state).length) {
     careError("rpc_kq_apply_care", { message: "kq_care_invalid_target" });
