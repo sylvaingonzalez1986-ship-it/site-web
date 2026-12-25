@@ -9,7 +9,7 @@
 .litImage { filter: brightness(1.12) saturate(1.12); }
 .silhouette { fill: #ffe6a51c; stroke: #fff0b9; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 3px #ffe385) drop-shadow(0 0 7px #ffd76c99); }
 /* Only the traced object and its label accept input, never their bounding box. */
-.place { position: absolute; z-index: 2; padding: 0; border: 0; overflow: visible; background: transparent; color: #173f30; text-decoration: none; pointer-events: none; -webkit-tap-highlight-color: transparent; }
+.place { position: absolute; z-index: 2; padding: 0; border: 0; border-image: none; box-shadow: none; overflow: visible; background: transparent; color: #173f30; text-decoration: none; pointer-events: none; -webkit-tap-highlight-color: transparent; }
 .hitArea { position: absolute; inset: 0; display: block; clip-path: var(--silhouette); cursor: pointer; pointer-events: auto; }
 .label { --label-offset-y: -50%; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); position: absolute; z-index: 1; left: var(--label-x); top: var(--label-y); transform: translate(-50%, var(--label-offset-y)); display: inline-flex; justify-content: center; align-items: center; gap: 7px; width: max-content; max-width: max(100%, 112px); min-width: 44px; min-height: 48px; padding: 12px 16px; border: 2px solid transparent; border-radius: 0; background: transparent; color: #172923; box-shadow: none; border-image: var(--game-control-art) 40 fill / var(--game-control-edge, 14px) / 0 stretch; text-align: left; cursor: pointer; pointer-events: auto; transition: transform 160ms ease; }
 .place[data-arena-activity="carnet"] .label { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); max-width: none; }

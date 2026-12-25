@@ -19,6 +19,7 @@ const emptyDecor = [[20, 30], [600, 200], [1450, 950], [480, 395]];
 const modules = {
   entry: `import React from 'react';import {createRoot} from 'react-dom/client';
     import '/src/app/globals.css';
+    import '/src/components/placard/kq-estran.css';
     import {ContestArenaHub} from '/src/components/contest/ContestArenaHub';
     const params=new URLSearchParams(location.search);
     window.auditActions=[];
@@ -116,7 +117,10 @@ try {
         groundInBox: ground.point.x > rect.left && ground.point.x < rect.right && ground.point.y > rect.top && ground.point.y < rect.bottom,
         vertices: document.querySelector(`[data-arena-silhouette="${id}"]`).points.numberOfItems,
         pointerEvents: getComputedStyle(element).pointerEvents, clipPath: getComputedStyle(hit).clipPath,
-        beforeContent: getComputedStyle(element, '::before').content };
+        beforeContent: getComputedStyle(element, '::before').content,
+        borderImage: getComputedStyle(element).borderImageSource, background: getComputedStyle(element).backgroundColor,
+        labelColor: getComputedStyle(element.querySelector('[data-arena-label] strong')).color,
+        labelBackground: getComputedStyle(element.querySelector('[data-arena-label]')).backgroundColor };
     });
     return { places, image: { width: bounds.width, height: bounds.height, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight },
       svgAligned: ['left', 'top', 'width', 'height'].every(key => Math.abs(bounds[key] - svgBounds[key]) < .1),
@@ -131,6 +135,12 @@ try {
     await visit();
     assert.match(await page.$eval('[data-arena-release="beta"]', node => node.textContent), /Kanab Quest est en bêta/);
     const measured = await inspect();
+    await screenshot(`precheck-${width}`);
+    for (const place of measured.places) {
+      assert.equal(place.borderImage, 'none', `${width}: ${place.id} cannot receive palette button artwork on the object`);
+      assert.equal(place.background, 'rgba(0, 0, 0, 0)', `${width}: ${place.id} stays transparent`);
+      assert.notEqual(place.labelColor, place.labelBackground, `${width}: ${place.id} keeps readable label ink`);
+    }
     assert.equal(measured.overflow, false, `${width}: no page overflow`);
     assert.equal(measured.svgAligned, true, `${width}: SVG contours aligned with artwork`);
     assert.deepEqual([measured.image.naturalWidth, measured.image.naturalHeight], [1536, 1024]);
@@ -213,7 +223,7 @@ try {
   }
   assert.deepEqual(await page.evaluate(() => window.auditActions), [], 'Locked activities never navigate');
   assert.deepEqual(errors, []); assert.deepEqual(blockedRequests, []);
-  const report = { passed: true, createdAt: new Date().toISOString(), scope: 'Actual ContestArenaHub and ArenaWorldMap and ArenaHome/ArenaRetro styles; only Next infrastructure and destination side effects stubbed. No API calls.', results, maintenanceNotice: true, lockedActivities: true, screenshots, errors, blockedRequests };
+  const report = { passed: true, createdAt: new Date().toISOString(), scope: 'Actual ContestArenaHub and ArenaWorldMap and ArenaHome/ArenaRetro styles, including layout-level Estran palette; only Next infrastructure and destination side effects stubbed. No API calls.', results, maintenanceNotice: true, lockedActivities: true, screenshots, errors, blockedRequests };
   await writeFile(resolve(output, 'report.json'), JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify({ passed: true, widths: results.map(result => result.width), screenshots: screenshots.length, output }, null, 2));
 } catch (error) {

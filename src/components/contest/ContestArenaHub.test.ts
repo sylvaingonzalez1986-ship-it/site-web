@@ -71,6 +71,8 @@ describe("Arena home", () => {
     expect(html.match(/data-arena-activity=/g)).toHaveLength(3);
     expect(html).not.toContain("data-arena-profile-trigger");
     expect(html).toContain("data-arena-map");
+    expect(html).toContain("data-arena-scene-links");
+    expect(html).not.toContain('data-kq-palette="choices"');
     expect(html).toContain('id="arena-map-viewport"');
     expect(html).toMatch(/<button[^>]*data-arena-map-zoom[^>]*aria-pressed="false"/);
     expect(html).not.toContain("data-inline-account");

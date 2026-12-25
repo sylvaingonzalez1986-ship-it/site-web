@@ -72,7 +72,8 @@ export function ArenaWorldMap({ activitiesLocked, notebookOpen, gameOpen = true,
             </g>;
           })}
         </svg>
-        <nav data-kq-palette="choices" aria-label="Choisir une activité">
+        {/* Illustration hotspots are not palette buttons; only their small labels carry a control face. */}
+        <nav data-arena-scene-links aria-label="Choisir une activité">
           {ARENA_LOBBY_MODE_ORDER.map(id => {
             const { Icon } = PLACES[id];
             const locked = !isAvailable(id);
