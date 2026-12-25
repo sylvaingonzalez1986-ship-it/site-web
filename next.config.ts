@@ -63,6 +63,16 @@ const nextConfig: NextConfig = {
         // inside the championship. Keep DENY everywhere else, including the
         // championship itself; only its exact, immutable child may be framed
         // by the same origin. The child's own CSP and nonce handshake remain.
+        source: "/kanab-quest/arene-v9/defis-32f4ff92e95f.html",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      },
+      {
+        // An already-loaded V16 parent can still open its former child after
+        // a deployment. Preserve the same-origin permission only for this
+        // previously deployed immutable file; unrelated children stay DENY.
         source: "/kanab-quest/arene-v9/defis-a08f6a7f908d.html",
         headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },

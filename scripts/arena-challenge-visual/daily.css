@@ -1,0 +1,139 @@
+/* The daily exercise uses the approved Arena table, original cards and
+   the same gold / slate / apricot colour vocabulary. */
+main[data-solo-view=daily],main[data-solo-view=missions]{justify-content:flex-start;gap:8px;max-width:640px;padding-top:8px}
+main[data-solo-view=daily] header h1,main[data-solo-view=missions] header h1{font-size:clamp(23px,6.6vw,32px)}
+main[data-solo-view=daily] #count,main[data-solo-view=missions] #count{font-size:.84em;max-width:114px;line-height:1.04;text-align:right}
+main[data-solo-view=daily] #count .medal,main[data-solo-view=missions] #count .medal{width:26px}
+#navigation130 button{min-height:44px;background:#284657;color:#fff4d7;border:2px solid #142e35;box-shadow:inset 0 1px #fff3,0 2px #031918}
+#navigation130 #tab130-guide{background:#25475c}
+#navigation130 #tab130-missions{background:#f0b887;color:#16332d}
+#navigation130 button[aria-pressed=true]{background:#ffcb60;color:#082b24;border-color:#191e16;box-shadow:inset 0 2px #fff8,0 2px #af6b24}
+#scope130{font-size:11px;font-weight:600;letter-spacing:0;margin:0;line-height:1.15}
+#medal130:empty{display:none}
+#daily130{gap:7px;min-width:0}
+.dailyBanner130{padding:9px 10px 10px;background:linear-gradient(145deg,#164a40,#082c2a);border:1px solid #e8ca85}
+.dailyBanner130 small{font-size:10px;letter-spacing:.04em}
+.dailyBanner130 h2{margin:2px 0 6px;font-size:clamp(21px,5.7vw,27px);line-height:1.04}
+.goalRail130{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.goalRail130[data-single=true]{grid-template-columns:1fr}
+.goalChip130{display:flex;align-items:center;gap:7px;min-height:44px;padding:5px 7px;background:#133e36;border:1px solid #79a28b;color:#fff4d4;line-height:1.08;min-width:0}
+.goalChip130 svg{width:28px;height:28px;flex:none;color:#ffd675}
+.goalChip130 span{min-width:0;overflow-wrap:anywhere}
+.goalChip130 strong{display:block;font-size:15px}
+.goalChip130 small{font-size:11px;color:#c5ded1;letter-spacing:0}
+.goalChip130[data-met=true]{border-color:#a2e3b7;background:#1f5a43}
+.goalChip130[data-met=false]{border-color:#e4a77d;background:#533e31}
+.dailyWon130{display:flex;gap:6px;align-items:center;color:#a6eccc;font-size:13px;font-weight:800;margin-top:5px}
+.dailyWon130 .medal{width:18px}
+.turnHead130{display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:8px;font-weight:800}
+.turnHead130 span{color:#ffd675;white-space:nowrap}
+.tray130{gap:11px;min-height:60px;padding:0}
+.dieButton130{min-width:56px;min-height:52px;padding:3px;touch-action:none;transition:background .15s,transform .15s}
+.dieButton130:disabled{opacity:.22}
+.dieButton130[aria-pressed=true]{border-color:#ffeab2;background:#796035;box-shadow:0 2px 0 #120e0b}
+.board130{gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.board130 button{background:linear-gradient(#1a5d50,#0c3937);border:1px solid #7fa595;border-radius:4px;min-height:88px;padding:4px 2px;touch-action:none;position:relative}
+.board130[data-picking=true] button:not([data-filled=true]){border-style:dashed;border-color:#ffd675}
+.board130 .slot{width:calc(var(--sz) + 2px);height:calc(var(--sz) + 2px);max-width:100%;margin:0 auto}
+.board130 .axis{font-size:clamp(10px,2.7vw,13px);line-height:1.1;margin-top:4px;letter-spacing:-.02em}
+.board130 .delta130{display:block;min-height:14px;font-size:10px;color:#a8eac8;line-height:1.1;margin-top:2px}
+.board130 .delta130:empty{visibility:hidden}
+.board130 button[data-target=true]{border:2px solid #f6c361}
+.dailyMaterials130{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+.material130{min-width:0;display:grid;grid-template-columns:56px minmax(0,1fr);align-content:start;gap:5px;padding:6px;background:#123e36;border:1px solid #d5be85;color:#fff4dc;text-align:left;line-height:1.12}
+.material130 img{width:56px;height:80px;object-fit:contain;display:block;filter:drop-shadow(0 3px 4px #0007)}
+.material130 .matCopy130{min-width:0;overflow-wrap:anywhere;align-self:center}
+.material130 small{display:block;font-size:10px;letter-spacing:.02em;color:#e0c58f;margin-bottom:3px}
+.material130 strong{display:block;font-size:14px;line-height:1.02}
+.material130 .matEffect130{grid-column:1/-1;font-size:12px;line-height:1.2;color:#fff1ce;min-height:2.4em}
+.material130 button{grid-column:1/-1;min-height:44px;background:#275163;color:#fff3dc;border:1px solid #9db8b5;padding:4px;font-size:13px;line-height:1.1;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px)}
+.material130 button[aria-pressed=true]{background:#ffd06a;color:#12372a;border-color:#ffe9a8}
+.material130 button:disabled{opacity:.72;background:#2e4943;color:#e2d9bf;border-color:#829384}
+.material130[data-active=true]{border-color:#fed56c;box-shadow:inset 0 0 0 1px #f7ce66}
+.powerChoices130{grid-column:1/-1;display:grid;gap:4px}
+.powerChoices130 .extra130{display:flex;align-items:center;gap:4px;text-align:left}
+.powerChoices130 .extra130 img{width:23px;height:34px}
+.preview130{padding:6px 8px;font-size:12px;line-height:1.15;color:#d4e6d9;border:1px solid #6f9c86;background:#082c2a}
+.preview130 strong{color:#ffd675}
+#dailyFeedback130:empty{display:none}
+#dailyFeedback130{margin:0;min-height:0;font-size:13px;line-height:1.15}
+.outcome130{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #f1cf80;background:#174839}
+.outcome130[data-won=false]{background:#553c32}
+.outcome130 .medal{max-width:42px;width:42px}
+.outcome130 strong{font-size:16px;display:block}
+.outcome130 small{display:block;font-size:12px;letter-spacing:0;color:#ffefcf}
+.dailyAction130{position:sticky;bottom:0;z-index:3;display:grid;gap:4px;padding:5px 0 3px;background:linear-gradient(transparent,#082d28 13%);margin-top:0}
+.dailyAction130 .cta{min-height:46px;color:#173124;border-radius:0;background:#fbc75d;box-shadow:inset 0 2px #ffedb4,0 3px #8e5623;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.dailyAction130 .cta:disabled{background:#355852;color:#d5dfd3;box-shadow:none}
+.dailyTools130{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.dailyTools130 button{min-height:44px;border:1px solid #638477;background:#213e4e;color:#fff1cf;font-size:13px}
+.dailyTools130 button[aria-pressed=true]{background:#f3c26b;color:#20392e}
+#missions130{gap:8px}
+#missions130 .missionTile130{display:grid;grid-template-columns:40px 1fr;gap:7px;padding:8px}
+.missionTile130 .medal{width:34px;align-self:center}
+.missionTile130 h3{line-height:1.08;font-size:17px}
+.missionTile130 p{font-size:13px;margin:2px 0}
+.missionTile130 progress{height:11px}
+.masteryGrid130{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.masteryCard130{display:flex;align-items:center;gap:6px;padding:5px;border:1px solid #78a38d;min-width:0}
+.masteryCard130 img{width:43px;height:62px;object-fit:contain}
+.masteryCard130 p{min-width:0;overflow-wrap:anywhere;font-size:12px}
+@media(min-width:560px){.dailyMaterials130 .material130{grid-template-columns:65px 1fr}.material130 img{width:65px;height:88px}.dailyMaterials130 .matEffect130{min-height:0}}
+@media(max-width:360px){.material130{grid-template-columns:49px minmax(0,1fr);gap:4px}.material130 img{width:49px;height:72px}.material130 strong{font-size:13px}.material130 .matEffect130{font-size:11px}.goalChip130 strong{font-size:13px}.board130 button{min-height:82px}}
+@media(prefers-reduced-motion:reduce){.dailyAction130 button,.dieButton130,.board130 button,.material130 button{transition:none!important}}
+
+.material130{grid-template-columns:74px minmax(0,1fr)}
+.material130 button.artPreview130{grid-column:1;align-self:start;min-height:44px;background:transparent;clip-path:none;border:0;padding:0;box-shadow:none}
+.material130 .artPreview130 img{width:74px;height:103px;object-fit:contain}
+.material130 button.artPreview130:focus-visible{outline:2px solid #fff4d7}
+@media(max-width:360px){.material130{grid-template-columns:60px minmax(0,1fr)}.material130 .artPreview130 img{width:60px;height:86px}}
+@media(max-height:560px){.material130 .artPreview130 img{height:83px}.dailyAction130{bottom:0}}
+/* Approved beveled plates, not an imitation of the previous flat buttons. */
+#navigation130 button,.material130 button:not(.artPreview130),.dailyAction130 .cta,.dailyTools130 button,#missions130 .cta{
+ --solo-control:var(--solo-teal);background:transparent;clip-path:none;border:2px solid transparent;
+ border-image:var(--solo-control) 40 fill / 12px / 0 stretch;box-shadow:none;padding:7px 10px 9px;border-radius:0
+}
+#navigation130 #tab130-guide,.dailyTools130 #hint130,.material130 button:not(.artPreview130){--solo-control:var(--solo-blue);color:#fff3dc}
+#navigation130 #tab130-missions,.dailyTools130 #retry130{--solo-control:var(--solo-apricot);color:#16332d}
+#navigation130 button[aria-pressed=true],.material130 button[aria-pressed=true],.dailyTools130 button[aria-pressed=true],.dailyAction130 .cta,#missions130 .cta{
+ --solo-control:var(--solo-gold);color:#193729;background:transparent
+}
+#navigation130 button[aria-pressed=true],.material130 button[aria-pressed=true],.dailyTools130 button[aria-pressed=true]{border:2px solid transparent;border-image:var(--solo-control) 40 fill / 12px / 0 stretch;box-shadow:none}
+.material130 button:disabled,.dailyAction130 .cta:disabled,#missions130 .cta:disabled{--solo-control:var(--solo-sage);color:#173b32;background:transparent;opacity:.72}
+.outcome130{margin:0;min-height:44px}
+.outcome130 small{line-height:1.15}
+.board130 button:nth-child(1){background:linear-gradient(#1b5360,#10353f)}
+.board130 button:nth-child(2){background:linear-gradient(#57465e,#302f49)}
+.board130 button:nth-child(3){background:linear-gradient(#64512e,#403621)}
+.board130 button:nth-child(4){background:linear-gradient(#70523e,#493a31)}
+/* In shorter Safari viewports a sticky pair of controls covered the card
+   actions. Use the full scroll area instead; no action is masked. */
+@media(max-height:620px){
+ main[data-solo-view=daily]{gap:5px}
+ #daily130{gap:5px}
+ .dailyAction130{position:static;background:none}
+ .dailyBanner130{padding:7px}
+ .dailyBanner130 h2{font-size:clamp(18px,5vw,24px)}
+ .goalChip130{min-height:36px;padding:4px}
+ .goalChip130 svg{width:24px;height:24px}
+ .goalChip130 small{font-size:10px}
+ .tray130{min-height:47px}
+ .dieButton130{min-height:44px}
+ .board130 button{min-height:70px;padding:3px 1px}
+ .board130 .axis{margin-top:3px}
+ .material130{grid-template-columns:52px minmax(0,1fr)}
+ .material130 .artPreview130 img{width:52px;height:73px}
+ .material130 .matEffect130{font-size:12px;min-height:0}
+}
+@media(min-width:650px) and (max-height:620px){
+ main[data-solo-view=daily]{max-width:760px}
+ #daily130{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .dailyBanner130{grid-column:1;grid-row:1}
+ .dailyMaterials130{grid-column:1;grid-row:2/4}
+ .turnHead130{grid-column:2;grid-row:1;align-self:start}
+ .tray130{grid-column:2;grid-row:2}
+ .board130{grid-column:2;grid-row:3}
+ .outcome130,.preview130,#dailyFeedback130,.dailyAction130{grid-column:1/-1}
+}
+
+.outcome130{position:relative;overflow:hidden}.outcome130 .dailyBurst130{inset:50% auto auto 24px}.outcome130 .dailyBurst130 i{width:4px;height:7px}.outcome130>div{position:relative;z-index:6}
