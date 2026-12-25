@@ -9,12 +9,12 @@
 }
 .panel .product button:is([data-warehouse-buy-pack],[data-bed-inoculate]),.panel .product>div>button{
  justify-self:start;padding:.42rem .85rem .54rem;
- --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  border:1px solid transparent;
  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,13px) / 0 stretch;
 }
 .panel .product button:is([data-bed-inoculate],[data-warehouse-buy-pack]):enabled{
- --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));color:var(--kq-ink,#162f27)
+ --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));color:var(--kq-ink,#162f27)
 }
 
 .panel{
@@ -32,7 +32,7 @@
 }
 .panel .nav{grid-template-columns:auto 1fr;gap:12px;align-items:center}
 .panel.panel :is(.tabs,.nav) button,.panel.panel .flow,.panel.panel [data-nutrition-calculation],.panel.panel .reading>button,.panel.panel button[data-nutrition-next]:not(.grid button){
- --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  min-height:clamp(44px,7.2dvh,52px);min-width:0;
  display:flex;justify-content:center;align-items:center;gap:4px;
  border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
@@ -43,7 +43,7 @@
 .panel.panel .tabs button{padding-inline:1px;overflow-wrap:anywhere;letter-spacing:-.02em}
 .panel.panel .nav button{padding-inline:12px}
 .panel.panel .tabs button[aria-pressed=true]:enabled{
- --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));color:var(--pine)
+ --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));color:var(--pine)
 }
 .panel button{touch-action:manipulation;cursor:pointer}
 .panel button:disabled{cursor:default}
@@ -90,7 +90,7 @@
 }
 .panel.panel .grid>button[type=button]{
  --sample-size:clamp(38px,12vw,58px);
- --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;
  border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--edge) / 0 stretch;
@@ -108,7 +108,7 @@
 }
 .panel .grid .sample[data-swatch]{border-radius:50%;mask-image:radial-gradient(closest-side,#000 75%,transparent 100%)}
 .panel.panel .grid button[data-nutrition-next]:enabled{
- --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));color:#143328
+ --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));color:#143328
 }
 .panel .grid button[data-nutrition-next]:enabled small{color:#473315}
 .panel.panel .flow{width:100%;font-size:1em}
@@ -186,3 +186,24 @@
  .panel[data-nutrition-page=menu] .forecast strong{font-size:14px}
  .panel[data-nutrition-page=menu] [data-forecast-stage]{display:none}
 }
+/* A short viewport scrolls the reading rather than shrinking the text. */
+.panel{font-size:1rem}
+.panel .tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))}
+.panel.panel .tabs button{font-size:1rem;min-height:var(--kq-touch-min,44px);white-space:normal}
+.panel.panel [data-bed-nutrition-ledger] [data-nutrient-select][data-element]{flex:1 1 4.5rem;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.panel [data-mineral-name]{font-size:.875rem;overflow-wrap:anywhere;max-width:100%}
+.panel .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr))}
+.panel.panel .grid>button[type=button]{font-size:1rem;min-height:var(--kq-touch-min,44px)}
+.panel .grid>button small{font-size:.9em}
+.panel .grid>button[data-product=compost]>span{font-size:inherit}
+.panel .summary>div{min-width:0;overflow-wrap:anywhere}
+/* At large text or a low viewport, let the tab strip reflow and scroll with
+   the reading. A sticky four-line strip must not take over the panel. */
+.panel .tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,4.5rem),1fr))}
+@media (max-height:590px){.panel .tabs,.panel .nav{position:relative;top:auto}}
+/* The actual reading and available actions stay together, even when there
+   are only a few actions on a tall screen. Do not distribute empty space
+   between individual actions like invisible cards. */
+.panel .content{justify-content:flex-start}
+.panel [data-bed-nutrition-ledger][data-mode=menu]{justify-content:flex-start;flex:0 0 auto}
+.panel .grid{flex:0 0 auto;align-content:start}

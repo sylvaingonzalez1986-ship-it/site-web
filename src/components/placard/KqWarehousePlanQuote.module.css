@@ -8,7 +8,7 @@
   color: #172923;
   font-size: 14px;
   line-height: 1.5;
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;

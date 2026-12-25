@@ -266,6 +266,13 @@ export function KqDryerAirPlan({ state, actions, failed, installedState = state,
       </svg>;
     }}
     </KqPostHarvestViewport>
+    {confirmation && <div className={styles.dryerFanConfirm}>
+      {confirmation.error && <p role="alert">{confirmation.error}</p>}
+      <button type="button" className={styles.primary} data-dryer-object-save disabled={confirmation.disabled || confirmation.pending} onClick={confirmation.onSave}>
+        {confirmation.pending ? "Enregistrement…" : confirmation.uncertain ? "Vérifier l’enregistrement" : "Enregistrer · 0 €"}
+      </button>
+      {!confirmation.uncertain && <button type="button" className={styles.secondary} disabled={confirmation.pending} onClick={() => { confirmation.onCancel(); focusObject(lastMoved); }}>Annuler</button>}
+    </div>}
     <div className={ui.note}>
       {kind==="storage" && !!onMove && fixtures.length > 0 && <>
         <span>{moveMode ? "Mode déplacement" : "Touche un poste."}</span>
@@ -307,13 +314,6 @@ export function KqDryerAirPlan({ state, actions, failed, installedState = state,
     </div>
     {inspected && storageView && <KqStorageCellDetails sectionRef={storageSheet} cell={inspected} identities={lotIdentities} known={storageView.hasInventory}
       incomplete={storageView.unknownLots || storageView.unmappedUnits > 0} onOpenLot={onOpenStorageLot ? id => onOpenStorageLot(id, inspected.id) : undefined} />}
-    {confirmation && <div className={styles.dryerFanConfirm}>
-      {confirmation.error && <p role="alert">{confirmation.error}</p>}
-      <button type="button" className={styles.primary} data-dryer-object-save disabled={confirmation.disabled || confirmation.pending} onClick={confirmation.onSave}>
-        {confirmation.pending ? "Enregistrement…" : confirmation.uncertain ? "Vérifier l’enregistrement" : "Enregistrer · 0 €"}
-      </button>
-      {!confirmation.uncertain && <button type="button" className={styles.secondary} disabled={confirmation.pending} onClick={() => { confirmation.onCancel(); focusObject(lastMoved); }}>Annuler</button>}
-    </div>}
     {actions}
     {shared && <section className={styles.dryerRoomForecast} aria-label="Prévision de la pièce" data-dryer-room-forecast>
       <KqDryerHumidityPlot humidity={shared.humidity} title="Humidité de la pièce" />

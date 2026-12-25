@@ -1,0 +1,5 @@
+/* Global mobile: keep the table menu inside the reading width at enlarged text. */
+.table.play7.kqTable16>header.stage{flex-wrap:wrap!important;min-width:0;max-width:100%}
+.table.play7.kqTable16>header.stage>div{flex:1 1 0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.table.play7.kqTable16>header.stage h1{overflow-wrap:anywhere!important;min-width:0}
+.table.play7.kqTable16>header.stage>button{flex:0 0 auto;max-width:100%}

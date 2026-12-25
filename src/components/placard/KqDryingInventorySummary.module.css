@@ -28,4 +28,4 @@
 .numbers small { display: block; }
 .numbers small, .lotWeights dt, .capacity small { font-size: .78rem; }
 .capacity p, .detail p { margin: .25rem 0; }
-.detail summary { cursor: pointer; min-block-size: 2rem; }
+.detail summary { cursor: pointer; min-block-size: var(--kq-touch-min, 44px); align-content:center; }

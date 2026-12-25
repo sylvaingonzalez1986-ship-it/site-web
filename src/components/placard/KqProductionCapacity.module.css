@@ -1,12 +1,12 @@
 .capacity {
   margin: 0 16px 12px;
   color: #172923;
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
 .entry {
   display: flex;
@@ -30,7 +30,7 @@
 .capacity[open] > .entry { border-bottom: 2px solid #172923; border-radius: var(--game-panel-radius, 2px); }
 .entry:focus-visible, .quote summary:focus-visible { outline: 2px solid #172923; outline-offset: 3px; border-radius: 12px; }
 .content { padding: 12px; }
-.project { display: grid; grid-template-columns: minmax(180px, .85fr) minmax(0, 1fr); overflow: hidden; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.project { display: grid; grid-template-columns: minmax(180px, .85fr) minmax(0, 1fr); overflow: hidden; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .plan {
   display: flex;
   flex-direction: column;
@@ -80,10 +80,10 @@
 .price { flex: 1; }
 .price > small { display: block; margin-bottom: 4px; font-size: 12px; color: #172923; }
 .price > strong { font-size: 20px; line-height: 1.2; color: #172923; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.purchase button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 13px; border-radius: 0; font-size: 12px; font-weight: 750; line-height: 1.35; color: #172923; border: var(--game-control-border-width, 2px) solid #172923; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.purchase button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 13px; border-radius: 0; font-size: 12px; font-weight: 750; line-height: 1.35; color: #172923; border: var(--game-control-border-width, 2px) solid #172923; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .purchase button > svg { flex-shrink: 0; }
 .purchase button:hover:not(:disabled) {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   background: transparent;
   border-color: transparent;
   color: #172923; }
@@ -94,7 +94,7 @@
 .notice { display: flex; align-items: start; gap: 6px; margin: 10px 0 0; color: #172923; font-size: 12px; line-height: 1.5; }
 .notice svg { flex-shrink: 0; margin-top: 2px; }
 .error { margin: 10px 0 0; color: #8c3d28; font-size: 12px; line-height: 1.5; }
-.error button { padding: 4px 10px; margin-left: 7px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #8c3d28; font-size: 12px; min-height: 44px; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.error button { padding: 4px 10px; margin-left: 7px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #8c3d28; font-size: 12px; min-height: 44px; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .spinner { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 1100px) and (min-width: 900px) {

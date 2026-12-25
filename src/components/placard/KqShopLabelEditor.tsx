@@ -87,12 +87,18 @@ export function KqShopLabelEditor({ initial, album, material, grams, variety, on
         const pan = Math.round(vv?.offsetTop ?? 0);
         const useFallback = focused && heightBeforeFocus - height < 90 && window.matchMedia("(pointer: coarse)").matches;
         node.dataset.ink = focused ? "active" : "";
-        node.style.setProperty("--label-viewport-height", `${useFallback ? Math.min(height, Math.max(184, Math.round(height * .53))) : height}px`);
+        const effectiveHeight = useFallback ? Math.min(height, Math.max(184, Math.round(height * .53))) : height;
+        node.style.setProperty("--label-viewport-height", `${effectiveHeight}px`);
         node.style.setProperty("--label-viewport-width", `${width}px`);
         node.style.setProperty("--label-viewport-top", `${pan}px`);
         node.style.setProperty("--label-viewport-left", `${Math.round(vv?.offsetLeft ?? 0)}px`);
+        // When zoom or the on-screen keyboard leaves no room between header
+        // and footer, use one continuous scroll instead of clipping the editor.
+        const header = node.querySelector("header"), footer = node.querySelector("footer");
+        const stacked = effectiveHeight < (header?.getBoundingClientRect().height ?? 0) + (footer?.getBoundingClientRect().height ?? 0) + 145;
+        node.dataset.inkFlow = stacked ? "true" : "false";
         if (reveal && focused) {
-          const scroller = node.querySelector<HTMLElement>("[data-ink-scroll]");
+          const scroller = stacked ? node : node.querySelector<HTMLElement>("[data-ink-scroll]");
           const row = active.closest<HTMLElement>("[data-ink-row]");
           if (scroller && row) {
             const pane = scroller.getBoundingClientRect();

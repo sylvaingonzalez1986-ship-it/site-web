@@ -1,5 +1,5 @@
 .status,.history { min-width: 0; color: #172923; font-size: .8125rem; line-height: 1.55; }
-.status { padding: 20px; --game-panel-art: var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
+.status { padding: 20px; --game-panel-art: var(--game-panel-paper,url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
 .status :where(button,summary):focus-visible,.history :where(summary,[tabindex]):focus-visible { outline: 3px solid #b47d12; outline-offset: 4px; }
 .heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .heading > div { min-width: 0; }
@@ -24,8 +24,8 @@
 .followers small { grid-column: 1 / -1; font-size: .75rem; color: #425b50; }
 .status .warning { margin: 16px 0 0; padding-left: 12px; border-left: 4px solid #b47d12; color: #172923; font-size: .8125rem; }
 .status .unavailable { margin: 0; font-size: .8125rem; }
-.status .action { display: inline-flex; justify-content: center; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; padding: 10px 15px; font: inherit; font-weight: 700; color: #172923; cursor: pointer; --game-control-art: var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")); border: var(--game-control-border-width,2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
-.status .action:hover { --game-control-art: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
+.status .action { display: inline-flex; justify-content: center; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; padding: 10px 15px; font: inherit; font-weight: 700; color: #172923; cursor: pointer; --game-control-art: var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); border: var(--game-control-border-width,2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
+.status .action:hover { --game-control-art: var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
 .action svg { flex-shrink: 0; }
 .details { margin-top: 16px; border-top: 1px solid #17292335; }
 .details > summary,.history > summary { position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 26px 10px 0; cursor: pointer; list-style: none; font-size: .8125rem; font-weight: 700; }

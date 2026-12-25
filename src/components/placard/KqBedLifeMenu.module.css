@@ -4,14 +4,14 @@
 .menu[data-life-view=fauna] .extras [data-bed-food-web],.menu[data-life-view=microbes] .extras>:not([data-bed-food-web]){display:none}
 .pbi:empty::before{content:"Pas de relevé des auxiliaires pour ce bac."}
 .menu.menu nav button,.menu.menu button.observe,.menu.menu [data-bed-pbi-place]{
- --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  min-height:clamp(44px,7.2dvh,52px);min-width:0;
  border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
  padding:3px 4px 6px;font:800 1.1em/1.05 "KQ Baloo 2",system-ui,sans-serif;color:#fff4d8;
 }
 .menu.menu button.observe,.menu.menu [data-bed-pbi-place],.menu.menu nav button[aria-pressed=true]{
- --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+ --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));
  color:#122f2c;
 }
 .menu.menu button.observe,.menu.menu [data-bed-pbi-place]{display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
@@ -100,3 +100,9 @@
 .menu.menu .soilNav button[aria-pressed=true]{background:#e2eccb;border-color:#789168}
 .menu.menu .overview[data-expanded] .row small{display:block}
 .menu.menu nav button{overflow-wrap:normal;white-space:normal}
+.menu{font-size:1rem}
+.menu nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.6rem),1fr))}
+.menu.menu nav button{min-height:var(--kq-touch-min,44px);font-size:1rem;white-space:normal;overflow-wrap:anywhere}
+.menu .headline{flex-wrap:wrap}
+.overview .row strong{overflow-wrap:anywhere}
+.menu .extras select{min-height:var(--kq-touch-min,44px)}

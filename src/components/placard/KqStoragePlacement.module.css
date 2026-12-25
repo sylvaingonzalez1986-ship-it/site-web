@@ -1,5 +1,5 @@
 .placement { min-width: 0; margin-top: 5px; color: #172923; scroll-margin-block-start: 110px; }
-.placement > summary { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 2px 14px; cursor: pointer; list-style: none; font-size: 1rem; text-transform: none; touch-action: manipulation; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.placement > summary { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 2px 14px; cursor: pointer; list-style: none; font-size: 1rem; text-transform: none; touch-action: manipulation; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .placement > summary::-webkit-details-marker { display: none; }
 .placement > summary > svg { flex-shrink: 0; }
 .summaryCopy { display: grid; gap: 2px; min-width: 0; padding-block: 8px; line-height: 1.25; }
@@ -17,8 +17,8 @@
 .model span { display: grid; gap: 2px; min-width: 0; font-size: .9rem; line-height: 1.25; overflow-wrap: anywhere; }
 .model small { color: #344c40; font-size: .875rem; }
 .art { width: 38px; height: 40px; object-fit: contain; }
-.placement button { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; font: inherit; min-height: 46px; max-width: 100%; padding: 9px 14px; cursor: pointer; font-size: .875rem; font-weight: 750; touch-action: manipulation; }
-.placement button.primary { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.placement button { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; font: inherit; min-height: 46px; max-width: 100%; padding: 9px 14px; cursor: pointer; font-size: .875rem; font-weight: 750; touch-action: manipulation; }
+.placement button.primary { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .placement button:disabled { cursor: not-allowed; opacity: .6; }
 .scope, .help, .notice { color: #344c40; font-size: .875rem; line-height: 1.45; }
 .scope { margin: 7px 0 10px; }
@@ -26,12 +26,12 @@
 .help svg { flex-shrink: 0; margin-top: 3px; }
 .warning { padding: 10px 12px; border-left: 3px solid #ac5731; background: var(--game-surface-warm, #ffc074); font-size: .875rem; line-height: 1.6; }
 .editor > button { margin-top: 4px; }
-.confirmation { margin-top: 5px; padding: 16px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.confirmation { margin-top: 5px; padding: 16px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .confirmation h4 { margin: 0; font-size: 1rem; }
 .confirmation p { font-size: .875rem; line-height: 1.6; }
 .actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-top: 14px; }
 .actions > button { flex: 1 1 150px; }
-@media (hover: hover) { .placement button:hover:not(:disabled), .placement > summary:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); } }
+@media (hover: hover) { .placement button:hover:not(:disabled), .placement > summary:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); } }
 @media (max-width: 420px) { .confirmation { padding: 13px 11px; } }
 .returnForecast { display: grid; min-width: 0; gap: 6px; margin-block: 10px; padding: 10px 0; border-block: 1px solid #728472; color: #172923; font: 600 .9rem/1.4 var(--font-body, system-ui); overflow-wrap: anywhere; }
 .returnForecast p { margin: 3px 0; line-height: 1.4; }
@@ -40,4 +40,4 @@
 .horizons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(55px,100%), 1fr)); gap: 6px; border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .horizons legend { font-weight: 750; margin-bottom: 5px; }
 .horizons button { padding: 9px 5px; }
-.horizons button[aria-pressed="true"], .horizons button[aria-pressed="true"]:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); text-decoration: underline; text-underline-offset: 3px; }
+.horizons button[aria-pressed="true"], .horizons button[aria-pressed="true"]:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); text-decoration: underline; text-underline-offset: 3px; }

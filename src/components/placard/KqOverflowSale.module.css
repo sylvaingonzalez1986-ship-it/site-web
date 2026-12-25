@@ -5,7 +5,7 @@
 .summary dd{font-weight:750;font-variant-numeric:tabular-nums}
 .summary dl>div:last-child{color:#075e53;font-weight:800}
 .summary [role=status]:empty{display:none}
-.action{min-height:48px;max-width:100%;padding:10px 16px;font:750 1rem/1.35 var(--font-body),sans-serif;overflow-wrap:anywhere;color:#172923;cursor:pointer;background:transparent;border:2px solid transparent;box-shadow:none;--game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch}
-.action:hover:enabled{--game-control-art:var(--game-control-apricot,url("/placard/ui/control-apricot-v2.webp"))}
+.action{min-height:48px;max-width:100%;padding:10px 16px;font:750 1rem/1.35 var(--font-body),sans-serif;overflow-wrap:anywhere;color:#172923;cursor:pointer;background:transparent;border:2px solid transparent;box-shadow:none;--game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch}
+.action:hover:enabled{--game-control-art:var(--game-control-apricot,url("/placard/ui/estran-control-apricot.svg"))}
 .action:disabled{opacity:.65;cursor:not-allowed}
 .action:focus-visible{outline:3px solid #087e70;outline-offset:3px}

@@ -13,7 +13,7 @@
 .panel header button{display:flex;align-items:center;justify-content:center;gap:5px}
 .panel nav,.levels{display:grid;grid-template-columns:.87fr 1.05fr 1.1fr;gap:3px;padding:5px 5px 7px}
 .panel.panel button{
- --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  min-height:clamp(44px,7.2dvh,52px);min-width:0;
  border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
@@ -21,7 +21,7 @@
 }
 .panel.panel nav button{padding-inline:3px}
 .panel.panel button:is([aria-current],.primary,[aria-pressed=true]):enabled{
- --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+ --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));
  border-color:transparent;background:transparent;color:#122f2c
 }
 .panel.panel button:active{transform:translateY(2px);filter:brightness(.93)}
@@ -108,3 +108,11 @@
  .panel .page[data-air-view=galleries] p{font-size:14px}
  .panel .page[data-air-view=galleries] .species i{width:44px;height:44px}
 }
+.panel{font-size:1rem;min-width:0}
+.panel header{flex-wrap:wrap;min-width:0}
+.panel nav,.panel .levels{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr))}
+.panel.panel button{min-height:var(--kq-touch-min,44px);white-space:normal;overflow-wrap:anywhere}
+.panel .page{justify-content:safe start}
+.panel .reading>div,.species>div{min-width:0;overflow-wrap:anywhere}
+.panel .parts b{white-space:normal;overflow-wrap:anywhere}
+.panel .depths>div{flex-wrap:wrap}

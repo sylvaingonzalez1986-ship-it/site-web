@@ -1,7 +1,7 @@
 .dashboard { display: grid; gap: 14px; min-width: 0; color: var(--game-ink, #172923); }
 .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.metric { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px 18px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-panel-art: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.metric:first-child, .metric[data-attention='true'] { --game-panel-art: var(--game-panel-apricot, url('/placard/ui/panel-apricot-v1.webp')); }
+.metric { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px 18px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-panel-art: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.metric:first-child, .metric[data-attention='true'] { --game-panel-art: var(--game-panel-apricot, url('/placard/ui/estran-panel-apricot.svg')); }
 .metric dt { display: flex; align-items: center; gap: 7px; font-size: .8rem; line-height: 1.35; font-weight: 650; }
 .metric dt svg { flex-shrink: 0; color: #226756; }
 .metricBody { display: flex; flex-direction: column; gap: 10px; flex: 1; margin: 0; min-width: 0; }
@@ -21,7 +21,7 @@
 .footer > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .footer strong { color: #172923; font-variant-numeric: tabular-nums; }
 .stale { padding: 8px 0; font-size: .8rem; color: #75402d; }
-.benefits { display: grid; gap: 12px; min-width: 0; padding: 16px 18px; background: transparent; border: 2px solid transparent; border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.benefits { display: grid; gap: 12px; min-width: 0; padding: 16px 18px; background: transparent; border: 2px solid transparent; border-image: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .benefitHeading { display: flex; align-items: center; gap: 12px; }
 .benefitHeading > span { width: 64px; height: 64px; flex: 0 0 64px; }
 .benefitHeading h2 { font-size: 1rem; }
@@ -31,9 +31,9 @@
 .benefitNumbers dd { margin: 4px 0; font-size: 1.5rem; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .benefitNumbers small, .benefitScope { font-size: .75rem; line-height: 1.5; color: #40594e; }
 .benefitHistory { min-width: 0; }
-.benefitHistory > summary { min-height: 44px; padding: 10px 14px !important; background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url('/placard/ui/control-paper-v2.webp')); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.benefitHistory[open] > summary { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
-@media (hover: hover) { .benefitHistory > summary:hover { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); } }
+.benefitHistory > summary { min-height: 44px; padding: 10px 14px !important; background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url('/placard/ui/estran-control-paper.svg')); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.benefitHistory[open] > summary { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
+@media (hover: hover) { .benefitHistory > summary:hover { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); } }
 .benefitHistory[open] { display: grid; gap: 12px; }
 .benefitResults dd { margin: 4px 0 0; font-size: .9rem; font-weight: 650; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .benefits { padding: 12px; } .benefitNumbers, .benefitResults { gap: 12px; } .benefitNumbers dd { font-size: 1.2rem; } }

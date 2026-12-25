@@ -1,7 +1,7 @@
 .offer {
   max-width: 680px; min-width: 0; margin-top: 20px; padding: 22px;
   color: #172923;
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
@@ -13,14 +13,14 @@
 .inputRow select { width: 100%; min-width: 0; min-height: 44px; padding: 6px; background: #fff3d8; color: #172923; font: inherit; }
 .inputRow input, .inputRow button {
   min-height: 48px; color: #172923; padding: 10px 14px; font: inherit;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   background: transparent; border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; box-shadow: none;
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
 .inputRow input { min-width: 0; width: 160px; font-size: 1.1rem; font-weight: 750; }
 .inputRow input[aria-invalid="true"] { outline: 2px solid #a23c28; outline-offset: 2px; }
 .inputRow button { flex-shrink: 0; font-size: .8rem; }
-.inputRow button:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+.inputRow button:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
 .quantity p { margin: 8px 0 0; font-size: .75rem; }
 .estimate { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: 20px; margin-block: 20px; padding-block: 18px; border-block: 1px solid #17292335; }
 .amount { display: grid; align-content: start; gap: 6px; min-width: 0; }

@@ -6,7 +6,7 @@
 }
 .host *, .host *::before, .host *::after { box-sizing: border-box; }
 .paper, .sheet {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   background: transparent;
   box-shadow: none;
   border: 2px solid transparent;
@@ -16,7 +16,7 @@
 .host :is(.paper, .sheet) { color: #203b32; font-family: var(--font-body), Arial, sans-serif; }
 .paper { min-width: 0; padding: 12px; }
 .host :where(button, input, select) {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
@@ -32,7 +32,7 @@
 .host button { cursor: pointer; }
 .host :where(button, input, select):focus-visible { outline: 3px solid #006e66; outline-offset: 2px; }
 .host :where(button, input, select):disabled { opacity: .6; cursor: default; }
-.host .primary, .host .trigger, .host button[aria-pressed="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.host .primary, .host .trigger, .host button[aria-pressed="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .host .primary, .host .trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .host .trigger { padding-inline: 16px; }
 .collapsed { display: flex; align-items: stretch; gap: 4px; max-width: calc(100vw - 24px); }
@@ -40,7 +40,7 @@
 .time > div > div:first-child { display: grid; gap: 0; line-height: 1.2; }
 .time [role="meter"] { height: 7px; margin-top: 4px; }
 @media (hover: hover) {
-  .host :where(button, select):hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+  .host :where(button, select):hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
 }
 .header { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 4px; padding: 0 0 10px; }
 .header h2, .detail h3, .detail h4, .editor h4 { margin: 0; color: #213c31; font-family: var(--font-display), "Arial Narrow", sans-serif; font-weight: 800; }
@@ -58,7 +58,7 @@
   gap: 6px;
   text-align: start;
 }
-.person[aria-expanded="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.person[aria-expanded="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .portrait { display: grid; width: 43px; height: 43px; place-items: center; }
 .portrait :is(canvas, img, svg) { display: block; max-width: 43px; max-height: 43px; object-fit: contain; }
 .identity, .summary, .detail, .queue, .editor, .editor fieldset { display: grid; min-width: 0; }

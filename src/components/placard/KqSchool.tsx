@@ -33,6 +33,7 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
   const [snapshot, setSnapshot] = useState<KqSchoolSnapshot | null>(null);
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [reconnectHref, setReconnectHref] = useState('');
   const section = libraryOnly ? "learn" : resolveKqSchoolSection(initialSection, initialModuleId, initialPassageId);
+  const needsSnapshot = !libraryOnly && section !== 'learn';
   const chapterTitle = useRef<HTMLSpanElement>(null);
   const previousSection = useRef(section);
   const request = useRef<AbortController | null>(null);
@@ -68,10 +69,10 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
     }
   }, []);
   useEffect(() => {
-    if (libraryOnly) return;
+    if (!needsSnapshot) return;
     void load();
     return () => { request.current?.abort(); request.current = null; };
-  }, [load, libraryOnly]);
+  }, [load, needsSnapshot]);
   const navigate = (next: KqSchoolSection, moduleId?: string, passageId?: string) => onSectionChange(next, moduleId, passageId);
   if (libraryOnly) return <div className={styles.school} data-school data-school-library-only>
     <span ref={chapterTitle} id="school-chapter-title" tabIndex={-1} className={styles.screenReaderOnly}>Encyclopédie du chanvre</span>
@@ -85,12 +86,12 @@ export function KqSchool({ initialSection, initialModuleId, initialPassageId, on
         ? <span key={id} className={retro.sectionSign} data-school-nav-section={id} aria-current="page"><Icon size={17} aria-hidden/>{title}</span>
         : <button type="button" key={id} className={retro.sectionSign} data-school-switch={id} data-school-nav-section={id} onClick={() => navigate(id)}><Icon size={17} aria-hidden/>{title}</button>)}
     </nav> : null}
-    {error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={loading} onClick={() => void load()}>Réessayer la connexion</button></div> : null}
-    {reconnectHref ? <a className={styles.buttonLink} href={reconnectHref}>Se reconnecter et reprendre</a> : null}
+    {needsSnapshot && error ? <div className={styles.error} role="alert"><p>{error}</p><button type="button" disabled={loading} onClick={() => void load()}>Réessayer la connexion</button></div> : null}
+    {needsSnapshot && reconnectHref ? <a className={styles.buttonLink} href={reconnectHref}>Se reconnecter et reprendre</a> : null}
     {section === 'home' ? <KqSchoolHome onChoose={navigate}/> : section === 'learn' ? <Reference moduleId={initialModuleId} passageId={initialPassageId} onOpen={(module, passage) => navigate('learn', module, passage)} onHome={() => navigate('learn')}/>
       : error && !snapshot ? null
       : section === 'ranking' ? loading && !snapshot ? <KqGameLoading>Connexion au classement…</KqGameLoading> : <Rankings ownerId={snapshot?.ownerId} onTournament={() => navigate('tournament')}/>
       : loading && !snapshot ? <KqGameLoading>Lecture de l’ancienne partie…</KqGameLoading> : <><p>Le QuizShow n’accepte plus de nouvelles inscriptions. Une partie déjà engagée reste consultable ici.</p><Tournament key={'tournament:'+(snapshot?.ownerId || 'guest')} ownerId={snapshot?.ownerId} onEncyclopedia={() => navigate('learn')} onOpen={(module, passage) => navigate('learn', module, passage)} onExit={onExit}/></>}
-    {snapshot && snapshot.totalPaidCents > 0 ? <details><summary>Mes gains déjà reçus</summary><p>{formatKqCash(snapshot.totalPaidCents)} déjà versés.</p></details> : null}
+    {needsSnapshot && snapshot && snapshot.totalPaidCents > 0 ? <details><summary>Mes gains déjà reçus</summary><p>{formatKqCash(snapshot.totalPaidCents)} déjà versés.</p></details> : null}
   </div>;
 }

@@ -391,13 +391,20 @@ function VillageWorld({ calendar, profile, playerIndoors, selected, keyboardFocu
       if (dimensions) {
         const sign = placeVillageLabel(x, y, dimensions.width, dimensions.height, size, occupied);
         label.style.transform = `translate(${sign.x}px, ${sign.y}px)`;
+        label.dataset.crowded = String(!sign.placed);
+        label.tabIndex = sign.placed ? 0 : -1;
       } else {
         label.style.transform = `translate(${x}px, ${y}px) translate(-50%, 0)`;
+        delete label.dataset.crowded;
+        label.tabIndex = 0;
       }
       label.dataset.offscreen = String(offscreen);
     };
+    // Give the focused sign first refusal on space. This never changes the map collider.
+    const focus = buildings.find(({ place }) => place.id === keyboardFocus);
+    if (focus) positionLabel(focus.place.id, focus.position[0], focus.position[2] + focus.place.depth * focus.place.scale / 2 + 0.75);
     for (const { place, position } of buildings) {
-      positionLabel(place.id, position[0], position[2] + place.depth * place.scale / 2 + 0.75);
+      if (place.id !== focus?.place.id) positionLabel(place.id, position[0], position[2] + place.depth * place.scale / 2 + 0.75);
     }
     positionLabel(HEMP_FARM_ID, HEMP_FARM.position[0], HEMP_FARM.position[2] + HEMP_FARM.footprint.depth * HEMP_FARM.scale / 2 + .52, HEMP_FARM.position[1] + .28);
     positionLabel("mailbox", VILLAGE_MAILBOX_POSITION[0], VILLAGE_MAILBOX_POSITION[2] + 0.9);

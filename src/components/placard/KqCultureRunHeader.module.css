@@ -6,7 +6,7 @@
   padding: .8rem 1rem;
   color: #172923;
   border: 2px solid transparent;
-  border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  border-image: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
 .card {
   display: block;

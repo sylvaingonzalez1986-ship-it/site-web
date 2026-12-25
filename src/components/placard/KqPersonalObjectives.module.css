@@ -42,3 +42,20 @@
 .paths button[data-objective-path="notebook"]:not([aria-pressed="true"]) { --kq-objective-face:var(--game-control-apricot); --kq-objective-ink:var(--kq-ink); }
 .paths button[aria-pressed="true"] strong { text-decoration:underline; text-underline-offset:.14em; }
 @media (hover:hover) { .panel :where(button,a):not(:disabled,[aria-pressed="true"],.action):hover { --kq-objective-face:var(--game-control-apricot); --kq-objective-ink:var(--kq-ink); } }
+
+/* Select a universe without shrinking the French or English labels. The
+   existing illustrations remain; at large type the grid can become a list. */
+@media (max-width:760px){
+ .panel{padding:10px;overflow-wrap:anywhere}
+ .heading{align-items:flex-start}.heading>div{min-width:0}
+ .heading h2{font-size:1.45rem;line-height:1.2}
+ .heading p,.detail p,.more summary,.stepHead strong{font-size:1rem}
+ .status,.paths button small,.stepHead small,.steps li p{font-size:.875rem;line-height:1.35}
+ .panel :is(button,a){font-size:1rem;white-space:normal;overflow-wrap:anywhere;min-inline-size:0}
+ .paths{grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));gap:5px}
+ .paths button{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;min-height:44px;padding:8px 4px;gap:4px}
+ .paths button strong{font-size:1rem;line-height:1.2;overflow-wrap:anywhere}
+ .paths button [class*="menuArt"],.notebookArt{width:34px;height:34px}
+ .stepHead{flex-wrap:wrap}.stepHead small{text-align:start}
+ .detail .action{min-height:var(--kq-touch-min,44px);max-width:100%}
+}

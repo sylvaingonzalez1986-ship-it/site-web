@@ -30,7 +30,7 @@
 .detailContent h3 { margin: 0 0 7px; font-size: 13px; line-height: 1.4; font-weight: 800; }
 .detailContent p { margin: 0 0 8px; font-size: 12px; line-height: 1.6; }
 .learning { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.learning > section { min-width: 0; padding: 12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.learning > section { min-width: 0; padding: 12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .cultureCount { display: inline-block; margin-top: 3px; font-size: 12px; font-weight: 750; color: #536058; }
 .practice { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 10px 0; }
 .practice dt { font-size: 11px; text-transform: capitalize; color: #536058; }
@@ -67,8 +67,16 @@
 .editAppearance {
   width: fit-content; min-height: 44px; padding: 8px 15px; font: inherit; font-weight: 700; color: #213e35; cursor: pointer;
   background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
-.editAppearance:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.editAppearance:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .editAppearance:focus-visible { outline: 3px solid #087b70; outline-offset: 3px; }
+
+.career :is(.level,.progressHeading > span){white-space:normal;overflow-wrap:anywhere}
+@media(max-width:700px){
+ .career .identityText>small,.strength,.progressCaption>small,.cultureCount,.practice dt,.practiceRequirements li,.milestoneHeading>span,.roadmap li p{font-size:.875rem;line-height:1.4;overflow-wrap:anywhere}
+ .career :is(.progressHeading,.progressCaption,.next,.tutorial,.loading,.details>summary,.detailContent p,.milestoneHeading){font-size:.95rem;line-height:1.4}
+ .career .level{font-size:.875rem}.career .nickname{font-size:1.125rem}
+ .career .detailContent{max-height:min(45dvh,max(9rem,35dvh));scroll-padding:.5rem}
+}

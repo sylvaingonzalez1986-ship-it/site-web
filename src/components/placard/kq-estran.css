@@ -8,7 +8,7 @@
     body:has([data-kq-skin="estran"], [data-world="arena"], [data-releve]) :is(
     [data-beta-welcome], [data-buddie-collection-detail], [data-terpene-dialog],
     [data-buddie-variety-popover], [data-tutorial-card-detail], [data-placard-collections],
-    [data-releve-commerce-help], [data-mailbox-dialog], [data-activity-duration-dialog], [data-care-drag])) {
+    [data-releve-commerce-help], [data-mailbox-dialog], [data-activity-duration-dialog], [data-care-drag], [data-app-dialog])) {
   --kq-ink: #122f2c;
   --kq-paper: #fff4d8;
   --kq-linen: var(--kq-paper);

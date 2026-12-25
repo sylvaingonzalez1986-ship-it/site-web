@@ -3,20 +3,20 @@
 .campaigns :where(button,select,input,summary,a):focus-visible { outline:3px solid #08786b; outline-offset:3px; }
 .campaigns :where(button,select,input) { font:inherit; color:inherit; }
 .campaigns button,.campaigns summary { cursor:pointer; touch-action:manipulation; }
-.campaigns.campaigns button:disabled,.campaigns.campaigns select:disabled { cursor:not-allowed; opacity:1; color:#596358; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; border-color:transparent; box-shadow:none; }
+.campaigns.campaigns button:disabled,.campaigns.campaigns select:disabled { cursor:not-allowed; opacity:1; color:#596358; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; border-color:transparent; box-shadow:none; }
 .heading { margin-bottom:16px; }
 .campaigns .heading h3 { margin:0 0 5px; font:900 30px/1.1 var(--font-display),Impact,sans-serif; text-transform:none; }
 .campaigns .heading p { margin:0; font-size:13px; }
-.planner { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:0 28px; padding:20px; border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border-image:var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.planner { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:0 28px; padding:20px; border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border-image:var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .brief,.decision { min-width:0; }
 .field { margin-bottom:19px; }
 .field > label,.budget legend { display:block; margin-bottom:7px; font-size:14px; font-weight:800; }
-.campaigns .field select,.campaigns .secondary,.campaigns .launch { min-width:0; min-height:48px; padding:11px 13px; border:var(--game-control-border-width, 2px) solid transparent; border-radius:0; background:transparent; border-color:transparent; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image:var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.campaigns .field select,.campaigns .secondary,.campaigns .launch { min-width:0; min-height:48px; padding:11px 13px; border:var(--game-control-border-width, 2px) solid transparent; border-radius:0; background:transparent; border-color:transparent; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border-image:var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .selectControl { position:relative; min-width:0; }
 .selectChevron { position:absolute; right:14px; top:50%; transform:translateY(-50%); pointer-events:none; }
 .campaigns .field select { appearance:none; width:100%; padding-right:36px; text-overflow:ellipsis; font-size:14px; }
 .campaigns .secondary { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; padding:8px 12px; margin-top:9px; font-size:13px; font-weight:700; text-decoration:none; color:inherit; }
-.campaigns :where(.launch,.secondary):not(:disabled):hover { --game-control-art:var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+.campaigns :where(.launch,.secondary):not(:disabled):hover { --game-control-art:var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
 .secondary svg,.launch svg { flex-shrink:0; }
 .campaigns .hint { margin:6px 0 0; font-size:12px; line-height:1.6; }
 .productFacts { display:flex; flex-wrap:wrap; gap:8px 24px; margin:9px 0 0; }
@@ -29,9 +29,9 @@
 .budget { border:0; padding:0; margin:0 0 16px; min-width:0; }
 .budget legend { padding:0; }
 .budget > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
-.campaigns .budget label { display:flex; align-items:flex-start; gap:7px; min-width:0; padding:12px 10px; cursor:pointer; border:var(--game-control-border-width, 2px) solid transparent; border-radius:0; background:transparent; border-color:transparent; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image:var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.campaigns .budget label[data-selected="true"] { --game-control-art:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
-.campaigns .budget label:hover { --game-control-art:var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+.campaigns .budget label { display:flex; align-items:flex-start; gap:7px; min-width:0; padding:12px 10px; cursor:pointer; border:var(--game-control-border-width, 2px) solid transparent; border-radius:0; background:transparent; border-color:transparent; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border-image:var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.campaigns .budget label[data-selected="true"] { --game-control-art:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
+.campaigns .budget label:hover { --game-control-art:var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
 .budget input { width:18px; height:18px; margin:2px 0 0; flex-shrink:0; accent-color:#08786b; }
 .budget label > span { display:grid; gap:4px; min-width:0; }
 .budget label > span > span { font-size:12px; }
@@ -58,7 +58,7 @@
 .blockers { margin:14px 0; padding:10px 0; border-block:1px solid #17292330; }
 .blockers > strong { font-size:14px; }
 .campaigns .risk { font-size:12px; line-height:1.6; margin:12px 0; }
-.campaigns .launch { display:flex; justify-content:center; align-items:center; gap:8px; width:100%; margin-top:14px; font-size:14px; font-weight:800; --game-control-art:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.campaigns .launch { display:flex; justify-content:center; align-items:center; gap:8px; width:100%; margin-top:14px; font-size:14px; font-weight:800; --game-control-art:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .details { margin-top:15px; border-top:1px solid #17292335; }
 .details { grid-column:1/-1; }
 .details > summary { display:flex; align-items:center; gap:9px; min-height:48px; padding:11px 2px; cursor:pointer; font-size:13px; font-weight:800; list-style:none; }

@@ -62,7 +62,7 @@
 .actions,.panel [data-bed-confirmation]>div{display:grid;grid-template-columns:1.65fr 1fr;gap:7px;margin-top:9px}
 .actions>button:only-child,.actions>button:first-child:nth-last-child(3){grid-column:1/-1}
 .panel.panel .sign,.panel.panel [data-bed-confirmation] button{
- --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 6px;
  min-width:0;width:100%;min-height:clamp(44px,7.2dvh,52px);
  margin:0;padding:4px 8px 7px;
@@ -71,11 +71,11 @@
  font:800 clamp(15px,5.25cqw,19px)/1.02 "KQ Baloo 2",system-ui,sans-serif;color:#fff4d8;
 }
 .panel.panel .sign[data-primary],.panel.panel [data-bed-confirmation] button[data-primary]{
- --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));color:var(--pine)
+ --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));color:var(--pine)
 }
 .sign>svg{order:-1;flex:none;stroke-width:2.5}
 .panel.panel .sign:disabled,.panel.panel [data-bed-confirmation] button:disabled{
- --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));color:#514e3d;cursor:default;filter:grayscale(.52);opacity:1
+ --game-control-art:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg"));color:#514e3d;cursor:default;filter:grayscale(.52);opacity:1
 }
 .panel.panel .sign:disabled span{flex-basis:100%;font-size:13px;font-weight:650}
 .panel.panel .sign:hover:enabled,.panel.panel summary.sign:hover{filter:brightness(1.09)}

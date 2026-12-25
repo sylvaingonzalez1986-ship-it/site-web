@@ -142,8 +142,8 @@ function Confirm({ confirmation, busy, error, now, onRequote, onActorChange, onC
     return () => { node?.close(); if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true }); };
   }, [confirmation.returnFocus]);
   return <dialog ref={dialog} className={styles.confirm} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} aria-labelledby="commerce-confirm-title">
-    <button className={styles.close} onClick={onClose} disabled={busy} aria-label="Fermer la confirmation"><X /></button>
-    <h2 id="commerce-confirm-title">{confirmation.title}</h2><p>{confirmation.description}</p>
+    <header className={styles.confirmHeading}><h2 id="commerce-confirm-title">{confirmation.title}</h2><button className={styles.close} type="button" onClick={onClose} disabled={busy} aria-label="Fermer la confirmation"><X /></button></header>
+    <div className={styles.confirmBody} role="region" aria-label="Détails de l’opération" tabIndex={0}><p>{confirmation.description}</p>
     {confirmation.processingWork ? <><KqProcessingActorSelector quote={confirmation.processingWork.quote} actorId={String(confirmation.body.actorId ?? "auto")} disabled={busy || confirmation.retrySameWork} onChange={onActorChange} /><KqProcessingWorkSummary {...confirmation.processingWork} /></> : null}
     {confirmation.preparation ? <><KqPreparationSummary {...confirmation.preparation} /><p>La vente sera choisie à l’étape suivante{confirmation.preparation.quote.family === "hash" || confirmation.preparation.quote.family === "rosin" ? ", et ne pourra avoir lieu qu’après la transformation" : ""}.</p></> : confirmation.offer ? <dl><div><dt>Quantité vendue</dt><dd>{grams(confirmation.offer.offer.units)}</dd></div>{confirmation.offer.offer.shopAskCentsPerGram !== undefined ? <div><dt>Prix convenu</dt><dd>{formatKqCash(confirmation.offer.offer.shopAskCentsPerGram)} TTC/g{confirmation.offer.offer.customerDemand ? " hors prime" : ""}</dd></div> : null}<div><dt>Recette TTC</dt><dd>{formatKqCash(confirmation.offer.offer.payoutCents)}</dd></div><div><dt>TVA mise de côté</dt><dd>−{formatKqCash(confirmation.offer.vatCents ?? 0)}</dd></div><div><dt>Analyses échues réglées</dt><dd>−{formatKqCash(confirmation.offer.labPaidCents ?? 0)}</dd></div><div><dt>Électricité et soins réglés</dt><dd>−{formatKqCash(confirmation.offer.electricityPaidCents)}</dd></div>{(confirmation.offer.supplierPaidCents ?? 0) > 0 ? <div><dt>Fournisseurs échus réglés</dt><dd>−{formatKqCash(confirmation.offer.supplierPaidCents ?? 0)}</dd></div> : null}<div><dt>Versé au portefeuille</dt><dd>{formatKqCash(confirmation.offer.netPayoutCents)}</dd></div></dl> : confirmation.body.command === "discard-listing" ? null : <strong className={styles.total}>{confirmation.cost ? formatKqCash(confirmation.cost) : "Aucun débit immédiat"}</strong>}
     {confirmation.offer ? <><p>{confirmation.offer.offer.message}</p><small>Offre valable jusqu’à {new Date(confirmation.offer.expiresAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}. Les nouvelles commandes ne modifient pas ce montant.</small></> : null}
@@ -151,7 +151,9 @@ function Confirm({ confirmation, busy, error, now, onRequote, onActorChange, onC
     {confirmation.retrySameSale && !needsRequote ? <p role="status">Le résultat de cette vente reste à vérifier. Confirmer à nouveau vérifie la même demande.</p> : null}
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}
     {confirmation.retrySameWork ? <p role="status">Le reçu reste à vérifier. Confirme à nouveau la même demande avant de changer de personne ; les heures déjà comptées ne seront pas débitées deux fois.</p> : null}
-    <footer><button onClick={onClose} disabled={busy}>Revenir</button>{confirmation.processingWork || confirmation.preparation?.quote.processingWork ? <button disabled={busy || confirmation.retrySameWork} onClick={onRequote}>Actualiser les heures</button> : null}<button className={styles.primary} disabled={busy || blockedWork && !needsRequote} onClick={needsRequote ? onRequote : onConfirm}>{busy ? <LoaderCircle className={styles.spin} /> : <Check />} {busy ? needsRequote ? "Recalcul…" : "Validation…" : needsRequote ? "Recalculer l’offre" : "Confirmer"}</button></footer>
+    </div><footer className={styles.confirmFooter}>
+      {confirmation.offer ? <p className={styles.confirmAmount}>{needsRequote ? "Offre à recalculer" : confirmation.retrySameSale ? "Montant de la demande à vérifier" : "Versement prévu"}{!needsRequote ? <strong>{formatKqCash(confirmation.offer.netPayoutCents)}</strong> : null}</p> : null}
+      <div className={styles.confirmActions}><button type="button" onClick={onClose} disabled={busy}>Revenir</button>{confirmation.processingWork || confirmation.preparation?.quote.processingWork ? <button type="button" disabled={busy || confirmation.retrySameWork} onClick={onRequote}>Actualiser les heures</button> : null}<button type="button" className={styles.primary} disabled={busy || blockedWork && !needsRequote} onClick={needsRequote ? onRequote : onConfirm}>{busy ? <LoaderCircle className={styles.spin} /> : <Check />} {busy ? needsRequote ? "Recalcul…" : "Validation…" : needsRequote ? "Recalculer l’offre" : "Confirmer"}</button></div></footer>
   </dialog>;
 }
 
@@ -717,6 +719,12 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
           {formatKqCash(receipt.payoutCents!)} TTC − {formatKqCash(receipt.payoutCents! - receipt.netPayoutCents!)} de retenues
           {" = "}{formatKqCash(receipt.netPayoutCents!)} ajoutés en caisse.
         </p>}
+        <div className={styles.receiptActions}>
+          <button className={styles.primary} type="button" onClick={() => choose(canSellRemaining ? soldStock.id : "")}>{canSellRemaining ? "Vendre le reste" : "Retour aux lots"} <ArrowRight size={18} aria-hidden="true" /></button>
+          {!api.isTutorial && receipt.channel === "wholesale" && receipt.remainingUnits === 0 && receipt.flowerId
+            ? <ReturnToBed key={receipt.flowerId} flowerId={receipt.flowerId} /> : null}
+          {onOpenTreasury && <button className={`${styles.primary} ${styles.invoiceLink}`} type="button" onClick={onOpenTreasury}>Voir mes factures</button>}
+        </div>
         <details className={styles.saleBreakdown}>
           <summary>Détail du versement et des factures</summary>
           <p>Le versement tient compte de la TVA et des factures prélevées sur cette vente. Ce n’est pas le bénéfice de la culture.</p>
@@ -725,12 +733,6 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         {!api.isTutorial && !workshop && <KqSaleOutlook receipt={receipt} />}
         <CustomerFeedback receipt={receipt} growthResetsAt={data.demand?.growthResetsAt} />
         <p><strong>Loïc</strong> · {receipt.remainingUnits === undefined ? "Tu retrouveras cette livraison dans tes dernières ventes." : receipt.remainingUnits > 0 ? "Le reste du lot est conservé. Tu peux le proposer à un autre circuit." : "Tout ce produit a été vendu. Tu retrouveras son reçu dans tes dernières ventes."}</p>
-        <div className={styles.receiptActions}>
-          {!api.isTutorial && receipt.channel === "wholesale" && receipt.remainingUnits === 0 && receipt.flowerId
-            ? <ReturnToBed key={receipt.flowerId} flowerId={receipt.flowerId} /> : null}
-          {onOpenTreasury && <button className={`${styles.primary} ${styles.invoiceLink}`} type="button" onClick={onOpenTreasury}>Voir mes factures</button>}
-          <button className={styles.primary} type="button" onClick={() => choose(canSellRemaining ? soldStock.id : "")}>{canSellRemaining ? "Vendre le reste" : "Retour aux lots"} <ArrowRight size={18} aria-hidden="true" /></button>
-        </div>
       </div> : onlineScreen ? <KqOnlineStore key={stock?.id} data={data} selectedStockId={stock?.id} now={liveNow} busy={busy || !!confirmation} onAsk={ask} onOpenBusiness={onOpenBusiness} onOpenShop={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId, selectedId || undefined)} {...(api.isTutorial ? {} : { onSaveLabel: saveShopLabel, labelOwner: owner })} /> : raw && activeProduct ? <div className={styles.preparation} data-commerce-preparation>
         <div className={styles.preparationCard}>
           <header className={styles.preparationIdentity}><h3>{raw.varietyName}</h3><p>Lot {raw.flowerId.slice(0, 8)} · Qualité actuelle : {rawSummary?.quality.value == null ? "à confirmer" : qualityScore(rawSummary.quality.value)}</p></header>

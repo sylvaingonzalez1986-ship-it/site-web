@@ -6,7 +6,7 @@
   min-width: 0;
   padding: 18px;
   color: #172923;
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;
@@ -45,18 +45,18 @@
   overflow-wrap: anywhere;
   cursor: pointer;
   color: #172923;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border: var(--game-control-border-width, 2px) solid transparent;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
-.moment .actions .open { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff1d6; }
+.moment .actions .open { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff1d6; }
 .moment .actions button:focus-visible, .moment .title:focus-visible { outline: 3px solid #006f66; outline-offset: 4px; }
-.moment .actions button:disabled { cursor: not-allowed; color: #667064; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); }
+.moment .actions button:disabled { cursor: not-allowed; color: #667064; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); }
 @media (hover: hover) {
-  .moment .actions button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); color: #172923; }
+  .moment .actions button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); color: #172923; }
 }
 @media (max-width: 600px) {
   .moment { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 14px; }

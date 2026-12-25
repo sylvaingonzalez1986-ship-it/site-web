@@ -39,8 +39,8 @@
 
 .walletGrid { display: grid; gap: 10px; align-content: center; min-width: 230px; position: relative; z-index: 1; }
 .walletGrid article { display: flex; align-items: center; gap: 12px; }
-.walletGrid article:nth-child(2) { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.walletGrid article:nth-child(3) { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.walletGrid article:nth-child(2) { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.walletGrid article:nth-child(3) { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .walletGrid svg { width: 24px; height: 24px; stroke-width: 2.5; }
 .walletGrid span { display: grid; }
 .walletGrid small { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .1em; }
@@ -64,21 +64,21 @@
 .emptyState p { max-width: 620px; margin: auto; font-weight: 700; line-height: 1.5; }
 
 .errorBanner { max-width: 1320px; margin: 18px auto; border: 2px solid #172923; background: #fff8e7; padding: 12px 14px; font-weight: 850; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.errorBanner button { border: var(--game-control-border-width, 2px) solid #172923; padding: 7px 12px; font-weight: 900; text-transform: uppercase; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.errorBanner button { border: var(--game-control-border-width, 2px) solid #172923; padding: 7px 12px; font-weight: 900; text-transform: uppercase; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 
 .marketLayout { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 20px; align-items: start; }
 .lotRail { position: sticky; top: 90px; }
 .lotRail > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 3px solid #172923; }
 .lotRail h2 { font: 900 24px/1 var(--font-display), sans-serif; text-transform: uppercase; margin: 4px 0 0; }
 .lotRail > div { max-height: 690px; overflow: auto; }
-.lotRail button { width: 100%; display: grid; grid-template-columns: 58px 1fr; gap: 11px; border: var(--game-control-border-width, 2px) solid #172923; border-bottom: 2px solid #172923; text-align: left; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.lotRail button { width: 100%; display: grid; grid-template-columns: 58px 1fr; gap: 11px; border: var(--game-control-border-width, 2px) solid #172923; border-bottom: 2px solid #172923; text-align: left; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 .lotRail button:hover:not(:disabled),
 .lotRail button[data-selected] {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   background: transparent;
   border-color: transparent;
   color: #172923; }
-.lotRail button[data-sold] { opacity: .64; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; color: #172923; }
+.lotRail button[data-sold] { opacity: .64; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; color: #172923; }
 .lotRail button > span { display: grid; place-items: center; width: 54px; height: 54px; border: 2px solid #172923; background: #bfe9db; font: 900 23px/1 var(--font-display), sans-serif; box-shadow: var(--game-panel-shadow, none); }
 .lotRail button > span[data-band="biomass"] { background: #fff8e7; }
 .lotRail button > span[data-band="premium"],
@@ -114,7 +114,7 @@
 
 .routeHeading { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin: 32px 0 12px; }
 .routeHeading h3 { font: 900 34px/1 var(--font-display), sans-serif; text-transform: uppercase; margin: 4px 0 0; }
-.routeHeading button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; padding: 7px 12px; font-weight: 900; text-transform: uppercase; box-shadow: none; cursor: pointer; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.routeHeading button { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; padding: 7px 12px; font-weight: 900; text-transform: uppercase; box-shadow: none; cursor: pointer; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 .routeHeading button svg { width: 17px; }
 
 .decisionGuide { display: grid; grid-template-columns: minmax(180px, .8fr) repeat(2, minmax(0, 1fr)); gap: 3px; margin-bottom: 14px; border: 3px solid #172923; background: #fff1d6; box-shadow: var(--game-panel-shadow, none); }
@@ -141,13 +141,13 @@
 .decisionGuide > .pinnedDecision[data-state="quality-and-equipment"] b { color: #172923; }
 
 .routeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.routeGrid article { padding: 15px; display: flex; flex-direction: column; min-height: 310px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.routeGrid article[data-recommended] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.routeGrid article:not([data-available]) { opacity: .78; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.routeGrid article[data-pinned] { outline: 4px solid #172923; outline-offset: 2px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.routeGrid article[data-pinned]:not([data-available]) { opacity: 1; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article { padding: 15px; display: flex; flex-direction: column; min-height: 310px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article[data-recommended] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article:not([data-available]) { opacity: .78; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article[data-pinned] { outline: 4px solid #172923; outline-offset: 2px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article[data-pinned]:not([data-available]) { opacity: 1; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .routeGrid article[data-mission]:not([data-pinned]) { outline: 4px solid #172923; outline-offset: 2px; }
-.routeGrid article[data-mastered] { padding-top: 10px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article[data-mastered] { padding-top: 10px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .routeGrid article[data-family="hash"] header > span { background: #bfe9db; }
 .routeGrid article[data-family="rosin"] header > span { background: #f8d9bf; color: #172923; }
 .routeGrid article[data-family="salvage"] header > span { background: #fff8e7; }
@@ -185,11 +185,11 @@
 .blocked { color: #172923; }
 .qualityGoal { border-left: 3px solid #172923; background: #fff8e7; color: #172923; padding: 5px 7px; text-transform: uppercase; }
 .pinnedStatus { border-left: 3px solid #172923; background: #fff8e7; color: #172923; padding: 5px 7px; text-transform: uppercase; }
-.routeGrid article > button { min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; color: #172923; font-weight: 950; text-transform: uppercase; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.routeGrid article > button:disabled { color: #172923; cursor: not-allowed; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; }
-.routeGrid article > .unlockButton { display: flex; min-height: 52px; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 7px; padding: 6px 9px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
-.routeGrid article > .unlockButton[data-affordable] { color: #172923; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; }
-.routeGrid article > .unlockButton[data-pinned] { color: #172923; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; }
+.routeGrid article > button { min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; color: #172923; font-weight: 950; text-transform: uppercase; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.routeGrid article > button:disabled { color: #172923; cursor: not-allowed; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; }
+.routeGrid article > .unlockButton { display: flex; min-height: 52px; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 7px; padding: 6px 9px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.routeGrid article > .unlockButton[data-affordable] { color: #172923; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; }
+.routeGrid article > .unlockButton[data-pinned] { color: #172923; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; }
 .unlockButton svg { width: 17px; height: 17px; }
 .unlockButton small { flex-basis: 100%; color: inherit; font-size: 11px; font-weight: 850; letter-spacing: .05em; opacity: .85; }
 
@@ -202,8 +202,8 @@
 
 .modalBackdrop { position: fixed; inset: 0; z-index: 220; display: grid; place-items: center; padding: 18px; background: rgb(7 17 24 / .82); }
 .confirmModal,
-.receiptModal { width: min(540px, 100%); max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 25px; position: relative; text-align: center; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.confirmModal > button { position: absolute; right: 10px; top: 10px; border: var(--game-control-border-width, 2px) solid #172923; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.receiptModal { width: min(540px, 100%); max-height: calc(100vh - 36px); max-height: calc(100dvh - 36px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 25px; position: relative; text-align: center; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.confirmModal > button { position: absolute; right: 10px; top: 10px; border: var(--game-control-border-width, 2px) solid #172923; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 .confirmModal > span,
 .receiptModal > svg { margin: 0 auto 10px; display: grid; place-items: center; width: 62px; height: 62px; border: 3px solid #172923; background: #efc451; padding: 13px; box-shadow: var(--game-panel-shadow, none); }
 .confirmModal h2,
@@ -215,7 +215,7 @@
 .confirmModal > div span:first-child { border-right: 3px solid #172923; }
 .confirmModal > div small { font-size: 11px; font-weight: 900; text-transform: uppercase; }
 .confirmModal > div strong { font: 900 28px/1 var(--font-display), sans-serif; }
-.salePreview { display: grid; gap: 9px; margin: 0 0 18px; padding: 11px; text-align: left; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.salePreview { display: grid; gap: 9px; margin: 0 0 18px; padding: 11px; text-align: left; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .salePreview > header { display: flex; align-items: center; gap: 9px; }
 .salePreview > header > svg { width: 28px; height: 28px; color: #172923; }
 .salePreview > header > span { display: grid; }
@@ -246,9 +246,9 @@
 .routeFundingPreview b { margin-top: 2px; color: #172923; font-size: 11px; text-transform: uppercase; }
 .confirmModal footer { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
 .confirmModal footer button,
-.receiptModal button { min-height: 47px; border: var(--game-control-border-width, 2px) solid #172923; font-weight: 950; text-transform: uppercase; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.receiptModal button { min-height: 47px; border: var(--game-control-border-width, 2px) solid #172923; font-weight: 950; text-transform: uppercase; cursor: pointer; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 .confirmModal footer button:last-child,
-.receiptModal button { color: #172923; display: flex; align-items: center; justify-content: center; gap: 8px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.receiptModal button { color: #172923; display: flex; align-items: center; justify-content: center; gap: 8px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .confirmModal footer button svg { width: 18px; }
 .receiptModal > strong { display: block; font: 900 44px/1 var(--font-display), sans-serif; color: #172923; }
 .receiptModal > span { display: block; margin: 10px 0 20px; font-weight: 850; }
@@ -268,7 +268,7 @@
 .masteryGoal[data-first] > svg { color: #172923; }
 .masteryGoal div > b { margin-top: 8px; color: #172923; }
 .masteryGoal div > em { display: block; margin-top: 7px; color: #172923; font-size: 11px; font-style: normal; font-weight: 900; }
-.receiptModal .masteryGoal > button { color: #172923; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; }
+.receiptModal .masteryGoal > button { color: #172923; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; }
 .receiptModal .masteryGoal > button:disabled { cursor: wait; opacity: .65; }
 .receiptGoal > svg { width: 29px; height: 29px; color: #172923; }
 .receiptGoal > div { min-width: 0; }
@@ -293,7 +293,7 @@
   .marketLayout { grid-template-columns: 1fr; }
   .lotRail { position: static; }
   .lotRail > div { display: flex; overflow-x: auto; max-height: none; }
-  .lotRail button { flex: 0 0 260px; border-right: 2px solid #172923; border-bottom: 0; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+  .lotRail button { flex: 0 0 260px; border-right: 2px solid #172923; border-bottom: 0; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 }
 
 @media (max-width: 680px) {
@@ -314,7 +314,7 @@
   .routeGrid { grid-template-columns: 1fr; }
   .salePreviewStats { grid-template-columns: 1fr; }
   .confirmModal,
-  .receiptModal { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 23px 14px 16px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+  .receiptModal { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); padding: 23px 14px 16px; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
   .routeGrid article > button { min-height: 48px; touch-action: manipulation; }
   .confirmModal footer button { min-height: 52px; touch-action: manipulation; }
 }
@@ -328,7 +328,7 @@
 .hero { gap: 1.5rem; }
 .heroCopy h1 { font-size: clamp(2.4rem, 5vw, 4rem); }
 .heroCopy p { max-width: 40ch; font-size: .95rem; line-height: 1.5; }
-.walletGrid article { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.walletGrid article { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .walletGrid strong { font-variant-numeric: tabular-nums; }
 .marketHelp { max-width: 1320px; margin: 1.2rem auto; color: var(--arcade-green); font-size: .85rem; }
 .marketHelp > summary { width: fit-content; }
@@ -349,14 +349,14 @@
 .marketHelp { color: #172923; }
 .marketHelp .explainer { color: #172923; }
 .lotHeader { border-radius: 0; }
-.confirmModal { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.confirmModal { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 
 .hero::after { display: none; background: #efc451; }
 .emptyState { }
 .emptyState > svg { color: var(--arcade-green); }
 
-.confirmModal, .receiptModal { color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.confirmModal footer button:last-child, .receiptModal button, .routeGrid article > button:not(:disabled) { color: #172923; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; }
+.confirmModal, .receiptModal { color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.confirmModal footer button:last-child, .receiptModal button, .routeGrid article > button:not(:disabled) { color: #172923; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; }
 .receiptGoal { border-width: 2px; box-shadow: none; }
 @media (max-width: 680px) { .walletGrid strong { font-family: ui-monospace, monospace; font-size: clamp(.9rem, 3vw, 1.3rem); overflow-wrap: normal; } }
 
@@ -366,28 +366,28 @@
 .heroCopy h1 { color: #172923; font-size: clamp(36px, 6vw, 62px); }
 .heroCopy p { color: #172923; font-size: 13px; }
 .walletGrid { gap: 12px; }
-.walletGrid article { color: #172923; padding: 12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.walletGrid article { color: #172923; padding: 12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .walletGrid article:nth-child(2), .walletGrid article:nth-child(3) {
-  --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp"));
+  --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg"));
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+  border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .walletGrid article svg, .walletGrid small, .walletGrid em { color: #172923; }
 .walletGrid strong { color: #172923; }
 .marketHelp { margin: 0 auto 18px; max-width: 1320px; font-size: 11px; }
 .marketLayout { grid-template-columns: 230px minmax(0, 1fr); gap: 28px; }
-.lotRail { color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.lotRail { color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .lotRail > header { border-bottom: 2px solid #172923; padding: 14px; background: var(--game-surface-warm); border-radius: var(--game-panel-radius, 2px); }
 .lotRail h2 { font-size: 20px; }
-.lotRail button { border: var(--game-control-border-width, 2px) solid #172923; border-bottom: 2px solid #172923; padding: 14px; color: #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.lotRail button { border: var(--game-control-border-width, 2px) solid #172923; border-bottom: 2px solid #172923; padding: 14px; color: #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .lotRail button:hover:not(:disabled), .lotRail button[data-selected] {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   background: transparent;
   border-color: transparent;
   color: #172923; }
-.lotRail button[data-selected] { box-shadow: none; --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); background: transparent; border-color: transparent; color: #172923; }
+.lotRail button[data-selected] { box-shadow: none; --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); background: transparent; border-color: transparent; color: #172923; }
 .lotRail button[data-sold] {
   background: transparent;
   border-color: transparent; }
@@ -405,7 +405,7 @@
 .cultureDetails p { margin: 0 0 12px; }
 .routeHeading { gap: 10px; margin: 12px 0; }
 .routeHeading h3 { color: #172923; font-size: clamp(22px, 4vw, 32px); }
-.routeHeading button { min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.routeHeading button { min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .workshopScene { position: relative; height: clamp(210px, 33vw, 360px); overflow: hidden; isolation: isolate; border: 2px solid #172923; background: var(--game-surface-warm); border-radius: 16px; margin-top: 18px; }
 .workshopScene > img { object-fit: cover; object-position: 50% 25%; }
 .sceneCaption { position: absolute; z-index: 2; inset: auto 20px 18px; display: grid; gap: 6px; background: #fff8e7; color: #172923; padding: 12px 16px; border: 1px solid #172923; border-radius: var(--game-panel-radius, 2px); max-width: min(480px,calc(100% - 40px)); }
@@ -414,14 +414,14 @@
 .sceneCaption > small { max-width: 65ch; font-size: 11px; line-height: 1.4; }
 .machineCount { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px 0; background: #fff1d6; color: #172923; font-size: 11px; }
 .machineMenu { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(116px, 1fr); overflow-x: auto; scrollbar-width: thin; scrollbar-color: #149b8b #fff1d6; scroll-snap-type: x proximity; background: #fff1d6; gap: 12px; padding: 14px 4px 18px; }
-.machineMenu button { display: grid; align-content: start; justify-items: center; gap: 7px; min-height: 105px; padding: 10px 8px; border-bottom: 3px solid transparent; color: #172923; scroll-snap-align: center; text-align: center; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.machineMenu button { display: grid; align-content: start; justify-items: center; gap: 7px; min-height: 105px; padding: 10px 8px; border-bottom: 3px solid transparent; color: #172923; scroll-snap-align: center; text-align: center; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .machineMenu button > svg { width: 26px; height: 26px; }
 .machineMenu button strong { font-size: 11px; line-height: 1.25; }
 .machineMenu button small { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #172923; }
 .machineMenu button[data-available="true"] small { color: #172923; }
-.machineMenu button[aria-pressed="true"] { border-bottom-color: transparent; color: #172923; border-color: transparent; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; }
+.machineMenu button[aria-pressed="true"] { border-bottom-color: transparent; color: #172923; border-color: transparent; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; }
 .machineMenu button:hover:not(:disabled) {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   background: transparent;
   border-color: transparent;
   color: #172923; }
@@ -429,16 +429,16 @@
 .decisionGuide { border: 0; box-shadow: none; background: transparent; margin: 0; gap: 8px; }
 .decisionGuide > header, .decisionGuide > article { border: 0; background: transparent; box-shadow: none; }
 .routeGrid { display: block; margin: 0 0 24px; padding: 8px 20px 20px; border: 1px solid #172923; border-radius: var(--game-panel-radius, 2px); background: #fff8e7; box-shadow: var(--game-panel-shadow, none); color: #172923; margin-top: 14px; }
-.routeGrid article { padding: 0; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.routeGrid article[data-recommended], .routeGrid article[data-pinned], .routeGrid article[data-mission] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.routeGrid article:not([data-available]), .routeGrid article[data-pinned]:not([data-available]), .routeGrid article[data-mission]:not([data-pinned]), .routeGrid article[data-mastered] { outline: none; opacity: 1; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article { padding: 0; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article[data-recommended], .routeGrid article[data-pinned], .routeGrid article[data-mission] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.routeGrid article:not([data-available]), .routeGrid article[data-pinned]:not([data-available]), .routeGrid article[data-mission]:not([data-pinned]), .routeGrid article[data-mastered] { outline: none; opacity: 1; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .routeGrid article > header > span { border: 0; background: #bfe9db; border-radius: var(--game-panel-radius, 2px); box-shadow: none; }
 .routeGrid article > dl { gap: 10px; border: 0; background: transparent; }
 .routeGrid article > dl > div { border: 0; border-bottom: 2px solid #172923; background: transparent; box-shadow: none; padding: 10px 0; }
-.routeGrid article > button:not(:disabled) { border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; min-height: 50px; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.routeGrid article > button:not(:disabled) { border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; box-shadow: none; min-height: 50px; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .routeBadges span { border: 0; box-shadow: none; border-radius: var(--game-panel-radius, 2px); }
-.soldSummary { color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.emptyState { overflow: hidden; padding: 24px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.soldSummary { color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.emptyState { overflow: hidden; padding: 24px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .emptyArt { width: calc(100% + 48px); max-width: none; height: 260px; object-fit: cover; margin: -24px -24px 20px; }
 .receiptIllustration { position: relative; width: 108px; height: 100px; margin: 0 auto 8px; pointer-events: none; }
 .receiptPortrait { position: absolute; inset: 0; overflow: hidden; }
@@ -470,13 +470,13 @@
 .cookingFallback { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--game-panel-radius, 2px); background: #fff1d6; color: #172923; }
 .cookingFallback svg { width: 45%; height: 45%; }
 
-.demandPanel { display: grid; gap: 12px; padding: 18px; margin-block: 16px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.demandPanel { display: grid; gap: 12px; padding: 18px; margin-block: 16px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .demandPanel > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .demandPanel p { margin: 0; line-height: 1.5; }
 .demandPanel > button { justify-self: start; text-decoration: underline; font-weight: 700; min-height: 44px; }
 .priceChoices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.priceChoices button { display: grid; gap: 7px; padding: 14px 10px; border: var(--game-control-border-width, 2px) solid #172923; text-align: left; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
-.priceChoices button[aria-pressed="true"] { border-color: transparent; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; color: #172923; }
+.priceChoices button { display: grid; gap: 7px; padding: 14px 10px; border: var(--game-control-border-width, 2px) solid #172923; text-align: left; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.priceChoices button[aria-pressed="true"] { border-color: transparent; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; color: #172923; }
 .priceChoices button:focus-visible { outline: 3px solid #172923; outline-offset: 3px; }
 .priceChoices span { font-weight: 900; font-size: 1.2rem; }
 @media (max-width: 540px) { .priceChoices { grid-template-columns: 1fr; } .priceChoices button { grid-template-columns: 1fr auto; } .priceChoices small { grid-column: 1 / -1; } }

@@ -34,6 +34,8 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
   const inProgress = tours.some(tour => tour.status === "running");
   const pane = (selection.requested === initialTourId ? selection.pane : undefined) ?? (initialTourId || inProgress ? "follow" : "prepare");
   const selectPane = (next: typeof pane) => setSelection({ requested: initialTourId, pane: next });
+  const prepareTab = useRef<HTMLButtonElement>(null);
+  const prepareFromEmpty = () => { prepareTab.current?.focus(); selectPane("prepare"); };
   useEffect(() => {
     if (!initialTourId || !hasSelectedTour || pane !== "follow" || focusedTour.current === initialTourId) return;
     const heading = selectedTourHeading.current;
@@ -53,7 +55,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
     <KqStaffOperationsStatus controller={controller} label="Prospection" disabled={!!controller.pending} />
     {snapshot ? <>
       <nav className={styles.panes} data-kq-palette="choices" aria-label="Organiser la prospection">
-        <button type="button" className={retro.sectionSign} aria-current={pane === "prepare" ? "page" : undefined} onClick={() => selectPane("prepare")}><MapPin size={18} aria-hidden="true"/>Préparer</button>
+        <button ref={prepareTab} type="button" className={retro.sectionSign} aria-current={pane === "prepare" ? "page" : undefined} onClick={() => selectPane("prepare")}><MapPin size={18} aria-hidden="true"/>Préparer</button>
         <button type="button" className={retro.sectionSign} aria-current={pane === "follow" ? "page" : undefined} onClick={() => selectPane("follow")}><Route size={18} aria-hidden="true"/>{inProgress ? "Suivre · en cours" : "Suivre"}</button>
         <button type="button" className={retro.sectionSign} aria-current={pane === "contacts" ? "page" : undefined} onClick={() => selectPane("contacts")}><Users size={18} aria-hidden="true"/>Contacts · {contacts.length}</button>
       </nav>
@@ -67,7 +69,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
         const employee = snapshot.state.employees.find(person => person.id === id);
         return employee ? <KqStaffPortrait person={employee} /> : null;
       }} />
-      {tours.length ? <details className={styles.register} open><summary>Journal des sorties</summary><KqStaffTaskList snapshot={snapshot} tasks={tours} title="Rendez-vous et résultats" /></details> : <p>Aucune tournée enregistrée. Prépare une nouvelle sortie.</p>}
+      {tours.length ? <details className={styles.register}><summary>Journal des sorties · {tours.length}</summary><KqStaffTaskList snapshot={snapshot} tasks={tours} title="Rendez-vous et résultats" /></details> : <div className={styles.emptyContacts}><p>Aucune tournée enregistrée.</p><button type="button" className={retro.sectionSign} disabled={disabled} onClick={prepareFromEmpty}>Préparer une tournée</button></div>}
       </> : null}
       {pane === "prepare" ? <section aria-label="Nouvelle tournée" className={styles.booking}>
         <h3>Préparer une tournée</h3>
@@ -92,7 +94,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
             {onOpenContact ? <button className={retro.sectionSign} disabled={disabled} onClick={() => onOpenContact(shop.id)}>Proposer un lot</button>
               : <Link className={retro.sectionSign} prefetch={false} href={`/arene/placard?view=market&section=sales&contact=${encodeURIComponent(shop.id)}`}>Proposer un lot</Link>}
           </li>)}</ul>
-        </> : <p>Pas encore de contact. Un rendez-vous réussi peut ouvrir ta première boutique.</p>}
+        </> : <div className={styles.emptyContacts}><p>Pas encore de contact. Un rendez-vous réussi peut ouvrir ta première boutique.</p><button type="button" className={retro.sectionSign} disabled={disabled} onClick={prepareFromEmpty}>Préparer une tournée</button></div>}
       </section> : null}
     </> : null}
     <KqStaffOperationsConfirmation controller={controller} />

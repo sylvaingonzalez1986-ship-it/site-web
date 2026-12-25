@@ -25,7 +25,7 @@
 .notebookSections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
 .rankingNavigation a, .notebookSections a,
 .filterButton, .seasonSelect, .scrollControls button {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   display: flex;
   min-width: 0;
   min-height: 48px;
@@ -48,7 +48,7 @@
 .rankingNavigation svg, .notebookSections svg { flex-shrink: 0; width: 20px; height: 20px; }
 .rankingNavigation a[aria-current="page"], .notebookSections a[data-active],
 .filterButton[aria-pressed="true"] {
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
   color: #fff8e7;
 }
 .filterButton:disabled { opacity: .5; cursor: not-allowed; }
@@ -68,7 +68,7 @@
 .layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, .85fr); align-items: start; gap: 1.5rem; }
 .boardColumn, .reviewColumn { min-width: 0; }
 .board {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   min-width: 0;
   padding: 1.25rem;
   border: 2px solid transparent;
@@ -84,7 +84,7 @@
 .boardTitle > strong small { color: #456052; font: 700 .8rem/1.5 var(--font-body), Arial, sans-serif; white-space: nowrap; }
 .boardTitle p { margin: .5rem 0 0; color: #456052; font-size: .78rem; line-height: 1.5; }
 .scrollControls { display: flex; flex: 0 0 auto; gap: .35rem; }
-.scrollControls button { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); width: 44px; height: 44px; min-height: 44px; padding: .5rem; }
+.scrollControls button { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); width: 44px; height: 44px; min-height: 44px; padding: .5rem; }
 .scrollControls svg { width: 20px; height: 20px; }
 .columnLabels { display: grid; grid-template-columns: 32px minmax(0, 1fr) 77px; gap: .7rem; align-items: end; margin-inline: .35rem; padding: .7rem .7rem; border-block: 1px solid #17292355; color: #456052; font: 800 .6rem/1.5 var(--font-mono), ui-monospace, monospace; text-transform: uppercase; }
 .columnLabels span:last-child { text-align: right; }
@@ -92,7 +92,7 @@
 .list { display: grid; gap: .4rem; margin: 0; padding: 0; list-style: none; }
 .list > li { min-width: 0; }
 .board .row {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 77px;
   align-items: center;
@@ -126,7 +126,7 @@
 .score > strong { color: #087b70; font: 900 1.65rem/1 var(--font-display), Impact, sans-serif; white-space: nowrap; }
 .score > strong small { display: block; margin-top: .15rem; color: #456052; font: 700 .65rem/1.3 var(--font-body), Arial, sans-serif; }
 .score > span { color: #456052; font-size: .68rem; white-space: nowrap; }
-.board .row[data-selected] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.board .row[data-selected] { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .empty { display: grid; justify-items: center; gap: .75rem; padding: 2.5rem .75rem; text-align: center; }
 .empty svg { color: #087b70; }
 .empty strong { font: 900 1.6rem/1.2 var(--font-display), Impact, sans-serif; }
@@ -143,7 +143,7 @@
   .rankingNavigation a:hover, .notebookSections a:hover,
   .filterButton:not(:disabled):hover, .scrollControls button:hover,
   .board .row:hover {
-    --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+    --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
     color: #172923;
   }
 }

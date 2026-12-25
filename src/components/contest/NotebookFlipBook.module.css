@@ -718,3 +718,7 @@
     transition: none !important;
   }
 }
+
+/* One pointer gesture path. Let the browser cancel horizontal detection when
+   the user scrolls vertically or pinches. Do not disable intentional zoom. */
+.gestureSurface { touch-action:pan-y pinch-zoom !important; }

@@ -13,7 +13,7 @@
 .sheet h3 { margin: 0; font-size: 1.08rem; }
 .skills { list-style: none; margin: 0; padding: 0; display: grid; gap: 15px; }
 .trait { padding-top: 14px; border-top: 1px solid #17292330; color: #24594e; font-size: .82rem; }
-.cost { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 28px; min-width: 0; padding: 18px; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.cost { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 7px 28px; min-width: 0; padding: 18px; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .costHeading { display: grid; gap: 7px; align-content: center; }
 .costHeading > span { font-size: .8rem; }
 .costHeading > strong { font-size: clamp(1.4rem, 3vw, 1.8rem); line-height: 1.2; overflow-wrap: anywhere; }

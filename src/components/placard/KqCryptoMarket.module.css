@@ -1,4 +1,4 @@
-.market { min-width:0; margin-top:26px; padding:28px; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.market { min-width:0; margin-top:26px; padding:28px; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .header { display:flex; gap:18px; align-items:center; }
 .header h3 { margin:5px 0; font:900 clamp(1.65rem,3vw,2.1rem)/1.1 var(--font-display),Impact,sans-serif; text-transform:uppercase; }
 .header p { margin:0; color:#536058; font-size:.9rem; }
@@ -11,23 +11,23 @@
 .status small,.asset small,.position header small,.history small { display:block; margin-top:5px; color:#536058; font-size:.72rem; font-weight:500; line-height:1.5; }
 .status i { display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:#fff1d6; }
 .status i[data-live=true] { background:#fff1d6; box-shadow:none; }
-.market button { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 14px; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; color:#172923; font:750 .8rem/1.4 var(--font-body),sans-serif; cursor:pointer; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.market button:hover:not(:disabled) { border-color:transparent; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; color:#172923; }
-.market button:disabled { cursor:not-allowed; opacity:1; border-color:transparent; color:#667064; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; }
+.market button { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:10px 14px; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; color:#172923; font:750 .8rem/1.4 var(--font-body),sans-serif; cursor:pointer; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.market button:hover:not(:disabled) { border-color:transparent; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; color:#172923; }
+.market button:disabled { cursor:not-allowed; opacity:1; border-color:transparent; color:#667064; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; }
 .market button:focus-visible { outline:3px solid #172923; outline-offset:3px; box-shadow:none; border-color:transparent; }
 .market input:focus-visible { outline:3px solid #172923; outline-offset:3px; box-shadow:none; }
 .market .history summary:focus-visible { outline:3px solid #172923; outline-offset:3px; box-shadow:none; }
 .summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:6px; }
-.summary>div { padding:20px; min-width:0; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.summary>div:first-child { color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.summary>div { padding:20px; min-width:0; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.summary>div:first-child { color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .summary>div:first-child small { color:#172923; }
 .summary>div:first-child strong { color:#172923; }
-.summary>div:last-child { --game-panel-art:var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.summary>div:last-child { --game-panel-art:var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .summary small { display:block; color:#536058; font-size:.74rem; line-height:1.5; margin-bottom:8px; }
 .summary strong { font:900 clamp(1.3rem,2.6vw,1.8rem)/1.2 var(--font-display),Impact,sans-serif; overflow-wrap:anywhere; }
 .tabs { display:flex; gap:6px; padding:5px; margin:26px 0 20px; background:#fff1d6; border:1px solid #17292340; border-radius:var(--game-panel-radius, 2px); }
-.tabs button { flex:1; border:var(--game-control-border-width, 2px) solid #172923; padding:12px 10px; color:#536058; border-radius:0; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.market .tabs button[aria-selected=true] { border-color:transparent; color:#fff1d6; box-shadow:none; --game-control-art:var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); background:transparent; }
+.tabs button { flex:1; border:var(--game-control-border-width, 2px) solid #172923; padding:12px 10px; color:#536058; border-radius:0; box-shadow:none; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.market .tabs button[aria-selected=true] { border-color:transparent; color:#fff1d6; box-shadow:none; --game-control-art:var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); background:transparent; }
 .search { display:flex; gap:10px; align-items:center; padding:10px 14px; border:1px solid #172923; border-radius:var(--game-panel-radius, 2px); background:#fffaf0; color:#536058; }
 .search input { min-width:0; width:100%; background:transparent; border:0; color:#172923; font:inherit; font-size:.9rem; min-height:28px; }
 .search input::placeholder { color:#536058; opacity:1; }
@@ -35,7 +35,7 @@
 .listHeading { padding:18px 14px 10px; color:#536058; font:750 .64rem/1.5 ui-monospace,monospace; text-transform:uppercase; letter-spacing:.02em; }
 .listHeading span:nth-child(3) { text-align:right; }
 .listHeading span:last-child { text-align:center; }
-.list { overflow:hidden; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.list { overflow:hidden; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .row { padding:17px 14px; border-bottom:1px solid #17292340; }
 .row:nth-child(even) { background:#f7ead1; }
 .row:last-child { border-bottom:0; }
@@ -51,15 +51,15 @@
 .quote small { display:block; margin-top:7px; font-size:.73rem; font-weight:700; }
 .market [data-positive=true] { color:#076c61; }
 .market [data-positive=false] { color:#8a3427; }
-.market .row button { color:#172923; border-color:transparent; --game-control-art:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background:transparent; }
-.market .row button:hover:not(:disabled) { --game-control-art:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background:transparent; border-color:transparent; color:#172923; }
-.market .row button:disabled { border-color:transparent; color:#536058; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; }
+.market .row button { color:#172923; border-color:transparent; --game-control-art:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background:transparent; }
+.market .row button:hover:not(:disabled) { --game-control-art:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background:transparent; border-color:transparent; color:#172923; }
+.market .row button:disabled { border-color:transparent; color:#536058; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; }
 .pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; font-size:.82rem; font-weight:700; }
 .empty { padding:20px; background:#fff1d6; border-left:3px solid #172923; color:#536058; font-size:.85rem; line-height:1.8; }
 .error,.success { padding:14px 16px; font-size:.82rem; line-height:1.65; border-left:4px solid #172923; background:#f7ded1; color:#8a3427; }
 .success { border-color:#172923; background:#d8eee3; color:#076c61; }
 .positions { display:grid; gap:14px; }
-.position { padding:22px; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.position { padding:22px; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .position header { display:flex; align-items:center; justify-content:space-between; gap:15px; }
 .position header>div { min-width:0; overflow-wrap:anywhere; }
 .position header strong { font-size:1.02rem; }
@@ -67,7 +67,7 @@
 .position dl>div { display:flex; justify-content:space-between; gap:12px; }
 .position dt { color:#536058; }
 .position dd { text-align:right; margin:0; font-weight:750; overflow-wrap:anywhere; min-width:0; }
-.order { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(560px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); height:fit-content; overflow:auto; overscroll-behavior:contain; padding:0; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.order { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(560px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); height:fit-content; overflow:auto; overscroll-behavior:contain; padding:0; color:#172923; --game-panel-art:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; border-image:var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .order::backdrop { background:#172923c9; backdrop-filter:blur(3px); }
 .orderHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:24px 26px 20px; border-bottom:2px solid #172923; background:var(--game-surface-warm); }
 .orderHeader>div { min-width:0; }
@@ -75,7 +75,7 @@
 .orderIdentity>div { min-width:0; }
 .orderIdentity .coin { width:44px; height:44px; }
 .orderHeader h4 { font:900 1.8rem/1.15 var(--font-display),Impact,sans-serif; text-transform:uppercase; margin:8px 0 0; overflow-wrap:anywhere; }
-.market .close { width:44px; min-width:44px; height:44px; padding:8px; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; box-shadow:none; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color:#172923; }
+.market .close { width:44px; min-width:44px; height:44px; padding:8px; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; box-shadow:none; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color:#172923; }
 .orderBody { padding:20px 26px 26px; }
 .orderBody>p { margin:0 0 20px; }
 .order p,.order small { font-size:.8rem; line-height:1.7; }
@@ -98,10 +98,10 @@
 .expiry { padding:12px 14px; background:#fff1d6; border-left:3px solid #172923; color:#172923; }
 .expiry[data-expired=true] { background:#f7ded1; border-color:#172923; color:#8a3427; }
 .actions { display:flex; gap:10px; margin-top:24px; flex-wrap:wrap; }
-.actions button { flex:1 1 180px; min-height:48px; background:transparent; box-shadow:none; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.market .actions button:first-child { border-color:transparent; color:#172923; --game-control-art:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background:transparent; }
-.market .actions button:first-child:hover:not(:disabled) { --game-control-art:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background:transparent; border-color:transparent; color:#172923; }
-.market .actions button:disabled { border-color:transparent; color:#536058; --game-control-art:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background:transparent; }
+.actions button { flex:1 1 180px; min-height:48px; background:transparent; box-shadow:none; border-color:transparent; border-image:var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.market .actions button:first-child { border-color:transparent; color:#172923; --game-control-art:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background:transparent; }
+.market .actions button:first-child:hover:not(:disabled) { --game-control-art:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background:transparent; border-color:transparent; color:#172923; }
+.market .actions button:disabled { border-color:transparent; color:#536058; --game-control-art:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background:transparent; }
 .history { margin-top:22px; font-size:.84rem; border-top:1px solid #17292340; }
 .history summary { cursor:pointer; padding:16px 0; color:#536058; font-weight:750; }
 .history>div { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid #17292340; }

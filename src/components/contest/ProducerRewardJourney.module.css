@@ -1,5 +1,5 @@
 .journey, .login {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   min-width: 0;
   margin: 0 0 28px;
   padding: clamp(18px, 3vw, 26px);
@@ -19,7 +19,7 @@
 .intro { margin: 10px 0 0; font-size: 13px; }
 .producerSelect { display: grid; gap: 7px; min-width: 0; margin-top: 16px; font-weight: 800; }
 .producerSelect select {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   width: 100%;
   min-width: 0;
   min-height: 48px;
@@ -49,7 +49,7 @@
 .flowers > li > span:first-child { flex-basis: 100%; color: #172923; font-size: 13px; }
 .flowerQuantity { width: 100%; padding-top: 3px; color: #38594f; font-size: 11px; line-height: 1.65; }
 .surprise {
-  --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp"));
+  --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg"));
   min-width: 0;
   padding: 20px 18px;
   border: 2px solid transparent;
@@ -84,7 +84,7 @@
 .heritageHint { margin: 10px 0 0; font-size: 11px; font-weight: 800; }
 
 .heritageLink, .claimButton {
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -105,8 +105,8 @@
   cursor: pointer;
 }
 .claimButton svg { flex-shrink: 0; }
-.claimButton[data-tone="completion"] { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); color: #172923; }
-.claimButton:disabled { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); color: #172923; opacity: .55; cursor: not-allowed; }
+.claimButton[data-tone="completion"] { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); color: #172923; }
+.claimButton:disabled { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); color: #172923; opacity: .55; cursor: not-allowed; }
 .claimButton:active:not(:disabled), .heritageLink:active { transform: translateY(1px); }
 .journey :where(button, a, summary, select):focus-visible, .login a:focus-visible { outline: 3px solid #087b70; outline-offset: 4px; box-shadow: 0 0 0 6px #fff1d6; }
 .rewardRules { margin-top: 6px; font-size: 12px; line-height: 1.65; }
@@ -120,7 +120,7 @@
   .heritageArtwork { width: 100%; max-width: 220px; }
 }
 @media (hover: hover) {
-  .claimButton:hover:not(:disabled), .heritageLink:hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); color: #fff1d6; }
+  .claimButton:hover:not(:disabled), .heritageLink:hover { --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); color: #fff1d6; }
 }
 @media (max-width: 359px) {
   .journey, .login { padding: 18px 14px; }

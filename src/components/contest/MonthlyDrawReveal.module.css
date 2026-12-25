@@ -40,7 +40,7 @@
 .pop {
   position: relative;
   padding: 9px;
-  border-image: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")) 48 fill / 16px;
+  border-image: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")) 48 fill / 16px;
   isolation: isolate;
   animation: arrive .33s ease-out;
 }
@@ -238,12 +238,12 @@
   font: 800 24px/1.1 var(--font-display), Impact, sans-serif;
   color: #fff4dc;
   border: 2px solid transparent;
-  border-image: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")) 40 fill / 15px;
+  border-image: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")) 40 fill / 15px;
   background: transparent;
   text-decoration: none;
 }
-.pop[data-phase="spinning"] .action { border-image-source: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); }
-.pop[data-outcome="won"] .action { color: #152f26; border-image-source: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.pop[data-phase="spinning"] .action { border-image-source: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); }
+.pop[data-outcome="won"] .action { color: #152f26; border-image-source: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .links { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .links button { text-decoration: underline; text-underline-offset: 3px; font-size: 14px; min-height: 44px; font-weight: 700; padding: 4px 7px; color: #123d2e; background: transparent; }
 .links button + button { margin-left: 14px; }

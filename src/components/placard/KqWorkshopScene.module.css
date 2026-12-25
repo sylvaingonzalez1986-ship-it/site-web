@@ -4,7 +4,7 @@
   min-width: 0;
   padding: 7px 13px;
   border: 2px solid transparent;
-  border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  border-image: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   background: transparent;
 }
 .summary dt { color: var(--board-muted, #45564d); font-size: 12px; line-height: 1.35; }
@@ -13,9 +13,9 @@
 .sceneToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 1px 4px; }
 .sceneToolbar p { margin: 0; font-size: 12px; line-height: 1.4; }
 .zoomHint { flex-basis: 100%; }
-.sceneToolbar button, .machine, .marker { background: transparent; border: 2px solid transparent; border-color: transparent; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url('/placard/ui/control-paper-v2.webp')); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: inherit; }
+.sceneToolbar button, .machine, .marker { background: transparent; border: 2px solid transparent; border-color: transparent; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url('/placard/ui/estran-control-paper.svg')); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: inherit; }
 .sceneToolbar button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 6px; min-height: 44px; padding: 9px 13px; font: 700 13px/1.3 var(--font-body), sans-serif; cursor: pointer; }
-.sceneToolbar button:hover:not(:disabled), .sceneToolbar button[aria-pressed='true'], .machine:hover:not(:disabled), .machine[aria-expanded='true'], .station:hover .marker, .station:focus-visible .marker { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
+.sceneToolbar button:hover:not(:disabled), .sceneToolbar button[aria-pressed='true'], .machine:hover:not(:disabled), .machine[aria-expanded='true'], .station:hover .marker, .station:focus-visible .marker { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
 .viewport { width: 100%; min-width: 0; padding-block-end: 14px; overflow: auto; overscroll-behavior: contain; scrollbar-color: #087b70 #fff1d6; touch-action: pan-x pan-y; background: #fef3e1; border-radius: 5px; }
 .viewport[data-zoomed='true'] { max-height: min(62svh, 620px); }
 .viewport:focus-visible { outline: 3px solid #087b70; outline-offset: -3px; }
@@ -33,8 +33,8 @@
 .artwork svg, .support svg { display: block; width: 100%; height: 100%; user-select: none; }
 .station[data-owned='true'][data-installed='false'] .artwork { filter: saturate(.65); }
 .marker { position: absolute; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 3px; width: 40px; height: 32px; transform: translate(-50%, -50%); font: 800 14px/1 var(--font-body), sans-serif; --game-control-edge: 9px; }
-.marker[data-free='true'] { --game-control-art: var(--game-control-cream, var(--game-control-paper, url('/placard/ui/control-paper-v2.webp'))); }
-.station[data-maintenance-due='true'] .marker { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
+.marker[data-free='true'] { --game-control-art: var(--game-control-cream, var(--game-control-paper, url('/placard/ui/estran-control-paper.svg'))); }
+.station[data-maintenance-due='true'] .marker { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
 .legend { display: flex; align-items: center; gap: 7px; }
 .freeKey { width: 17px; height: 12px; border: 1.5px dashed #78623b; }
 .machines { display: grid; gap: 3px; padding: 0; margin: 0; list-style: none; }
@@ -62,7 +62,7 @@
   .marker, .footprints polygon { transition: filter .16s ease, fill .16s ease; }
   .station:hover .marker { filter: brightness(1.04); }
 }
-.start{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:8px 0 12px;border-bottom:1px solid #173d3333}.start h3{margin:0 0 4px;font-size:1.04rem}.start p{max-width:48ch;margin:0;font-size:.84rem;line-height:1.45}.start button{min-height:44px}.machine[data-owned=true][data-installed=false]{--game-control-art:var(--game-control-gold,url('/placard/ui/control-gold-v2.webp'))}
+.start{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:8px 0 12px;border-bottom:1px solid #173d3333}.start h3{margin:0 0 4px;font-size:1.04rem}.start p{max-width:48ch;margin:0;font-size:.84rem;line-height:1.45}.start button{min-height:44px}.machine[data-owned=true][data-installed=false]{--game-control-art:var(--game-control-gold,url('/placard/ui/estran-control-gold.svg'))}
 
 /* Brass rivets identify the six stations without obscuring neighbouring tools. */
 .viewer {container: kq-shed / inline-size}

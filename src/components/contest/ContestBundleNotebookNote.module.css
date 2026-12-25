@@ -1,4 +1,4 @@
-.note { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); position: relative; display: grid; gap: 11px; min-width: 0; margin: 20px 0; padding: 22px 20px 17px; border: 2px solid transparent; border-radius: 0; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; background: transparent; color: #172923; box-shadow: none; overflow-wrap: anywhere; }
+.note { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); position: relative; display: grid; gap: 11px; min-width: 0; margin: 20px 0; padding: 22px 20px 17px; border: 2px solid transparent; border-radius: 0; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; background: transparent; color: #172923; box-shadow: none; overflow-wrap: anywhere; }
 .note p { margin: 0; font: 500 12px/1.65 var(--font-body), Arial, sans-serif; }
 .note .title { display: flex; align-items: center; gap: 8px; font: 800 27px/1.1 var(--font-display), Impact, sans-serif; text-transform: uppercase; }
 .title svg { flex-shrink: 0; }
@@ -31,7 +31,7 @@
 .checklist button > svg { flex-shrink: 0; }
 .checklist .flowerName { min-height: 44px; padding-block: 12px; font-weight: 800; }
 .note .checklist p { margin-top: -2px; font-size: 10.5px; }
-.note .claim { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 18px; border: 2px solid transparent; border-radius: 0; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; background: transparent; box-shadow: none; color: #fff1d6; font: 800 12px/1.5 var(--font-body), Arial, sans-serif; cursor: pointer; }
+.note .claim { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 12px 18px; border: 2px solid transparent; border-radius: 0; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; background: transparent; box-shadow: none; color: #fff1d6; font: 800 12px/1.5 var(--font-body), Arial, sans-serif; cursor: pointer; }
 .claim svg { flex: 0 0 auto; }
 .claim:disabled { opacity: .55; cursor: not-allowed; }
 .claim:active:not(:disabled) { transform: translateY(1px); }
@@ -43,5 +43,5 @@
 .checklist button:focus-visible, .claim:focus-visible, .note a:focus-visible { outline: 2px solid #003f30; outline-offset: 3px; box-shadow: 0 0 0 5px #fffaf1; }
 .note[data-compact] { margin-block: 16px 20px; }
 .note[data-compact] .title { font-size: 25px; }
-@media (hover: hover) { .note .claim:hover:not(:disabled) { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); } }
+@media (hover: hover) { .note .claim:hover:not(:disabled) { --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); } }
 @media (max-width: 359px) { .note { padding: 18px 14px 15px; gap: 9px; } .note .title { gap: 6px; font-size: 24px; } .note p, .rewards { font-size: 11.5px; } .note .rule { font-size: 10.5px; } .details > p { font-size: 11px; } }

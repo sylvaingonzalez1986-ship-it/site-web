@@ -1,4 +1,4 @@
-.panel { min-width: 0; padding: 12px 18px; color: var(--game-ink, #172923); background: transparent; border: 2px solid transparent; border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.panel { min-width: 0; padding: 12px 18px; color: var(--game-ink, #172923); background: transparent; border: 2px solid transparent; border-image: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .panel > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; cursor: pointer; }
 .panel > summary::after { content: '+'; margin-left: auto; font-size: 1.4rem; }
 .panel[open] > summary::after { content: '−'; }

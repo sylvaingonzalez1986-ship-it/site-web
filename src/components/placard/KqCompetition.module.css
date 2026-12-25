@@ -1,15 +1,15 @@
 .arena { display:grid; gap:.85rem; color:var(--kq-ink,#122f2c); max-width:65rem; margin-inline:auto; width:100%; overflow-wrap:break-word; font-size:1rem; }
 .arena p { margin:.45rem 0; }
 .arena h3 { margin:.35rem 0 .6rem; font-size:1.2rem; }
-.arena button { display:inline-grid; place-content:center; min-height:44px; padding:.25rem .75rem; border:6px solid transparent; background:transparent; color:inherit; font:inherit; font-weight:700; border-image:var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; text-align:center; }
+.arena button { display:inline-grid; place-content:center; min-height:44px; padding:.25rem .75rem; border:6px solid transparent; background:transparent; color:inherit; font:inherit; font-weight:700; border-image:var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; text-align:center; }
 .arena button:not(:disabled), .arena summary, .arena label { cursor:pointer; }
 .arena button:disabled { opacity:.58; }
-.arena button.primary, .arena button[aria-pressed=true] { border-image-source:var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.arena button.primary, .arena button[aria-pressed=true] { border-image-source:var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .arena button[aria-pressed=true]::before { content:"✓"; position:absolute; inset-inline-start:.5rem; }
 .arena button[aria-pressed=true] { position:relative; padding-inline-start:1.5rem; }
 .arena :focus-visible { outline:3px solid #18514d; outline-offset:3px; }
 .nav { display:flex; flex-wrap:wrap; gap:.45rem; }
-.sheet, .notice { padding:clamp(.65rem, 3vw, 1.15rem); border:11px solid transparent; border-image:var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.sheet, .notice { padding:clamp(.65rem, 3vw, 1.15rem); border:11px solid transparent; border-image:var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .notice { color:#772e23; }
 .arena fieldset { margin:.8rem 0; border:1px solid #6f8881; border-radius:.4rem; min-inline-size:0; }
 .arena legend { font-weight:800; padding-inline:.25rem; }
@@ -95,7 +95,7 @@
 .loicDiceGuide {
   min-inline-size:0;
   border:11px solid transparent;
-  border-image:var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch;
+  border-image:var(--game-panel-paper,url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch;
   padding:.45rem clamp(.35rem,2vw,.9rem);
 }
 .loicDiceGuide h3 { margin:.1rem 0 .35rem; }

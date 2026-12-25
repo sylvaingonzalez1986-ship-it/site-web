@@ -13,8 +13,8 @@
 .intro { margin: .35rem 0 .75rem; font-size: .8125rem; line-height: 1.5; }
 .stepHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin: .9rem 0 .5rem; }
 .stepHeader h4 { margin: 0; font: 750 .875rem/1.4 var(--font-body), Arial, sans-serif; }
-.adjustment.adjustment button { min-width: 0; min-height: 44px; padding: .6rem .75rem; border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; color: #172923; background: transparent; box-shadow: none; font: 750 .8125rem/1.4 var(--font-body), Arial, sans-serif; cursor: pointer; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.adjustment button:not(:disabled):hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+.adjustment.adjustment button { min-width: 0; min-height: 44px; padding: .6rem .75rem; border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; color: #172923; background: transparent; box-shadow: none; font: 750 .8125rem/1.4 var(--font-body), Arial, sans-serif; cursor: pointer; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.adjustment button:not(:disabled):hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
 .adjustment button:disabled { opacity: .58; cursor: not-allowed; }
 .adjustment button:focus-visible, .adjustment summary:focus-visible, .stepHeader h4:focus-visible, .review:focus-visible, .redrawConfirmation:focus-visible, .status:focus-visible { outline: 3px solid #076c61; outline-offset: 3px; }
 .adjustment button.back { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding: .5rem .65rem; }
@@ -25,7 +25,7 @@
 .adjustment .chooseCard { display: grid; gap: .3rem; width: 100%; text-align: left; }
 .chooseCard strong { font-size: .875rem; line-height: 1.35; }
 .adjustment.adjustment .chooseCard > span { font-size: .8125rem; line-height: 1.45; font-weight: 500 !important; }
-.choice[data-selected] .chooseCard { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.choice[data-selected] .chooseCard { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .cardRules { margin: 0 .45rem; font-size: .8125rem; line-height: 1.5; }
 .adjustment.adjustment .cardRules > summary { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; margin: 0; padding: .4rem .1rem; list-style: none; font-size: .8125rem; font-weight: 650 !important; cursor: pointer; }
 .cardRules > summary > svg { flex: 0 0 auto; }
@@ -46,7 +46,7 @@
 .review > p:first-child > strong { font-size: .875rem; }
 .identical { margin: .65rem 0; padding-left: .65rem; border-left: 3px solid #b27b20; font-size: .8125rem; }
 .cost { margin: .65rem 0; font-size: .8125rem; font-weight: 750; }
-.adjustment button.primary { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.adjustment button.primary { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .redraw { border-top: 1px solid #17292340; padding-top: 1.1rem; }
 .redraw:first-of-type { border-top: 0; padding-top: 0; }
 .quota { margin: .35rem 0; font-size: .875rem; font-weight: 750; }
@@ -57,7 +57,7 @@
 .permission, .reserveNotice { margin: .5rem 0 .75rem; font-size: .8125rem; line-height: 1.5; }
 .reserveNotice { padding-left: .65rem; border-left: 3px solid #b27b20; }
 .adjustment .redrawButton { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-.redrawConfirmation { margin: .8rem 0 0; padding: .85rem; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; font-size: .8125rem; --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.redrawConfirmation { margin: .8rem 0 0; padding: .85rem; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; font-size: .8125rem; --game-panel-art: var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .redrawConfirmation > p { margin: .4rem 0 .7rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .actions button { flex: 1 1 6rem; }

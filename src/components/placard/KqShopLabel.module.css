@@ -34,7 +34,7 @@
   gap: .45rem;
   padding: clamp(6px, 2vw, 22px);
   border: 12px solid transparent;
-  border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill stretch;
+  border-image: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice, 48) fill stretch;
   overflow: hidden;
 }
 .header, .footer { flex: 0 0 auto; display: flex; align-items: center; gap: .45rem; }
@@ -53,12 +53,12 @@
 .control {
   display: inline-flex; align-items: center; justify-content: center; gap: .2rem; min-width: 44px; min-height: 44px;
   max-width: 100%; border: 8px solid transparent; padding: 1px .3rem; background: transparent;
-  border-image: var(--game-control-paper, url('/placard/ui/control-paper-v2.webp')) var(--game-control-slice, 40) fill / 9px / 0 stretch;
+  border-image: var(--game-control-paper, url('/placard/ui/estran-control-paper.svg')) var(--game-control-slice, 40) fill / 9px / 0 stretch;
   font: inherit; font-size: .81rem; font-weight: 800; line-height: 1.05; color: var(--ink); cursor: pointer; overflow-wrap: anywhere;
 }
 .control svg { flex: none; }
 .control[data-primary], .control[aria-selected='true'], .control[aria-pressed='true'] {
-  border-image-source: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp'));
+  border-image-source: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg'));
 }
 .control:disabled { opacity: .48; cursor: default; }
 .control:focus-visible, .swatch:focus-visible, .scene:focus-visible, .inputRow :focus-visible, .inline:focus-visible, .check:focus-within { outline: 3px solid #014c46; outline-offset: 1px; }
@@ -103,4 +103,34 @@
 @media (max-width: 485px) {
   .tabs .control { font-size: .77rem; padding-inline: 0; white-space: nowrap; overflow-wrap: normal; }
   .tabs .control svg { display: none; }
+}
+
+/* Visual viewport values are owned by the editor; keep the draft, tools and
+   application reachable even if a large font or keyboard leaves very little room. */
+.dialog { padding: max(5px, env(safe-area-inset-top,0px)) max(5px, env(safe-area-inset-right,0px)) max(5px, env(safe-area-inset-bottom,0px)) max(5px, env(safe-area-inset-left,0px)); }
+.header, .footer { flex-wrap:wrap; }
+.header > div { flex:1 1 7rem; min-width:0; }
+.header > button, .footer > button { flex-shrink:0; min-height:var(--kq-touch-min,44px); }
+.header .done { margin-left:0; }
+.footer > [data-primary] { flex:1 1 auto; }
+.tabs { grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr)); }
+.tabs .control { font-size:.875rem; white-space:normal; overflow-wrap:anywhere; min-width:0; }
+.tabs .control[aria-selected="true"] { text-decoration:underline; text-underline-offset:.15em; }
+.scene { min-height:var(--kq-touch-min,44px); }
+.dialog[data-ink-flow="true"][open] { overflow-y:auto; place-items:start center; }
+.dialog[data-ink-flow="true"] .frame { max-height:none; overflow:visible; }
+.dialog[data-ink-flow="true"] .body { flex:none; overflow:visible; }
+.dialog[data-ink-flow="true"] .preview[data-preview-mode='loupe'] .previewArt { max-width:100%; overflow:auto; }
+@media (min-width:671px) {
+  .dialog { padding: max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px)); }
+}
+@media (max-width: 485px) {
+  .tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tabs .control { font-size:.875rem; padding-inline:.25rem; }
+  .header h2 { font-size:1.15rem; }
+  .body { scrollbar-gutter:auto; }
+  .inputRow { grid-template-columns:minmax(0,1fr) minmax(min(5.1rem,100%),32%); }
+}
+@media (max-width: 330px) {
+  .inputRow { grid-template-columns:minmax(0,1fr); }
 }

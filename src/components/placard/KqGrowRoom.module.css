@@ -44,7 +44,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .sign, .tools button, .tools select {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   color: #263d32;
   border: 2px solid transparent;
   border-radius: 0;
@@ -67,11 +67,11 @@
 .sign small { font-size: max(.66rem, .77em); line-height: 1.15; margin-top: .1rem; }
 .sign b svg { width: .85em; height: .85em; margin-inline-end: .22em; vertical-align: baseline; }
 .pick:not([aria-pressed="true"]):hover .sign, .tools button:not(:disabled):not([aria-pressed="true"]):hover {
-  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
   color: var(--arcade-ink, #172923);
 }
 .pick[aria-pressed="true"] .sign, .tools button[aria-pressed="true"] {
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
   color: #fff3d2;
 }
 .pick:focus-visible .sign, .tools :is(button,select):focus-visible, .details summary:focus-visible {
@@ -168,7 +168,7 @@
   min-height: 44px;
   padding: 3px 4px;
   border: 2px solid transparent;
-  border-image: var(--game-control-art, var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+  border-image: var(--game-control-art, var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
   background: transparent;
   box-shadow: none;
   color: #14281e;
@@ -177,8 +177,8 @@
 }
 .careMarker:focus-visible { outline: 3px solid #fcdf81; outline-offset: 2px; }
 .careMarker > span { display: grid; gap: 2px; width: min(9em, 24vw); font-size: .73em; }
-.careMarker[data-care-zone-tone="working"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff5d8; }
-.careMarker[data-care-zone-tone="warning"] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.careMarker[data-care-zone-tone="working"] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff5d8; }
+.careMarker[data-care-zone-tone="warning"] { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .careMarker progress { width: 100%; height: 6px; accent-color: #b3e476; }
 .editorGrid { fill: none; stroke: #294b41; stroke-opacity: .55; stroke-width: .75px; }
 .isoFrame[data-warehouse-editor-tool] .isoOverlay [data-grow-footprint][data-selected="true"] {
@@ -243,7 +243,7 @@
 .isoFrame .isoOverlay [data-security-filmed="false"] { fill: #f3bd6970; stroke: #683c20; stroke-width: 1.3px; stroke-dasharray: 2 2; }
 .securityLeader { stroke: #23433a; stroke-width: 1.3px; fill: #f7edca; }
 .securityMarker {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   position: absolute;
   z-index: 3;
   display: flex;
@@ -262,8 +262,8 @@
   cursor: pointer;
   touch-action: manipulation;
 }
-.securityMarker:hover, .securityMarker[data-security-alarm-hit] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
-.securityMarker[aria-pressed="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff3d2; font-weight: 900; }
+.securityMarker:hover, .securityMarker[data-security-alarm-hit] { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
+.securityMarker[aria-pressed="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff3d2; font-weight: 900; }
 .securityMarker:focus-visible { outline: 2px dashed #173b30; outline-offset: -1px; }
 .cleaningActivity { color: #22473b; }
 .cleaningActivity circle { fill: #f5d694; stroke: currentColor; stroke-width: 1.35px; }
@@ -276,10 +276,10 @@
   place-items: center;
   border: 2px solid transparent;
   color: #173c35;
-  border-image: var(--game-control-art, var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
+  border-image: var(--game-control-art, var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
 .equipmentHotspot[data-care-station-active] {
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
   color: #fff7dd;
   outline: 1px dashed #dffb9f;
   outline-offset: -2px;
@@ -287,7 +287,7 @@
 .equipmentHotspot[data-care-station-hovered] { outline: 2px solid #dffb9f; outline-offset: 1px; }
 .equipmentHotspot[data-care-station-hovered]:not([data-care-station-active]) { outline-color: #efb58a; }
 .isoOverlay [data-care-station-leader] { stroke: #2b6555; stroke-width: 1.5px; stroke-dasharray: 4 2; }
-.coverageLegend { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: .45rem 0; padding: .5rem .65rem; list-style: none; color: #172923; font-size: .77rem; border: 2px solid transparent; border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.coverageLegend { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: .45rem 0; padding: .5rem .65rem; list-style: none; color: #172923; font-size: .77rem; border: 2px solid transparent; border-image: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .coverageLegend li { display: flex; align-items: center; gap: .36rem; }
 .coverageLegend [data-swatch] { width: 17px; height: 13px; border: 1px solid #344438; }
 .coverageLegend [data-swatch="served"] { background: #468779; }
@@ -318,7 +318,7 @@
 .sectorPicker { display: flex; align-items: end; flex-wrap: wrap; gap: .4rem; padding: .25rem; }
 .sectorPicker label { display: grid; min-width: 0; gap: .15rem; font-size: .85rem; font-weight: 700; }
 .sectorPicker select {
-  --game-control-art: var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper,url("/placard/ui/estran-control-paper.svg"));
   min-height: 44px; min-width: 0; max-width: 100%; padding: .35rem .6rem; font: inherit; color: inherit;
   background: transparent; border: 2px solid transparent; box-shadow: none;
   border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
@@ -328,15 +328,15 @@
 .cameraBar { display: flex; align-items: center; justify-content: space-between; gap: .4rem; color: var(--arcade-ink,#172923); font-size: .81rem; font-weight: 700; }
 .posts { display: flex; gap: .15rem; max-width: 100%; padding: 5px; overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
 .stationChoice {
-  --game-control-art: var(--game-control-paper,url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper,url("/placard/ui/estran-control-paper.svg"));
   display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .22rem;
   min-height: 44px; max-width: min(16rem,85%); padding: .42rem .85rem; cursor: pointer;
   color: var(--arcade-ink,#172923); border: 2px solid transparent; background: transparent; box-shadow: none;
   border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
   font-size: .83rem; line-height: 1.18; overflow-wrap: anywhere; 
 }
-.stationChoice:hover { --game-control-art: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
-.stationChoice[aria-pressed="true"] { --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp")); color: #fff3d2; }
+.stationChoice:hover { --game-control-art: var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
+.stationChoice[aria-pressed="true"] { --game-control-art: var(--game-control-teal,url("/placard/ui/estran-control-teal.svg")); color: #fff3d2; }
 .stationChoice:focus-visible { outline: 3px dashed var(--arcade-ink,#172923); outline-offset: 1px; }
 .stationChoice:disabled { opacity: .55; cursor: default; }
 .warehouseEditor { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .75rem; padding: 0 0 .3rem; }
@@ -345,7 +345,7 @@
 .editorHint { margin: .1rem 0 .35rem; font-size: .83rem; }
 .iso[data-warehouse-iso-viewport] :is(.cameraBar, .editorHint),
 .info[data-warehouse-service-status] {
-  --game-panel-art: var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper,url("/placard/ui/estran-panel-paper.svg"));
   padding: .3rem .7rem;
   color: var(--arcade-ink,#172923);
   border: 2px solid transparent;
@@ -477,11 +477,11 @@
 .cameraBar[data-orbit-tools] > span { flex: 1; text-align: center; min-width: 62px; font-size: 12px; }
 .cameraBar[data-orbit-tools] .tools { gap: 2px; }
 .cameraBar[data-orbit-tools] [data-grow-rotate] {
-  --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
   color: #fff3d2;
 }
 .cameraBar[data-orbit-tools] [data-grow-rotate]:hover {
-  --game-control-art: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art: var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));
   color: #172923;
 }
 .iso[data-warehouse-iso-viewport] { container-type:inline-size; }
@@ -504,7 +504,7 @@
 }
 .bedLink { display:flex; min-width:0; align-items:stretch; gap:1px; }
 .bedLink > button {
-  --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
   display:flex; align-items:center; justify-content:center; min-height:48px; color:#fff6d8;
   border:2px solid transparent; background:transparent; box-shadow:none; cursor:pointer;
   border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
@@ -513,8 +513,8 @@
 .bedEnter span:first-child { color:#132e27; font-size:12px; display:flex; padding:3px; border-radius:4px; line-height:1; font-variant-numeric:tabular-nums; }
 .bedEnter small { display:block; font-size:12px; font-weight:600; margin-top:3px; }
 .bedEnter svg { margin-left:auto; flex:none; }
-.bedLink .bedActions { --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")); flex:none; width:44px; padding:0; color:#172923; }
-.bedLink > button:hover { --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); color:#172923; }
+.bedLink .bedActions { --game-control-art:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); flex:none; width:44px; padding:0; color:#172923; }
+.bedLink > button:hover { --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); color:#172923; }
 .bedLink > button:focus-visible { outline:3px solid #0b5670; outline-offset:1px; }
 .bedAccess ~ .equipmentList summary { min-height:44px; line-height:28px; padding:6px; }
 @container (max-width: 383px) {
@@ -542,4 +542,19 @@
   .bedLinks { grid-template-columns: repeat(auto-fit,minmax(min(88px,100%),1fr)); }
   .bedLinks:has(.bedLink:nth-child(2)) .bedEnter { padding-inline:7px; font-size:12px; }
   .bedLinks:has(.bedLink:nth-child(2)) .bedEnter span:first-child { padding:1px; }
+}
+
+/* Only the warehouse / post-harvest editor: short iPhone viewport, keep camera
+   buttons and the direct bed action in the initial flow, not on the pick plane. */
+@media (max-width:500px) and (max-height:670px), (orientation:landscape) and (max-height:500px) {
+  .iso[data-warehouse-iso-viewport] .isoFrame[data-warehouse-overview]:not([data-care-map]):not([data-placing-cell]) {
+    height:clamp(150px,39svh,260px); min-height:150px; aspect-ratio:auto;
+  }
+  .iso[data-warehouse-iso-viewport] .isoFrame:is([data-placing-cell],[data-warehouse-editor-tool]:not([data-warehouse-editor-tool="inspect"])):not([data-care-map]) {
+    height:clamp(176px,43svh,280px); min-height:176px;
+  }
+  .iso[data-warehouse-iso-viewport] .cameraBar[data-orbit-tools] { gap:3px; }
+}
+.iso[data-warehouse-iso-viewport] .cameraBar[data-orbit-tools] button {
+  min-inline-size:var(--kq-touch-min,44px); min-block-size:var(--kq-touch-min,44px);
 }

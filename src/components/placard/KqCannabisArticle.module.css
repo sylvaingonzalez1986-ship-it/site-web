@@ -35,13 +35,13 @@
 .carbonAtoms { display: grid; grid-template-columns: repeat(5, 24px); gap: 6px; margin-block: 12px; }
 .carbonAtoms > span { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%; color: var(--game-teal, #087b70); font-size: 13px; font-weight: 700; }
 .furtherReading { margin: 16px 0 24px; }
-.furtherReading > summary { cursor: pointer; width: fit-content; max-width: 100%; min-height: 44px; padding: 12px 18px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-control-art, var(--game-control-paper, url('/placard/ui/control-paper-v2.webp'))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; font-size: 14px; line-height: 1.6; }
-.furtherReading[open] > summary { margin-bottom: 16px; --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
+.furtherReading > summary { cursor: pointer; width: fit-content; max-width: 100%; min-height: 44px; padding: 12px 18px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-control-art, var(--game-control-paper, url('/placard/ui/estran-control-paper.svg'))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; font-size: 14px; line-height: 1.6; }
+.furtherReading[open] > summary { margin-bottom: 16px; --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
 .furtherReading > p { padding-left: 16px; border-left: 2px solid #17292340; }
-@media (hover: hover) { .furtherReading > summary:hover { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); } }
+@media (hover: hover) { .furtherReading > summary:hover { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); } }
 @media (max-width: 600px) { .diagramNodes { grid-template-columns: minmax(0, 1fr); } }
 .article .lead { font-size: 17px; line-height: 1.8; margin: 0; max-width: 72ch; }
-.infobox { min-width: 0; padding: 13px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-panel-art, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 18px) / 0 stretch; }
+.infobox { min-width: 0; padding: 13px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-panel-art, url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 18px) / 0 stretch; }
 .infobox figure { margin: 0; }
 .infobox img { width: 100%; height: auto; display: block; object-fit: contain; }
 .infobox img[data-scientific-drawing] { filter: brightness(.6) contrast(7); }
@@ -52,9 +52,9 @@
 .documentaryIntroduction figure { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .documentaryIntroduction figcaption { font-size: 14px; line-height: 1.65; }
 .aromaCard { max-width: 280px; margin: 20px 0; }
-.aromaCard > summary { cursor: pointer; min-height: 44px; padding: 12px 18px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-control-art, var(--game-control-paper, url('/placard/ui/control-paper-v2.webp'))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.aromaCard[open] > summary { margin-bottom: 14px; --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
-@media (hover: hover) { .aromaCard > summary:hover { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); } }
+.aromaCard > summary { cursor: pointer; min-height: 44px; padding: 12px 18px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-control-art, var(--game-control-paper, url('/placard/ui/estran-control-paper.svg'))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.aromaCard[open] > summary { margin-bottom: 14px; --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
+@media (hover: hover) { .aromaCard > summary:hover { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); } }
 .infobox dl { margin: 15px 0 0; font-size: 13px; }
 .infobox dl > div { border-top: 1px solid #17292325; padding: 8px 0; }
 .infobox dt { font-weight: 700; }
@@ -93,7 +93,7 @@
   .infobox dl > div { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: 12px; }
   .infobox dd { margin-top: 0; }
   .mobileContents { display: block; margin-bottom: 20px; }
-  .mobileContents > summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 10px 14px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-control-art, var(--game-control-paper, url('/placard/ui/control-paper-v2.webp'))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; list-style: none; cursor: pointer; }
+  .mobileContents > summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 10px 14px; background: transparent; border: 2px solid transparent; box-shadow: none; border-image: var(--game-control-art, var(--game-control-paper, url('/placard/ui/estran-control-paper.svg'))) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; list-style: none; cursor: pointer; }
   .mobileContents > summary::-webkit-details-marker { display: none; }
   .mobileContents[open] > summary svg { transform: rotate(180deg); }
   .mobileContents nav { padding: 10px 8px; }

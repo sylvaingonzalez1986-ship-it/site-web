@@ -15,28 +15,28 @@
 .gameHud :global([data-releve-journal-toolbar]) { padding:0; margin-left:auto; }
 .gameHud :global([data-releve-journal-toolbar]) button { width:44px; min-width:44px; padding:7px; }
 .gameHud :global([data-releve-journal-toolbar]) button > span { display:none; }
-.quarterButton { display:inline-flex; align-items:center; gap:6px; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; padding:7px 10px; color:#172923; font-size:.75rem !important; font-weight:750 !important; box-shadow: none; --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.quarterButton { display:inline-flex; align-items:center; gap:6px; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; padding:7px 10px; color:#172923; font-size:.75rem !important; font-weight:750 !important; box-shadow: none; --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .missionProgress { display:grid; gap:6px; min-width:65px; max-width:120px; flex:1; }
 .missionProgress span { font-size:.62rem; color:#536454; }
 .missionProgress progress { width:100%; height:5px; accent-color:#008b7c; }
 .cash { display:inline-flex; align-items:center; gap:6px; font-size:.9rem; white-space:nowrap; animation:cashUpdate .3s ease-out; }
 .activity { padding:0; }
 .storyMenu { position:relative; margin-left:auto; flex-shrink:0; }
-.storyMenu > summary { display:grid; place-items:center; width:44px; height:44px; cursor:pointer; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; list-style:none; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.storyMenu > summary { display:grid; place-items:center; width:44px; height:44px; cursor:pointer; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; list-style:none; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 .storyMenu > summary::-webkit-details-marker { display:none; }
-.storyMenu > div { position:absolute; z-index:100; right:0; top:48px; width:240px; padding:12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.storyMenu > div { position:absolute; z-index:100; right:0; top:48px; width:240px; padding:12px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .storyMenu :global([data-releve-journal-toolbar]) { padding:0 0 12px; flex-wrap:wrap; }
 .storyMenu :global([data-releve-journal-toolbar]) button { flex:1 0 100%; max-width:none; justify-content:flex-start; }
 .activity[hidden] { display:none; }
 .activityHeading { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .gameDialog > footer { padding-left:248px !important; }
 .quarter { padding:14px 20px 24px; }
-.resumeTask { display:flex; align-items:center; gap:12px; padding:12px 15px; margin-bottom:16px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.resumeTask { display:flex; align-items:center; gap:12px; padding:12px 15px; margin-bottom:16px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .resumeTask > div { flex:1; min-width:0; }
 .resumeTask small,.resumeTask strong { display:block; }
 .resumeTask small { font-size:.65rem; margin-bottom:4px; color:#456252; }
 .resumeTask strong { font-size:.82rem; }
-.resumeTask button { display:flex; align-items:center; gap:6px; padding:8px 12px; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; color:#172923; font-size:.75rem !important; font-weight:800 !important; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.resumeTask button { display:flex; align-items:center; gap:6px; padding:8px 12px; border:var(--game-control-border-width, 2px) solid #172923; border-radius:0; color:#172923; font-size:.75rem !important; font-weight:800 !important; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .loadingScene { position:relative; min-height:45dvh; overflow:hidden; border-radius:var(--game-panel-radius, 2px); background:#d7efe2; }
 .loadingScene img { object-fit:cover; opacity:.65; }
 .loadingScene > span { position:absolute; inset:auto 20px 20px; padding:14px; font-size:.8rem; }
@@ -75,7 +75,7 @@
 .chapterToolbar :global([data-releve-journal-toolbar]) { padding:0; }
 @media(max-width:700px) { .chapterToolbar { gap:12px; } .chapterToolbar :global([data-releve-journal-toolbar]) button { padding:8px; width:44px; } .chapterToolbar :global([data-releve-journal-toolbar]) button > span { display:none; } }
 .frameTitle { display: flex; align-items: center; gap: 10px; font-weight: 850; }
-.frameHeader { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); padding-block: 9px; }
+.frameHeader { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg")); padding-block: 9px; }
 .confirm button { font:inherit; cursor:pointer; min-height:44px; }
 .confirm button:focus-visible { outline:3px solid #006c62; outline-offset:4px; }
 .topline { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 14px 0; font-size: .8rem; }
@@ -101,25 +101,25 @@
 .workspace { min-width: 0; }
 .arrival { margin: 0 auto; }
 .arrival > p:first-child { font-size: 1.08rem; }
-.primary, .coachActions button, .controls button, .meetingLessons button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: var(--game-control-border-width, 2px) solid #172923; padding: 9px 14px; border-radius: 0; color: #18352e; font-weight: 750 !important; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.primary { box-shadow: none; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
-.primary:disabled { color: #6c6b5e; box-shadow: none; opacity: .8; cursor: default; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; }
+.primary, .coachActions button, .controls button, .meetingLessons button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: var(--game-control-border-width, 2px) solid #172923; padding: 9px 14px; border-radius: 0; color: #18352e; font-weight: 750 !important; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.primary { box-shadow: none; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.primary:disabled { color: #6c6b5e; box-shadow: none; opacity: .8; cursor: default; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; }
 .renovationSteps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; gap: 12px; margin: 24px 0; padding: 0; }
 .renovationSteps li { display: flex; align-items: center; gap: 9px; background: #f0e7d5; padding: 12px; border-radius: var(--game-panel-radius, 2px); font-size: .88rem; }
 .renovationSteps li > span { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #18352e; border-radius: 50%; flex-shrink: 0; }
 .renovationSteps li[data-done=true] { background: #d8ede2; }
 .note, .loan { font-size: .82rem; color: #4c5c4d; }
 .loan { border-left: 3px solid #007d70; background: #e5f0e4; padding: 10px 13px; margin: 16px 0; }
-.letter { padding: 4px 20px; margin: 22px 0; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.letter { padding: 4px 20px; margin: 22px 0; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .letter p { font-family: Georgia, serif; font-style: italic; }
 .success, .hint, .warning { padding: 14px 17px; border-radius: var(--game-panel-radius, 2px); border: 1px solid #6c9c87; background: #e4f0e2; display: flex; align-items: flex-start; gap: 10px; }
 .success svg, .hint svg { flex-shrink: 0; margin-top: 3px; }
 .hint { border-color: #c2992c; background: #fff0c4; }
-.warning { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); color: #172923; font-size: .85rem; }
+.warning { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); color: #172923; font-size: .85rem; }
 .why { border-top: 1px solid #d8c9ad; border-bottom: 1px solid #d8c9ad; margin: 28px 0 12px; }
 .why p { max-width: 850px; font-size: .9rem; }
 .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 0; }
-.controls button { border: 0; font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.controls button { border: 0; font-size: .8rem; text-decoration: underline; text-underline-offset: 3px; background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .coach { display: flex; gap: 24px; align-items: center; justify-content: space-between; width: 100%; max-width: 1160px; margin: auto; }
 .coachText { min-width: 0; }
 .coachText strong { font-size: .78rem; color: #006c62; }
@@ -142,7 +142,7 @@
 .completion li { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
 .completion svg { flex-shrink: 0; }
 .meetingLessons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
-.meetingLessons button { display: block; min-width: 0; overflow: hidden; padding: 8px; text-align: left; border-radius: 0; box-shadow: none; border: var(--game-control-border-width, 2px) solid #172923; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
+.meetingLessons button { display: block; min-width: 0; overflow: hidden; padding: 8px; text-align: left; border-radius: 0; box-shadow: none; border: var(--game-control-border-width, 2px) solid #172923; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #172923; }
 .lessonArtwork { position: relative; display: block; height: clamp(200px, 33dvh, 330px); overflow: hidden; background: var(--game-surface-warm, #ffad5c); border-bottom: 2px solid #172923; }
 .lessonArtwork > img { object-fit: cover; }
 .meetingLessons button[data-releve-open-lesson="specialties"] .lessonArtwork > img, .meetingLessons button[data-releve-open-lesson="missions"] .lessonArtwork > img, .meetingLessons button[data-releve-open-lesson="collection"] .lessonArtwork > img { object-fit: contain; padding: 10px; }
@@ -151,7 +151,7 @@
 .lessonCaption > svg { flex-shrink: 0; }
 .lessonNumber { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #172923; border-radius: 50%; background: #efc451; flex-shrink: 0; font-size: .8rem; }
 .trialBadge { flex-shrink: 0; padding: 6px 9px; border: 1px solid #92bca1; border-radius: var(--game-panel-radius, 2px); background: #d7efe2; color: #172923; font-size: .7rem; }
-@media (hover:hover) { .meetingLessons button:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); } }
+@media (hover:hover) { .meetingLessons button:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); } }
 @media(max-width:700px) {
  .body { padding: 0 14px 15px; }
  .scene { grid-template-columns: 1fr; margin-bottom: 20px; }
@@ -193,7 +193,7 @@
 
 /* Readable sheets stay opaque when the guide moves above a game dialog. */
 .loadingScene > span, .nestedCoach, .completionScene > div, .dialog > footer {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
 }
 .frameHeader, .loadingScene > span, .warning, .nestedCoach,
 .completionScene > div, .dialog > footer {
@@ -201,7 +201,7 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
 .primary, .coachActions button, .resumeTask button { min-height: 44px; }
 @media(max-width:700px) {

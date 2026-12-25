@@ -4,7 +4,7 @@
 .exercise > button { justify-self: start; }
 .exercise fieldset:disabled label { cursor: default; }
 .exercise label:has(input:focus-visible) { outline: 3px solid #087b70; outline-offset: 2px; }
-.exercise label:has(input:checked) { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff5dc; }
+.exercise label:has(input:checked) { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff5dc; }
 .exercise input { accent-color: #e0a739; }
 .exercise h4 { margin: 0; }
 .correction { display: grid; gap: 8px; min-width: 0; padding: 6px 8px 6px 12px; border-inline-start: 3px solid #087b70; }

@@ -76,7 +76,7 @@ source=source.slice(0,start)+`
   await page.keyboard.press('Escape');await closed();await page.reload({waitUntil:'networkidle0'});assert.equal(await page.$(opened),null,'Same connection remains dismissed after reload');
   await page.goto(origin+'/?view=market&connection=first-'+width,{waitUntil:'networkidle0'});assert.equal(await page.$(opened),null,'Navigation does not reopen');
   await page.goto(origin+'/?connection=second-'+width,{waitUntil:'networkidle0'});await page.waitForSelector(opened);
-  await page.click('dialog [data-app-dialog-body] button');await closed();results.push({width,keyboard:true,reload:true,navigation:true,newConnection:true,playCloses:true});
+  await page.click(opened+' footer button');await closed();results.push({width,keyboard:true,reload:true,navigation:true,newConnection:true,playCloses:true});
  }
  await page.goto(origin+'/?connection=delayed&wait=1',{waitUntil:'networkidle0'});assert.equal(await page.$(opened),null);await page.evaluate(()=>window.enableBeta());await page.waitForSelector(opened);await page.click('button[aria-label="Fermer l’accueil bêta"]');await closed();results.push({waitsForEntry:true,closeButton:true});
 `+source.slice(end);

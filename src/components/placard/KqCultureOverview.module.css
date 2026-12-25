@@ -16,7 +16,7 @@
 .grid > li:only-child { width: min(100%, 37rem); }
 
 .card {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   --culture-ink: var(--game-ink, #172923);
   --culture-muted: #38564a;
   --culture-rule: #38564a42;
@@ -182,7 +182,7 @@
 .careError svg { flex: none; }
 
 .control {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -212,7 +212,7 @@
 
 @media (hover: hover) {
   .control:hover {
-    --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+    --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
   }
 }
 
@@ -221,7 +221,7 @@
 .control:disabled { opacity: .7; cursor: wait; transform: none; }
 
 .open {
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
   color: #fff1d6;
   font-size: 1rem;
   scroll-margin-block: 4rem 1rem;
@@ -229,13 +229,13 @@
 
 @media (hover: hover) {
   .open:hover {
-    --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp"));
+    --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg"));
     color: #fff1d6;
   }
 }
 
 .pilot:not(.open) {
-  --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+  --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
   scroll-margin-block: 4rem 1rem;
 }
 
@@ -270,7 +270,7 @@
 .overviewHeader h2, .zoneWater h2 { margin: 0; font: 800 1.65rem/1.1 var(--font-display), sans-serif; }
 .overviewHeader p, .zonePlan p, .zoneWater p { margin: .2rem 0 0; }
 .priority {
-  --game-panel-art: var(--game-panel-warm, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-warm, url("/placard/ui/estran-panel-paper.svg"));
   padding: .6rem .8rem;
   border: 2px solid transparent;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
@@ -316,7 +316,7 @@
   padding: clamp(.65rem, 2vw, 1.05rem);
   margin-block: .55rem;
   border: 2px solid transparent;
-  border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  border-image: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   overflow-wrap: anywhere;
 }
 .zoneWater h2 { display: flex; align-items: center; gap: .42rem; font-size: 1.2rem; }

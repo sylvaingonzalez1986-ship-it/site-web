@@ -8,7 +8,7 @@
 /* The plant dialog lives inside the bed dialog. Keep the bed's pressed
    backgrounds from showing through the chamfered corners. */
 .sheet.sheet :is(button,select) {
-  --game-control-art:var(--game-control-teal,url(/placard/ui/control-teal-v2.webp));
+  --game-control-art:var(--game-control-teal,url(/placard/ui/estran-control-teal.svg));
   background:transparent;
   border:2px solid transparent;
   border-radius:0;
@@ -24,7 +24,7 @@
   touch-action:manipulation;
 }
 .sheet.sheet :is(button[aria-pressed=true],button[data-plant-confirm]) {
-  --game-control-art:var(--game-control-gold,url(/placard/ui/control-gold-v2.webp));
+  --game-control-art:var(--game-control-gold,url(/placard/ui/estran-control-gold.svg));
   background:transparent;
   border-color:transparent;
   color:var(--kq-ink,#162f27);
@@ -35,7 +35,7 @@
 }
 @media (hover:hover) {
   .sheet.sheet :is(button,select):hover:enabled {
-    --game-control-art:var(--game-control-gold,url(/placard/ui/control-gold-v2.webp));
+    --game-control-art:var(--game-control-gold,url(/placard/ui/estran-control-gold.svg));
     color:var(--kq-ink,#162f27);
   }
 }
@@ -49,7 +49,7 @@
 .sheet option{background:#16322b;color:#fff4d7}
 .body{display:grid;grid-template-columns:1.16fr 1fr;gap:.5rem;margin:.45rem 0}
 .body canvas{width:100%;height:clamp(240px,57dvh,520px);display:block;background:radial-gradient(ellipse at 42% 0,#647f58,#183934 75%);touch-action:pan-y pinch-zoom}
-.panel{--game-panel-art:var(--game-panel-paper,url(/placard/ui/panel-paper-v1.webp));padding:.86rem;background:transparent;border:2px solid transparent;border-image:var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch;color:#152e27}
+.panel{--game-panel-art:var(--game-panel-paper,url(/placard/ui/estran-panel-paper.svg));padding:.86rem;background:transparent;border:2px solid transparent;border-image:var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch;color:#152e27}
 .panel fieldset,.panel{display:grid;align-content:start;gap:.28rem}
 .panel fieldset{margin:0;padding:0;border:0}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:.2rem}
@@ -146,3 +146,10 @@
 
 .head{box-shadow:0 -.65rem 0 #112c27}
 .foot{justify-content:flex-end}
+/* The dialog and its accessible list remain usable with enlarged type. */
+.sheet.sheet{padding-top:max(.65rem,env(safe-area-inset-top,0px));font-size:1rem}
+.sheet :is(.headRow,.foot){flex-wrap:wrap}
+.sheet :is(.headRow,.foot)>*{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.sheet.sheet :is(button,select){min-height:var(--kq-touch-min,44px);white-space:normal}
+.sheet .tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+@media (max-width: 760px){.sheet.sheet .head h3{font-size:1.3rem}}

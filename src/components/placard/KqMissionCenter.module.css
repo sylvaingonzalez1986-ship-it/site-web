@@ -4,7 +4,7 @@
 .header p { max-width: 65ch; margin: 12px 0; color: #536058; font-size: 14px; line-height: 1.7; }
 .header > img { object-fit: contain; width: clamp(85px, 16vw, 140px); height: auto; filter: drop-shadow(2px 3px 0 #172923); }
 .eyebrow { color: #076c61; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .1em; }
-.overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; padding: 20px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; padding: 20px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .overviewHeading > strong { display: block; margin-top: 6px; font: 900 clamp(25px, 3vw, 36px)/1.12 var(--font-display), Impact, sans-serif; }
 .overviewHeading > small { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .overviewVisual { grid-column: 1 / -1; min-width: 0; }
@@ -12,8 +12,8 @@
 .rewardLegend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; padding: 0; list-style: none; color: #536058; }
 .rewardLegend li { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
 .trackNav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
-.trackNav button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; font-size: 12px; font-weight: 700; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.trackNav button[aria-pressed=true] { border-color: transparent; color: #fff1d6; --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); background: transparent; }
+.trackNav button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; font-size: 12px; font-weight: 700; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.trackNav button[aria-pressed=true] { border-color: transparent; color: #fff1d6; --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); background: transparent; }
 .trackNav small { padding: 2px 5px; border-radius: var(--game-panel-radius, 2px); background: #17292312; font-size: 10px; }
 .trackNav button[aria-pressed=true] small { background: #fff1d622; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 22px 0; padding-block: 14px; border-block: 1px solid #17292340; }
@@ -22,12 +22,12 @@
 .toolbar > span > svg { color: #536058; }
 .center button { cursor: pointer; }
 .center a { cursor: pointer; }
-.toolbar button { padding: 10px; min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; color: #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.toolbar button { padding: 10px; min-height: 44px; border: var(--game-control-border-width, 2px) solid #172923; color: #172923; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .tracks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; }
 .sections { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 30px; }
 .sections span { padding: 3px 6px; background: #17292314; border-radius: var(--game-panel-radius, 2px); font-size: 10px; }
-.track { min-width: 0; display: flex; flex-direction: column; overflow: hidden; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.track[data-ready] { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.track { min-width: 0; display: flex; flex-direction: column; overflow: hidden; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.track[data-ready] { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .art { position: relative; height: 210px; background: var(--game-surface-warm); border-bottom: 2px solid #172923; }
 .art img { object-fit: cover; object-position: center 40%; }
 .art::after { content: ""; position: absolute; inset: 0; background: #fff1d6; display: none; }
@@ -54,10 +54,10 @@
 .reward em { display: block; margin-top: 5px; color: #536058; font-size: 10px; font-style: normal; line-height: 1.5; }
 .reward small { display: block; margin-bottom: 5px; color: #536058; font-size: 11px; }
 .reward strong { color: #172923; font-size: 13px; }
-.claim, .action { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 10px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; font-size: 12px; font-weight: 900; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.claim { color: #172923; box-shadow: none; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); background: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; border-color: transparent; }
+.claim, .action { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; padding: 10px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; font-size: 12px; font-weight: 900; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.claim { color: #172923; box-shadow: none; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; border-color: transparent; }
 .center button:disabled { opacity: 1; cursor: not-allowed; background-color: #e2dccb; color: #667064; border-color: #899285; box-shadow: none; }
-.center button:disabled:is(.trackNav button, .toolbar button, .claim, .action, .receipt button, .footer > button) { opacity: 1; cursor: not-allowed; color: #667064; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; box-shadow: none; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.center button:disabled:is(.trackNav button, .toolbar button, .claim, .action, .receipt button, .footer > button) { opacity: 1; cursor: not-allowed; color: #667064; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; box-shadow: none; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .center :where(button, a, summary):focus-visible { outline: 3px solid #172923; outline-offset: 4px; box-shadow: none; }
 .journey { margin-top: 20px; border-top: 1px solid #17292340; padding-top: 10px; }
 .journey summary, .footer summary { min-height: 44px; align-content: center; color: #172923; font-size: 12px; cursor: pointer; }
@@ -76,9 +76,9 @@
 .complete { flex: 1; padding: 20px 0; text-align: center; }
 .complete > svg { margin: auto; color: #172923; }
 .complete p { color: #172923; font-size: 13px; line-height: 1.6; }
-.receipt { display: grid; gap: 16px; min-width: 0; padding: 20px; margin-bottom: 22px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.receipt { display: grid; gap: 16px; min-width: 0; padding: 20px; margin-bottom: 22px; color: #172923; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .receiptEyebrow { display: block; margin-bottom: 5px; color: #076c61; font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
-.receipt[data-receipt-fresh] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.receipt[data-receipt-fresh] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .receipt h2 { margin: 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
 .receipt h3 { margin: 4px 0 0; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
 .continuation { display: grid; gap: 14px; min-width: 0; padding-top: 16px; border-top: 1px solid #17292340; }
@@ -87,7 +87,7 @@
 .continuationReward > svg { flex-shrink: 0; }
 .receipt p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: #536058; }
 .receipt strong { font-size: 14px; }
-.receipt button, .footer > button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px; color: #172923; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; font-size: 12px; font-weight: 900; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.receipt button, .footer > button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; padding: 10px 14px; color: #172923; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; font-size: 12px; font-weight: 900; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .receipt button { justify-self: start; max-width: 100%; }
 .error { margin: 16px 0; padding: 14px; border-left: 3px solid #172923; background: #f7ded1; color: #8a3427; font-size: 13px; line-height: 1.6; }
 .error button { color: inherit; text-decoration: underline; background: transparent; border: 0; min-height: 44px; }
@@ -97,7 +97,7 @@
 .footer > button { margin: 0 0 20px auto; }
 .footer details { border-top: 1px solid #17292340; }
 .footer p { max-width: 90ch; color: #536058; font-size: 12px; line-height: 1.7; margin: 8px 0; }
-.action { color: #fff1d6; --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); background: transparent; border-color: transparent; }
+.action { color: #fff1d6; --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); background: transparent; border-color: transparent; }
 @media (max-width: 760px) {
   .tracks { grid-template-columns: 1fr; }
   .art { height: 150px; }
@@ -132,7 +132,7 @@
 .toolbar { margin: 0 0 12px; padding: 0; border: 0; align-items: center; }
 .toolbar > button { justify-content: center; width: 44px; height: 44px; flex: 0 0 auto; }
 .trackFilter { position: relative; display: block; min-width: 0; width: min(100%, 400px); }
-.trackFilter select { appearance: none; min-height: 44px; width: 100%; padding: 9px 34px 9px 12px; color: #172923; font: 700 14px/1.5 var(--font-body),sans-serif; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")); border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
+.trackFilter select { appearance: none; min-height: 44px; width: 100%; padding: 9px 34px 9px 12px; color: #172923; font: 700 14px/1.5 var(--font-body),sans-serif; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-control-art:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
 .trackFilter > svg { position: absolute; right: 12px; top: 13px; pointer-events: none; }
 .trackFilter select:focus-visible { outline: 3px solid #076c61; outline-offset: 3px; }
 .tracks { align-items: start; gap: 16px; }
@@ -163,10 +163,10 @@
 .overview { display: block; padding: 12px 0; border: 0; border-image: none; }
 .packs { margin: 12px 0 16px; padding: 12px 0; border-block: 1px solid #17292330; }
 .packs p { margin: 0 0 8px; font-size: 14px; }
-.packs button,.empty button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #172923; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
+.packs button,.empty button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #172923; border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
 .packs button svg { flex: 0 0 auto; }
 .center .packs button:disabled { border-color: transparent; background: transparent; opacity: .6; }
-.center :is(.toolbar button,.claim,.action,.packs button,.empty button):hover:not(:disabled),.trackFilter select:hover:not(:disabled) { color: #172923; --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
+.center :is(.toolbar button,.claim,.action,.packs button,.empty button):hover:not(:disabled),.trackFilter select:hover:not(:disabled) { color: #172923; --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
 .empty { margin: 16px 0; font-size: 14px; line-height: 1.6; }
 .track { overflow: visible; }
 @media (max-width: 760px) {
@@ -197,3 +197,23 @@
  .center .receipt { animation:receiptIn .18s ease-out; }
 }
 @keyframes receiptIn {from { opacity:.4; transform:translateY(5px); }}
+
+.center :is(button,a,summary,select){max-inline-size:100%;overflow-wrap:anywhere;white-space:normal}
+.center :is(button,a,summary,select):focus-visible{outline:3px solid #087b70;outline-offset:3px}
+@media(max-width:760px){
+ .center{box-sizing:border-box;min-width:0;padding:8px 8px 24px;overflow-wrap:anywhere}
+ .center>[data-kq-chapter]{margin-bottom:6px;padding:4px 0 6px}
+ .sections{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:6px;margin-bottom:8px}
+ .sections button{min-width:0;min-height:var(--kq-touch-min,44px);flex-wrap:wrap;font-size:1rem}
+ .summary,.description,.trackHeading,.claim,.action,.empty,.error p,.journey>summary,.footer summary{font-size:1rem;line-height:1.4}
+ .eyebrow,.difficulty,.reward small,.reward em,.reached,.unavailable,.journey small,.footer p,.rewardLegend li{font-size:.875rem;line-height:1.4}
+ .body h2,.receipt h2{font-size:1.45rem;line-height:1.2}
+ .receipt{min-width:0;padding:10px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+ .receipt :is(button,a),.continuation :is(button,a){min-height:44px;min-width:0;max-width:100%;white-space:normal;flex-wrap:wrap;font-size:1rem}
+ .receipt p,.continuation p{font-size:1rem;line-height:1.4}
+ .trackFilter select{font-size:1rem}
+ .track{padding:10px;gap:4px}
+ .toolbar{min-width:0;gap:6px}
+ .toolbar > button{flex:0 0 44px}
+ .trackFilter{flex:1 1 0;min-width:0}
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { ArrowRight, Focus, Minus, Pause, Play, Plus, RotateCcw, RotateCw } from "lucide-react";
 import type { KqWarehouseServiceZone as Fixture } from "@/lib/kanab-quest-warehouse";
 import type { KqDryerCell as Cell } from "@/lib/kq-dryer-plan-placement";
@@ -9,12 +9,13 @@ import { getKqDryerAppliance } from "@/lib/kq-dryer-appliances";
 import { OVERVIEW } from "./KqGrowRoomProjection";
 import { dragRoomFixture, fixtureCellAt, illustratedFixtureAt, moveCamera, postProjection, roomSteps, turnRoom, type PlanPoint, type PostProjection } from "./KqPostHarvestProjection";
 import type { PostRenderInput, createPostHarvestRenderer } from "./KqPostHarvestRenderer";
+import { cancelPostHarvestGesture } from "./KqPostHarvestGesture";
 import room from "./KqGrowRoom.module.css";
 import ui from "./KqPostHarvestViewport.module.css";
 
 type Model = ReturnType<typeof createPostHarvestRenderer>;
 type Hit = { zone: Fixture; cell: Cell };
-type Touch = { start: PlanPoint; pos: PlanPoint; hit: Hit | null; moved: boolean };
+type Touch = { start: PlanPoint; pos: PlanPoint; hit: Hit | null; moved: boolean; previewed: boolean };
 type Props = Omit<PostRenderInput, "camera" | "scale" | "width" | "height"> & {
   inspecting: boolean; canMove: boolean; moveHint: string;
   paused: boolean; onPause: () => void; reduced: boolean;
@@ -54,6 +55,28 @@ export function KqPostHarvestViewport(props: Props) {
   const cursor = target ?? selected;
   const steps = cursor ? roomSteps(cursor, projection) : [];
   const centerPoint = {x:width/2,y:height/2};
+  // Cancel the whole interrupted contact sequence. Never call onPlace from a
+  // loss of capture, rotation, or app suspension. Preserve already saved drafts.
+  const abortGesture = useCallback(() => {
+    const pointerIds = [...touches.current.keys()];
+    const discardPreview = cancelPostHarvestGesture(touches.current, pinching.current);
+    pinching.current = false;
+    for (const id of pointerIds) {
+      if (host.current?.hasPointerCapture(id)) host.current.releasePointerCapture(id);
+    }
+    if (discardPreview) onClear();
+  }, [onClear]);
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) abortGesture(); };
+    window.addEventListener("blur", abortGesture);
+    window.addEventListener("orientationchange", abortGesture);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("blur", abortGesture);
+      window.removeEventListener("orientationchange", abortGesture);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [abortGesture]);
   useEffect(() => {
     const node = host.current;
     if (!node) return;
@@ -146,10 +169,11 @@ export function KqPostHarvestViewport(props: Props) {
     const hit = hitAt(p);
     if (touches.current.size) {
       pinching.current = true;
-      if (Array.from(touches.current.values()).some(t=>t.hit && t.moved) && canMove) onClear();
+      if (Array.from(touches.current.values()).some(t=>t.previewed)) onClear();
     }
-    touches.current.set(e.pointerId,{start:p,pos:p,moved:false,hit});
-    e.currentTarget.setPointerCapture(e.pointerId);
+    touches.current.set(e.pointerId,{start:p,pos:p,moved:false,previewed:false,hit});
+    try { e.currentTarget.setPointerCapture(e.pointerId); }
+    catch { abortGesture(); }
   }
   function move(e:PointerEvent<HTMLDivElement>) {
     const touch = touches.current.get(e.pointerId);
@@ -168,7 +192,7 @@ export function KqPostHarvestViewport(props: Props) {
       if (touch.hit && canMove) {
         const zone = touch.hit.zone;
         const dest = dragRoomFixture(zone,projection,touch.start,p);
-        if (selected?.id !== zone.id || !target || dest.x !== target.x || dest.y !== target.y) onPreview(zone.id,dest);
+        if (selected?.id !== zone.id || !target || dest.x !== target.x || dest.y !== target.y) { touch.previewed=true; onPreview(zone.id,dest); }
       } else if (camera.zoom > 1) setCamera(c=>moveCamera(frame,c,prev,p,1,0));
       else turn((prev.x-p.x)*Math.PI*1.65/width);
     }
@@ -176,14 +200,13 @@ export function KqPostHarvestViewport(props: Props) {
   function finish(e:PointerEvent<HTMLDivElement>,cancel=false) {
     const touch = touches.current.get(e.pointerId);
     if (!touch) return;
+    // Normal pointerup removes the tracked id first; its subsequent implicit
+    // lostpointercapture event is ignored. Abnormal cancellation clears all.
+    if (cancel) { abortGesture(); return; }
     touches.current.delete(e.pointerId);
     const pinched = pinching.current;
     if (!touches.current.size) pinching.current = false;
     if (pinched) return;
-    if (cancel) {
-      if (canMove && touch.moved && touch.hit) onClear();
-      return;
-    }
     const p = local(e), zone = touch.hit?.zone;
     if (touch.moved || distance(p,touch.start) >= 6) {
       if (canMove && zone) onPlace(zone.id,dragRoomFixture(zone,projection,touch.start,p));

@@ -11,7 +11,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
   type Ref,
-  type TouchEvent as ReactTouchEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import styles from "./NotebookFlipBook.module.css";
 
@@ -76,8 +76,9 @@ export function NotebookFlipBook({
   const [isCoverOpen, setIsCoverOpen] = useState(!cover);
   const [turnDirection, setTurnDirection] = useState<"previous" | "next" | null>(null);
   const timeoutRef = useRef<number | null>(null);
-  const dragRef = useRef<{ x: number; y: number } | null>(null);
-  const coverDragRef = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const coverDragRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const suppressCoverClickUntil = useRef(0);
   const coverButtonRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -133,6 +134,7 @@ export function NotebookFlipBook({
   }, [coverOpenPage, finishTurnAnimation, setPage]);
 
   const closeCover = useCallback(() => {
+    if (!coverOpenRef.current) return;
     coverOpenRef.current = false;
     if (timeoutRef.current) {
       window.clearTimeout(timeoutRef.current);
@@ -272,88 +274,22 @@ export function NotebookFlipBook({
     };
   }, [cover, isCoverOpen]);
 
+  // One pointer path only; the browser owns vertical scrolling and pinch zoom.
+  const cancelGesture = useCallback(() => {
+    dragRef.current = null;
+    coverDragRef.current = null;
+  }, []);
   useEffect(() => {
-    const button = coverButtonRef.current;
-    if (!button || !cover) {
-      return;
-    }
-
-    const handleClick = () => {
-      openCover();
-    };
-
-    const handleTouchStart = (event: globalThis.TouchEvent) => {
-      const touch = event.touches[0];
-      if (!touch) {
-        return;
-      }
-
-      coverDragRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-      };
-    };
-
-    const handleTouchMove = (event: globalThis.TouchEvent) => {
-      const start = coverDragRef.current;
-      const touch = event.touches[0];
-      if (!start || !touch) {
-        return;
-      }
-
-      const deltaX = start.x - touch.clientX;
-      const deltaY = start.y - touch.clientY;
-      if (Math.abs(deltaX) > Math.abs(deltaY) + 6) {
-        event.preventDefault();
-      }
-    };
-
-    const handleTouchEnd = (event: globalThis.TouchEvent) => {
-      const start = coverDragRef.current;
-      const touch = event.changedTouches[0];
-      coverDragRef.current = null;
-      if (!start || !touch) {
-        return;
-      }
-
-      const deltaX = start.x - touch.clientX;
-      const deltaY = start.y - touch.clientY;
-      if (deltaX > 44 && Math.abs(deltaX) > Math.abs(deltaY) + 12) {
-        openCover();
-      }
-    };
-
-    button.addEventListener("click", handleClick);
-    button.addEventListener("touchstart", handleTouchStart, { passive: true });
-    button.addEventListener("touchmove", handleTouchMove, { passive: false });
-    button.addEventListener("touchend", handleTouchEnd, { passive: true });
-
+    window.addEventListener("blur", cancelGesture);
+    window.addEventListener("orientationchange", cancelGesture);
+    document.addEventListener("visibilitychange", cancelGesture);
     return () => {
-      button.removeEventListener("click", handleClick);
-      button.removeEventListener("touchstart", handleTouchStart);
-      button.removeEventListener("touchmove", handleTouchMove);
-      button.removeEventListener("touchend", handleTouchEnd);
+      cancelGesture();
+      window.removeEventListener("blur", cancelGesture);
+      window.removeEventListener("orientationchange", cancelGesture);
+      document.removeEventListener("visibilitychange", cancelGesture);
     };
-  }, [cover, openCover]);
-
-  useEffect(() => {
-    const button = closeButtonRef.current;
-    if (!button || !cover) {
-      return;
-    }
-
-    const handleClose = () => {
-      closeCover();
-    };
-
-    button.addEventListener("click", handleClose);
-    button.addEventListener("touchend", handleClose);
-
-    return () => {
-      button.removeEventListener("click", handleClose);
-      button.removeEventListener("touchend", handleClose);
-    };
-  }, [closeCover, cover]);
+  }, [cancelGesture]);
 
   const goToPage = (nextPage: 0 | 1) => {
     if (!isCoverOpen) {
@@ -370,91 +306,26 @@ export function NotebookFlipBook({
     finishTurnAnimation();
   };
 
-  const handleTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
-    const touch = event.touches[0];
-    if (!touch) {
-      return;
-    }
-
-    dragRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-    };
+  const startGesture = (event: ReactPointerEvent<HTMLElement>, isCover: boolean) => {
+    const ref = isCover ? coverDragRef : dragRef;
+    if (!event.isPrimary || event.pointerType !== "touch") { cancelGesture(); return; }
+    ref.current = null;
+    if (isCover) suppressCoverClickUntil.current = 0;
+    if (!isCover && event.target instanceof Element && event.target.closest('button,a,input,select,textarea,label,summary,[contenteditable="true"],[role="slider"],[role="button"],[role="radio"]')) return;
+    ref.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
   };
-
-  const handleTouchMove = (event: ReactTouchEvent<HTMLDivElement>) => {
-    const start = dragRef.current;
-    const touch = event.touches[0];
-    if (!start || !touch) {
-      return;
+  const endGesture = (event: ReactPointerEvent<HTMLElement>, isCover: boolean) => {
+    const ref = isCover ? coverDragRef : dragRef;
+    const start = ref.current;
+    ref.current = null;
+    if (!start || !event.isPrimary || start.pointerId !== event.pointerId) return;
+    const deltaX = start.x - event.clientX, deltaY = start.y - event.clientY;
+    if (Math.abs(deltaX) < 44 || Math.abs(deltaX) <= Math.abs(deltaY) + 12) return;
+    if (isCover) {
+      suppressCoverClickUntil.current = performance.now() + 500;
+      if (deltaX > 0) openCover();
     }
-
-    const deltaX = start.x - touch.clientX;
-    const deltaY = start.y - touch.clientY;
-    if (Math.abs(deltaX) <= Math.abs(deltaY) + 6) {
-      return;
-    }
-
-    event.preventDefault();
-  };
-
-  const handleTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
-    const start = dragRef.current;
-    const touch = event.changedTouches[0];
-    if (!start || !touch) {
-      dragRef.current = null;
-      return;
-    }
-
-    dragRef.current = null;
-    const deltaX = start.x - touch.clientX;
-    const deltaY = start.y - touch.clientY;
-    if (Math.abs(deltaX) <= Math.abs(deltaY) + 12 || Math.abs(deltaX) < 44) {
-      return;
-    }
-
-    goToPage(deltaX > 0 ? 1 : 0);
-  };
-
-  const handleCoverTouchStart = (event: ReactTouchEvent<HTMLButtonElement>) => {
-    const touch = event.touches[0];
-    if (!touch) {
-      return;
-    }
-
-    coverDragRef.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-    };
-  };
-
-  const handleCoverTouchMove = (event: ReactTouchEvent<HTMLButtonElement>) => {
-    const start = coverDragRef.current;
-    const touch = event.touches[0];
-    if (!start || !touch) {
-      return;
-    }
-
-    const deltaX = start.x - touch.clientX;
-    const deltaY = start.y - touch.clientY;
-    if (Math.abs(deltaX) > Math.abs(deltaY) + 6) {
-      event.preventDefault();
-    }
-  };
-
-  const handleCoverTouchEnd = (event: ReactTouchEvent<HTMLButtonElement>) => {
-    const start = coverDragRef.current;
-    const touch = event.changedTouches[0];
-    coverDragRef.current = null;
-    if (!start || !touch) {
-      return;
-    }
-
-    const deltaX = start.x - touch.clientX;
-    const deltaY = start.y - touch.clientY;
-    if (deltaX > 44 && Math.abs(deltaX) > Math.abs(deltaY) + 12) {
-      openCover();
-    }
+    else goToPage(deltaX > 0 ? 1 : 0);
   };
 
   const notebookInterior = (
@@ -464,21 +335,6 @@ export function NotebookFlipBook({
             ref={closeButtonRef}
             type="button"
             className="contest-notebook-close-button"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              closeCover();
-            }}
-            onMouseDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              closeCover();
-            }}
-            onTouchStart={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              closeCover();
-            }}
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
@@ -497,10 +353,10 @@ export function NotebookFlipBook({
 
         <div className="contest-notebook-flip-viewport">
           <div
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            className="contest-notebook-spread contest-notebook-spread-flip"
+            onPointerDown={event => startGesture(event, false)}
+            onPointerUp={event => endGesture(event, false)}
+            onPointerCancel={cancelGesture}
+            className={`contest-notebook-spread contest-notebook-spread-flip ${styles.gestureSurface}`}
             data-has-spread-overlay={spreadOverlay ? "true" : "false"}
           >
             <div className="contest-notebook-fold" aria-hidden="true" />
@@ -590,11 +446,11 @@ export function NotebookFlipBook({
         <button
           ref={coverButtonRef}
           type="button"
-          className="contest-notebook-cover-button"
-          onClick={openCover}
-          onTouchStart={handleCoverTouchStart}
-          onTouchMove={handleCoverTouchMove}
-          onTouchEnd={handleCoverTouchEnd}
+          className={`contest-notebook-cover-button ${styles.gestureSurface}`}
+          onClick={event => { if (!event.detail || performance.now() > suppressCoverClickUntil.current) openCover(); }}
+          onPointerDown={event => startGesture(event, true)}
+          onPointerUp={event => endGesture(event, true)}
+          onPointerCancel={cancelGesture}
           aria-label={labels?.pageLabel ?? "Ouvrir le carnet"}
         >
           {cover}

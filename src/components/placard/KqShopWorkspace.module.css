@@ -3,8 +3,8 @@
 .cash { font-size:.82rem; display:grid; text-align:right; }
 .cash strong { font:800 1.15rem/1.1 var(--font-display),sans-serif; white-space:nowrap; }
 .tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-block:0 16px; }
-.tabs button { min-width:0; min-height:50px; display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 5px 8px; border-radius:0; color:#172923; --game-control-art:var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")); }
-.tabs button[aria-selected="true"] { --game-control-art:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp")); color:#fff5da; }
+.tabs button { min-width:0; min-height:50px; display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 5px 8px; border-radius:0; color:#172923; --game-control-art:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); }
+.tabs button[aria-selected="true"] { --game-control-art:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg")); color:#fff5da; }
 .tabs :is(button:focus-visible,button[aria-selected="true"]:focus-visible),.quick button:focus-visible,.panel:focus-visible { outline:3px solid #aa5a15; outline-offset:3px; }
 .tabs button span { min-width:0; white-space:nowrap; font-size:clamp(.72rem,3.8vw,1rem); }
 .tabs button svg { flex:none; }

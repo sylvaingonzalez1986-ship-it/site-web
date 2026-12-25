@@ -19,7 +19,7 @@
   overflow-y: auto;
   margin: 0 auto;
   padding: 12px 16px 14px;
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   background: transparent;
@@ -62,7 +62,7 @@
   background: transparent;
   box-shadow: none;
   color: var(--market-ink);
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
   font: 800 .83rem/1.15 var(--font-body), Arial, sans-serif;
   text-align: center;
@@ -70,18 +70,18 @@
 }
 
 .control.primary {
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
   color: var(--market-paper);
 }
 
 .control:not(:disabled):hover,
 .dialogHeader > button:hover {
-  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
   color: var(--market-ink);
 }
 
 .control:not(:disabled):active {
-  --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+  --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
   color: var(--market-ink);
 }
 
@@ -93,14 +93,14 @@
 
 .dialog[open] {
   width: min(940px, calc(100vw - 16px));
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
 
 .dialog::backdrop { background: #092729cf; }
 .dialogHeader { min-height: 58px; }
 .dialogHeader h2 { margin: 0; font: 900 clamp(22px, 4vw, 38px)/.94 var(--font-display), Impact, sans-serif; }
-.dialogHeader > button { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); }
+.dialogHeader > button { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); }
 
 .dialogBody { scrollbar-color: #509480 #fff1d6; }
 .market { padding: clamp(12px, 2.1vw, 22px); }
@@ -280,7 +280,7 @@
   gap: 12px;
   min-width: 0;
   padding: clamp(12px, 2vw, 20px);
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   background: transparent;
@@ -327,7 +327,7 @@
   align-self: stretch;
   width: 100%;
   padding: 6px 8px;
-  --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp"));
+  --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg"));
   border: 2px solid transparent;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   background: transparent;

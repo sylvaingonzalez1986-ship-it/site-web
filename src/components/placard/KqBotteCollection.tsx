@@ -17,6 +17,7 @@ import { KqChapterHeading } from "./KqChapterHeading";
 import { KqAlbumSearch, KqAlbumSummary } from "./KqAlbumTools";
 import retro from "../contest/ArenaRetro.module.css";
 import styles from "./KqBotteCollection.module.css";
+import mobile from "./KqMobileLayout.module.css";
 
 const RARITIES = KQ_CARD_RARITY_LABELS;
 type Ownership = "all" | "owned" | "missing";
@@ -26,7 +27,7 @@ export function KqBotteCardDetail({ card, copies, onClose }: { card: KqSupportCa
   const guide = getKqCardGuide(card), role = getKqCardRole(card);
   const artwork = getKqCardArtwork(card.code);
   if (typeof document === "undefined") return null;
-  return createPortal(<dialog ref={dialog} className={styles.detailDialog} data-tutorial-card-detail aria-labelledby="botte-detail-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }} onClick={(event) => { if (clickedBackdrop(event)) onClose(); }} style={{ "--card-role": role.color } as CSSProperties}>
+  return createPortal(<dialog ref={dialog} className={`${styles.detailDialog} ${mobile.scope}`} data-tutorial-card-detail aria-labelledby="botte-detail-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }} onClick={(event) => { if (clickedBackdrop(event)) onClose(); }} style={{ "--card-role": role.color } as CSSProperties}>
     <button type="button" className={styles.close} onClick={onClose} aria-label="Fermer la carte agrandie"><X aria-hidden="true" /></button>
     <div data-farm-guide-host />
     <div className={styles.detailLayout}>
@@ -35,9 +36,9 @@ export function KqBotteCardDetail({ card, copies, onClose }: { card: KqSupportCa
         <span className={styles.role}>{role.label}</span>
         <h2 id="botte-detail-title">{card.name}</h2>
         <p className={styles.detailStock}>{copies === null ? "Stock indisponible" : copies > 0 ? `${copies} exemplaire${copies > 1 ? "s" : ""} en stock` : "Cette carte te manque"}</p>
+        <section className={styles.effect}><h3>Ce qu’elle t’apporte</h3><p>{guide.benefit}</p></section>
         <dl className={styles.facts}><div><dt>Rareté</dt><dd>{RARITIES[card.rarity]}</dd></div><div><dt>Coût</dt><dd>{card.xpCost} XP</dd></div><div><dt>Quand la jouer</dt><dd>{guide.timing}</dd></div><div><dt>Situations</dt><dd>{guide.scope}</dd></div></dl>
         {guide.examples.length ? <section className={styles.examples}><h3>Elle répond à ces problèmes</h3><ul>{guide.examples.map(name => <li key={name}>{name}</li>)}</ul></section> : null}
-        <section className={styles.effect}><h3>Ce qu’elle t’apporte</h3><p>{guide.benefit}</p></section>
         <section className={styles.limit}><h3>Sa limite</h3><p>{guide.risk}</p></section>
         {card.rarity === "epic" ? <p className={styles.epicLimit}>Une seule carte épique peut être jouée par culture.</p> : null}
         <p className={styles.consumable}>En culture, jouer une carte consomme un exemplaire.</p>
@@ -84,11 +85,12 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
     } finally { if (!controller.signal.aborted) setLoading(false); }
   }, [api]);
   useEffect(() => {
+    if (album !== "botte") return;
     void refresh();
     const updated = () => { void refresh(); };
     const unsubscribe = api.subscribe(["kq:collection-updated"], updated);
     return () => { request.current?.abort(); unsubscribe(); };
-  }, [api, refresh]);
+  }, [api, refresh, album]);
 
   const owned = KQ_CARDS.filter((card) => (inventory?.[card.code] ?? 0) > 0).length;
   const copies = KQ_CARDS.reduce((total, card) => total + (inventory?.[card.code] ?? 0), 0);
@@ -117,7 +119,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
           data-sylvain-target="cards" data-sylvain-seen={!api.isTutorial && inventory && !loading && !error ? "cards" : undefined} tabIndex={-1}>
         {!api.isTutorial ? <div className={styles.footer}>
           <span>En duel, tu gardes toutes tes cartes.</span>
-          <Link href="/kanab-quest/bottes-v10/index.html?origine=maison&vue=album" prefetch={false} className={styles.shopLink}>
+          <Link href="/kanab-quest/bottes-v10/index.html?origine=maison&vue=album&retour=collection" prefetch={false} className={styles.shopLink}>
             <BookOpen size={18} aria-hidden="true" /><span>Album de l’Arène <small>Collection distincte du stock de culture</small></span>
           </Link>
         </div> : null}
@@ -132,7 +134,7 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
         </div>
         <div className={styles.cardsArea} aria-busy={loading}>
           {loading ? (inventory ? <p role="status" className={styles.notice}>Actualisation de tes cartes…</p> : <KqGameLoading className={styles.notice}>Ouverture de ton album…</KqGameLoading>) : null}
-          {error ? <div role="alert" className={styles.error}><p>{error}</p><button type="button" onClick={() => void refresh()}>Réessayer</button></div> : null}
+          {error ? <div role="alert" className={styles.error}><p>{error}{inventory ? " Dernières quantités connues, non actualisées." : ""}</p><button type="button" onClick={() => void refresh()}>Réessayer</button></div> : null}
           {inventory ? <><div className={styles.grid}>{visible.map((card) => {
             const count = inventory[card.code] ?? 0, role = getKqCardRole(card), artwork = getKqCardArtwork(card.code);
             return <button type="button" key={card.code} className={styles.card} data-owned={count > 0} data-rarity={card.rarity} data-card-code={card.code} style={{ "--card-role": role.color } as CSSProperties} onClick={() => setSelected(card)} aria-label={`Voir ${card.name}, ${RARITIES[card.rarity]} : ${count > 0 ? `${count} exemplaire(s)` : "manquante"}`} aria-haspopup="dialog">
@@ -147,6 +149,6 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
       </div>
     {selected ? <KqBotteCardDetail card={selected} copies={inventory ? inventory[selected.code] ?? 0 : null} onClose={() => setSelected(null)} /> : null}
   </>;
-  if (embedded) return <section className={styles.embeddedCollection} data-placard-collections aria-label="Collection">{content}</section>;
-  return createPortal(<dialog ref={dialog} className={styles.collectionDialog} data-placard-collections aria-labelledby="botte-collection-title" onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }} onClick={event => { if (clickedBackdrop(event)) onClose(); }}>{content}</dialog>, document.body);
+  if (embedded) return <section className={`${styles.embeddedCollection} ${mobile.scope}`} data-placard-collections aria-label="Collection">{content}</section>;
+  return createPortal(<dialog ref={dialog} className={`${styles.collectionDialog} ${mobile.scope}`} data-placard-collections aria-labelledby="botte-collection-title" onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }} onClick={event => { if (clickedBackdrop(event)) onClose(); }}>{content}</dialog>, document.body);
 }

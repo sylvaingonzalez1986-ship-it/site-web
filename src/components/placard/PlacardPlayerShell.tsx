@@ -30,6 +30,7 @@ import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isPostHarvestRoo
 import { ArenaJourneyEntry } from "../contest/ArenaJourneyEntry";
 import retro from "../contest/ArenaRetro.module.css";
 import styles from "./PlacardPlayerShell.module.css";
+import mobile from "./KqMobileLayout.module.css";
 import { KQ_BANK_DESK_LABELS, isKqBankDesk, type KqBankDesk } from "@/lib/kanab-quest-bank-navigation";
 import type { KqMarketSection } from "./KqMarketHub";
 import { isKqMarketSection, resolveKqMarketSection } from "./kq-commerce-workspace";
@@ -676,16 +677,16 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
 
   const content = <>
       {navigationFeedback}
-      <section ref={panelRef} className={`${styles.content} ${styles.worldPanel}`} id="placard-content" hidden={!panelOpen} data-village-activity-panel={panelOpen || undefined} data-producer-support-panel={supportOpen || undefined} data-warehouse-activity-panel={warehouseView && !room && !supportOpen || undefined}>
+      <section ref={panelRef} className={`${styles.content} ${styles.worldPanel} ${mobile.scrollPanel}`} id="placard-content" hidden={!panelOpen} data-village-activity-panel={panelOpen || undefined} data-producer-support-panel={supportOpen || undefined} data-warehouse-activity-panel={warehouseView && !room && !supportOpen || undefined}>
         {buildingLesson && guideShown === false && panelOpen && <KqBuildingTutorial key={`building-guide:${buildingLesson}`} lesson={buildingLesson} ownerId={draftOwnerId} startCollapsed room={!!room} reopenHost={room ? null : warehouseView ? roomGuideTools : headingHelp} onNavigate={openWorldHref} />}
         {supportOpen ? <>
-          <header className={styles.sectionHeader}>
+          <header className={`${styles.sectionHeader} ${mobile.flowHeader}`}>
             <h1 ref={headingRef} tabIndex={-1}>Soutenir les producteurs</h1>
           </header>
           <div className={styles.viewStage} data-placard-stage="support"><KqFinancialSupport gameReturnHref={supportPaymentReturnHref} /></div>
         </> : room ? <BuildingRoom key={room} id={room} onNavigate={openWorldHref} /> : <>
         {view === "hub" ? <h1 ref={headingRef} tabIndex={-1} className="sr-only">Ma partie</h1>
-          : warehouseView ? (isTutorial && <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{currentTitle}</h1>) : view === "competition" ? null : <header className={styles.sectionHeader} data-kq-section-header>
+          : warehouseView ? (isTutorial && <h1 className="sr-only" ref={headingRef} tabIndex={-1}>{currentTitle}</h1>) : view === "competition" ? null : <header className={`${styles.sectionHeader} ${mobile.flowHeader}`} data-kq-section-header>
           {view === "treasury" ? <a className={styles.roomLink} href={buildingRoomHref("bank")}><KqCut kind="back" />Retour à la banque</a>
             : fromRoom === "bank" && view === "staff" ? <a className={styles.roomLink} href={buildingRoomHref("bank")}><KqCut kind="back" />Retour à la banque</a>
             : fromRoom && !returnToCultures && !computerReturn ? <a className={styles.roomLink} href={buildingRoomHref(fromRoom)} aria-label="Entrer dans le bâtiment"><KqCut kind="back" />Entrer</a>
@@ -809,7 +810,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
   return (
     <KqEstranArt>
     <KqPlayerWorkAvailabilityContext.Provider value={actionWorkAvailability}>
-    <div ref={surfaceRef} className={`${retro.gameSurface} ${styles.worldShell}`} data-placard-view={warehouseView ? "workshop" : view} data-placard-world="3d" data-kq-skin="estran" onClickCapture={event => {
+    <div ref={surfaceRef} className={`${retro.gameSurface} ${styles.worldShell} ${mobile.scope}`} data-placard-view={warehouseView ? "workshop" : view} data-placard-world="3d" data-kq-skin="estran" onClickCapture={event => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
       if (!link || link.getAttribute("href")?.startsWith("#") || link.hasAttribute("download") || link.target && link.target !== "_self") return;

@@ -1,8 +1,8 @@
 .history { color: var(--game-ink,#172923); min-width: 0; line-height: 1.6; }
 .history :is(button,select,input) { font: inherit; }
-.history button, .history select { min-height: 44px; padding: 9px 14px; color: inherit; border: 2px solid transparent; background: transparent; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper,url('/placard/ui/control-paper-v2.webp')); border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; cursor: pointer; }
-.history button:hover { --game-control-art: var(--game-control-gold,url('/placard/ui/control-gold-v2.webp')); }
-.history button[aria-current], .history button[aria-pressed=true] { --game-control-art: var(--game-control-teal,url('/placard/ui/control-teal-v2.webp')); color: #fff8e7; }
+.history button, .history select { min-height: 44px; padding: 9px 14px; color: inherit; border: 2px solid transparent; background: transparent; border-radius: 0; box-shadow: none; --game-control-art: var(--game-control-paper,url('/placard/ui/estran-control-paper.svg')); border-image: var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; cursor: pointer; }
+.history button:hover { --game-control-art: var(--game-control-gold,url('/placard/ui/estran-control-gold.svg')); }
+.history button[aria-current], .history button[aria-pressed=true] { --game-control-art: var(--game-control-teal,url('/placard/ui/estran-control-teal.svg')); color: #fff8e7; }
 .history button:disabled { opacity: .58; cursor: default; }
 .history :is(button,input,select,summary):focus-visible { outline: 3px solid #00695f; outline-offset: 3px; }
 .history :is(h2,h3,h4,h5) { font-family: var(--font-display),Impact,sans-serif; line-height: 1.2; margin: 18px 0 10px; }
@@ -20,7 +20,7 @@
 .search { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 20px 0; align-items: center; font-weight: 650; }
 .search input { grid-column: 1/-1; width: 100%; min-height: 48px; min-width: 0; padding: 10px 14px; color: inherit; background: #fffaf0; border: 1px solid #557869; border-radius: 3px; }
 .chapterGrid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
-.chapterCard { padding: 18px; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-art,url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice,48) fill / var(--game-panel-edge,18px) / 0 stretch; }
+.chapterCard { padding: 18px; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-art,url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice,48) fill / var(--game-panel-edge,18px) / 0 stretch; }
 .chapterCard h4 { display: flex; align-items: baseline; gap: 12px; margin-top: 0; } .chapterCard h4>span { color: #087b70; font-size: 30px; }
 .chapterCard ul { list-style: none; padding: 0; } .chapterCard li { border-top: 1px solid #17292330; }
 .chapterCard li button { width: 100%; text-align: left; display: flex; gap: 9px; align-items: center; border-image: none; padding: 10px 0; } .chapterCard li button:hover { text-decoration: underline; }

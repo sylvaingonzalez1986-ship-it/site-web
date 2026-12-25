@@ -5,7 +5,7 @@
 .headerActions > button[aria-controls]:not([data-kq-rank-trigger]) { width: 92px; }
 .contextCommand {
   --kq-menu-art-size: 28px;
-  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-height: 46px; padding: 4px 12px; color: #213e35;
   font: 800 16px/1.05 var(--font-display), Impact, sans-serif; text-decoration: none; white-space: nowrap;
@@ -13,20 +13,20 @@
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
   cursor: pointer;
 }
-.headerActions .contextCommand:active { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); color: #fff5dc; }
+.headerActions .contextCommand:active { --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); color: #fff5dc; }
 .headerActions > :is(button, a), .header dialog, .gameSummary { pointer-events: auto; }
 .root[data-activity-open]::after { content: ""; position: absolute; z-index: 1; inset: 0; background: #163d3666; pointer-events: none; }
-.control, .iconControl, .label, .activity { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #213e35; cursor: pointer; text-decoration: none; }
+.control, .iconControl, .label, .activity { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border: 2px solid transparent; border-radius: 0; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; color: #213e35; cursor: pointer; text-decoration: none; }
 .control { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 17px; min-height: 46px; font-size: 13px; font-weight: 700; }
 .iconControl { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 8px; }
 .root :where(button, a):focus-visible { outline: 3px solid #087b70; outline-offset: 4px; }
-.root :is(.control, .iconControl, .label, .activity):active:not(:disabled) { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); color: #fff5dc; }
+.root :is(.control, .iconControl, .label, .activity):active:not(:disabled) { --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); color: #fff5dc; }
 .root :where(button):disabled { opacity: .45; cursor: default; }
 .stage { position: absolute; inset: 0; isolation: isolate; }
 .stage[inert] :is(.labels, .cameraControls, .bubble, .bubbleTail) { visibility: hidden; }
 .stage[inert] .label { visibility: hidden; }
 .stage canvas { touch-action: none; }
-.gameSummary { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 330px; font-size: 12px; padding: 3px 7px 3px 12px; background: transparent; border: 2px solid transparent; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.gameSummary { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 330px; font-size: 12px; padding: 3px 7px 3px 12px; background: transparent; border: 2px solid transparent; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .gameSummary[hidden] { display: none; }
 .gameSummary:has(.lifeMenu[open]) { z-index: 7; }
 .gameSummary a { color: inherit; text-underline-offset: 3px; }
@@ -53,7 +53,7 @@
 .lifeChoices { position: absolute; z-index: 8; top: calc(100% + 6px); left: 0; display: grid; gap: 3px; width: 180px; }
 .lifeMenu:not([open]) > .lifeChoices { display: none; }
 .lifeChoices .control { justify-content: flex-start; text-align: left; }
-.lifeChoices [aria-pressed="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.lifeChoices [aria-pressed="true"] { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .stage[data-village-unavailable] { overflow-y: auto; padding: calc(var(--hud-top) + 60px) clamp(14px, 4vw, 48px) max(80px, env(safe-area-inset-bottom)); background: #f5ead1; }
 .destinations:not([hidden]) { width: min(100%, 600px); margin-inline: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 8px; }
 .destinations .control { justify-content: flex-start; text-align: left; transform: none !important; }
@@ -65,14 +65,14 @@
 .label[data-offscreen="true"] { opacity: 0; pointer-events: none; }
 .labels[data-hide-labels] [data-village-building]:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .labelIcon { --kq-menu-art-size: 22px; }
-.label:is([data-selected], [data-highlighted]) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.label:is([data-selected], [data-highlighted]) { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .label small { display: block; margin-top: 3px; font-size: 10px; font-weight: 500; }
 /* In 3D, pointer hits belong to the model. Keep a visible keyboard focus target. */
 .labels .mailboxTrigger:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .labels .npcAccess:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .npcAccess:focus-visible { z-index: 6; visibility: visible; opacity: 1; }
-.korriganAccess { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); min-height: 34px; z-index: 2; }
-.npcBubble .bubbleSheet { --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); }
+.korriganAccess { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); min-height: 34px; z-index: 2; }
+.npcBubble .bubbleSheet { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); }
 .npcSpeech { overflow-y: auto; overscroll-behavior: contain; min-height: 0; font-size: 16px; line-height: 1.45; }
 .npcSpeech p { margin: 10px 4px; overflow-wrap: anywhere; }
 .npcSpeech:focus-visible { outline: 2px solid #087b70; outline-offset: 2px; }
@@ -85,7 +85,7 @@
   position: absolute; z-index: 5; right: var(--hud-right); top: 50%; transform: translateY(-50%);
   display: grid; gap: 3px; width: var(--camera-rail); min-width: 0; margin: 0; padding: 5px;
   border: 2px solid transparent; background: transparent;
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
 .cameraControls .iconControl { --game-control-edge: 9px; }
@@ -93,14 +93,14 @@
 .cameraControls .orientationToggle { display: none; }
 .orientationChoices { display: contents; }
 .cameraControls > span { height: 2px; margin-inline: 5px; background: #38534950; }
-.cameraControls [aria-pressed="false"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff5dc; }
+.cameraControls [aria-pressed="false"] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff5dc; }
 @media (min-width: 1000px) {
   .root:has(:global([data-team-expanded])) .cameraControls { right: clamp(314px, calc(24vw + 24px), 378px); }
 }
 .bubble { position: absolute; left: 0; top: 0; z-index: 4; display: flex; width: 326px; max-width: calc(100% - 24px); opacity: 0; pointer-events: none; }
 .bubble[data-positioned], .bubble[data-fallback] { opacity: 1; pointer-events: auto; }
 .bubble[data-fallback] { position: static; margin-inline: auto; max-width: 100%; transform: none !important; max-height: none !important; }
-.bubbleSheet { display: flex; flex-direction: column; width: 100%; min-height: 0; max-height: inherit; padding: 13px; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; transform-origin: 50% 100%; animation: bubbleArrival 180ms ease-out both; }
+.bubbleSheet { display: flex; flex-direction: column; width: 100%; min-height: 0; max-height: inherit; padding: 13px; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg")); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; transform-origin: 50% 100%; animation: bubbleArrival 180ms ease-out both; }
 .bubbleTail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
 .bubbleTail path { fill: var(--game-surface-warm, #f6b76e); stroke: #213e35; stroke-width: 1.5; stroke-linejoin: round; }
 .detailHeading { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
@@ -108,7 +108,7 @@
 .detailHeading .iconControl { flex-shrink: 0; width: 44px; height: 44px; }
 .activities { display: grid; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; margin: 1px -6px -3px; }
 .activity { display: flex; gap: 9px; align-items: center; padding: 11px; min-height: 60px; text-align: left; }
-.activity:first-child { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.activity:first-child { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .activity > svg { flex-shrink: 0; }
 .activity > svg:last-child { margin-left: auto; }
 .activity > span { min-width: 0; font: 750 13px/1.3 var(--font-body), system-ui, sans-serif; }
@@ -217,7 +217,7 @@
     white-space: nowrap;
   }
   .cameraControls .orientationToggle { display: inline-grid; }
-  .orientationToggle[aria-expanded="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff5dc; }
+  .orientationToggle[aria-expanded="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff5dc; }
   .orientationChoices { display: none; }
   .orientationChoices[data-open] {
     display: flex; gap: 3px; position: absolute; bottom: -2px; right: calc(100% + 6px); z-index: 1;
@@ -232,9 +232,9 @@
   .headerActions > :is(button[aria-controls]:not([data-kq-rank-trigger]), .contextCommand) > [aria-hidden="true"] { --kq-menu-art-size: 19px; }
 }
 @media (hover: hover) {
-  .root :is(.control, .iconControl, .label, .activity):not(:disabled, :active, [aria-pressed="false"], [aria-expanded="true"]):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
-  .cameraControls [aria-pressed="false"]:not(:active):hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); }
-  .headerActions .contextCommand:not(:active):hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+  .root :is(.control, .iconControl, .label, .activity):not(:disabled, :active, [aria-pressed="false"], [aria-expanded="true"]):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
+  .cameraControls [aria-pressed="false"]:not(:active):hover { --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); }
+  .headerActions .contextCommand:not(:active):hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
 }
 
 /* The compact objective shares the existing lobby state; map interactions keep their space. */
@@ -358,4 +358,83 @@
 .root .labels .label[data-village-building="hemp-farm"]:not([data-selected],[data-highlighted],:focus-visible,:active) { --sign-face:#526b37; --sign-ink:#fff4d8; }
 @media (hover:hover) {
   .root .labels .label[data-village-building]:not([data-selected],[data-highlighted],:focus-visible,:active):hover { filter: brightness(1.09); }
+}
+
+/* V iPhone : la liste des lieux reste disponible lorsque les enseignes
+   ne tiennent plus autour du HUD. Aucune hitbox invisible chevauchante. */
+.root .labels .label[data-village-building],
+.root .labels .label.korriganAccess, .root .labels .label.mailboxTrigger,
+.root .labels .label.npcAccess {
+  min-block-size:var(--kq-touch-min,44px);
+  min-inline-size:var(--kq-touch-min,44px);
+  max-inline-size:min(11rem,46vw);
+  white-space:normal;
+  overflow-wrap:anywhere;
+  box-sizing:border-box;
+}
+.root .labels .label[data-crowded="true"]:not(:focus-visible) { opacity:0; pointer-events:none; }
+.root .labels .label[data-village-building] small { font-size:.75rem; }
+.root .headerActions > :is(button,a), .root .cameraControls .iconControl { min-inline-size:var(--kq-touch-min,44px);min-block-size:var(--kq-touch-min,44px); }
+.placeDirectory { position:static; min-inline-size:0; }
+.placeDirectory summary { list-style:none; cursor:pointer; }
+.placeDirectory summary::-webkit-details-marker { display:none; }
+.placeDirectory[open] > summary { --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
+.placeChoices {
+  position:absolute; inset-inline-end:calc(100% + 6px); inset-block-start:0; z-index:8;
+  width:min(17rem,calc(100vw - var(--camera-rail) - var(--hud-left) - var(--hud-right) - 12px));
+  max-block-size:calc(100dvh - var(--hud-top) - max(10px,env(safe-area-inset-bottom)));
+  overflow-y:auto; overscroll-behavior:contain;
+  display:grid; gap:4px; padding:8px;
+  background:#fff1d6; color:#213e35;
+  border:2px solid #213e35; box-shadow:0 6px 12px #11282255;
+}
+.placeDirectory:not([open]) .placeChoices { display:none; }
+.placeChoices h2 { margin:2px 6px 5px; font:850 1.4rem/1.1 var(--font-display),sans-serif; overflow-wrap:anywhere; }
+.placeChoices .control { min-block-size:var(--kq-touch-min,44px); min-inline-size:0; padding:8px 10px; text-align:start; justify-content:flex-start; font-size:.95rem; white-space:normal; overflow-wrap:anywhere; }
+.placeChoices .control > span { min-inline-size:0; }
+.placeChoices .control small { display:block; font-size:.8rem; font-weight:500; margin-block-start:2px; }
+.notice > .control { margin-block-end:6px; white-space:normal; }
+
+@media (max-width:620px) {
+  .root[data-village-stable-hud] .header { width:calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px); }
+  .root[data-village-stable-hud] .headerActions {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,3.5rem),1fr));
+    width:min(100%,24rem); max-inline-size:100%; min-inline-size:0;
+  }
+  .root[data-village-stable-hud] .headerActions > :is(button,a) {
+    width:auto; min-width:var(--kq-touch-min,44px); max-width:none;
+    padding-inline:4px; white-space:normal; overflow-wrap:anywhere;
+  }
+  .root[data-village-stable-hud] .headerActions > :is(button,a) > span:not([aria-hidden],[hidden]) {
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  .root[data-village-stable-hud] .headerActions > button[data-kq-rank-trigger] { width:auto; max-width:none; }
+  .root[data-village-stable-hud] .gameSummary { width:100%; min-width:0; }
+  .root .calendarDate, .root .cash { overflow-wrap:anywhere; min-width:0; }
+  .root .walletRow { flex-wrap:wrap; min-width:0; }
+  .root .label[data-village-building] { font-size:clamp(.75rem,3.2vw,.875rem); }
+}
+@media (max-width:760px), (max-width:1000px) and (max-height:540px), (pointer:coarse) and (max-height:540px) {
+  /* Les détails courts de chaque activité restent lisibles; le panneau
+     défile si nécessaire, plutôt que de perdre la condition. */
+  .root .buildingBubble .activity small { display:block; overflow-wrap:anywhere; }
+  .root .buildingBubble .activity { min-block-size:var(--kq-touch-min,44px); }
+  .root .buildingBubble .activity > span { font-size:.875rem; overflow-wrap:anywhere; }
+  .root .buildingBubble .activity small { font-size:.75rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .root .placeDirectory * { transition:none; animation:none; }
+}
+.root .cameraControls:has(.placeDirectory[open]) { z-index:9; }
+
+/* A scrollable directory must start below the actual HUD, not underneath its
+   stacking context. Match the same measured top used by activity panels. */
+@media (max-width:760px), (pointer:coarse) and (max-height:540px) {
+  .placeChoices {
+    position:fixed;
+    inset-block-start:var(--kq-activity-top,calc(var(--hud-top) + 82px));
+    inset-inline-end:calc(var(--hud-right) + var(--camera-rail) + 6px);
+    max-block-size:calc(100dvh - var(--kq-activity-top,calc(var(--hud-top) + 82px)) - max(10px,env(safe-area-inset-bottom)));
+    scroll-padding-block:8px;
+  }
 }

@@ -1,4 +1,4 @@
-.timeline { composes: gameSurface from "../contest/ArenaRetro.module.css"; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); min-width: 0; padding: 1rem; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; color: var(--game-ink, #172923); }
+.timeline { composes: gameSurface from "../contest/ArenaRetro.module.css"; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); min-width: 0; padding: 1rem; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; color: var(--game-ink, #172923); }
 .status { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
 .status strong { font-size: 1.05rem; }
 .status span { font-size: .78rem; }

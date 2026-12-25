@@ -10,22 +10,22 @@
 .header h1 { margin: 0; font: 800 clamp(1.3rem, 3vw, 1.8rem)/1.05 var(--font-display), Impact, sans-serif; }
 .packReference { position: relative; margin-top: .3rem; font-size: .65rem; color: #455748; }
 .packReference summary { cursor: pointer; }
-.packReference p { position: absolute; left: 0; top: 100%; width: min(230px, 65vw); padding: 12px; margin: .4rem 0 0; color: var(--pack-ink); overflow-wrap: anywhere; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.packReference p { position: absolute; left: 0; top: 100%; width: min(230px, 65vw); padding: 12px; margin: .4rem 0 0; color: var(--pack-ink); overflow-wrap: anywhere; border: 2px solid transparent; background: transparent; border-image: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 /* Complete illustrated plates, with portal fallbacks and no native rectangle underneath. */
 .close, .arrow, .primary, .secondary, .cardTrack button {
-  --game-control-art: var(--game-control-paper, url('/placard/ui/control-paper-v2.webp'));
+  --game-control-art: var(--game-control-paper, url('/placard/ui/estran-control-paper.svg'));
   display: inline-flex; justify-content: center; align-items: center; gap: .4rem; min-width: 44px; min-height: 44px; padding: .6rem .85rem;
   border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; color: var(--pack-ink, #172923);
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
   font: 800 1rem/1.2 var(--font-display), Impact, sans-serif; cursor: pointer; transition: transform .18s, opacity .18s;
 }
-.close:hover, .arrow:hover:not(:disabled), .secondary:hover:not(:disabled), .cardTrack button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url('/placard/ui/control-apricot-v2.webp')); }
-.cardTrack button[aria-current] { --game-control-art: var(--game-control-teal, url('/placard/ui/control-teal-v2.webp')); color: #fff1d6; }
+.close:hover, .arrow:hover:not(:disabled), .secondary:hover:not(:disabled), .cardTrack button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url('/placard/ui/estran-control-apricot.svg')); }
+.cardTrack button[aria-current] { --game-control-art: var(--game-control-teal, url('/placard/ui/estran-control-teal.svg')); color: #fff1d6; }
 .close { position: absolute; right: .7rem; top: max(.75rem, env(safe-area-inset-top)); z-index: 20; padding: .5rem; color: #172923; }
 .modal[class] { touch-action: auto; height: 100dvh; background: #fff1d6; }
 .modal[data-inline] { height: 100%; }
 .stage { position: relative; display: grid; place-items: center; min-height: 220px; perspective: 1200px; container-type: size; overflow: hidden; }
-.stage::before { content: ''; position: absolute; inset: 6px 12px; pointer-events: none; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.stage::before { content: ''; position: absolute; inset: 6px 12px; pointer-events: none; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .stageCount { position: absolute; z-index: 5; top: 17px; left: 0; right: 0; text-align: center; color: #455748; font-size: .75rem; pointer-events: none; }
 .stageCount strong { color: var(--pack-ink); }
 .stageHint { position: absolute; z-index: 5; bottom: 18px; left: 12px; right: 12px; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 24px; color: #455748; font-size: .72rem; pointer-events: none; }
@@ -90,9 +90,9 @@
 .pullStatus { display: inline-block; padding-left: .5rem; border-left: 1px solid #17292360; color: #455748; font-size: .72rem; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; }
 .primary, .secondary { min-height: 48px; padding: .75rem 1.1rem; }
-.primary { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
+.primary { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
 .primary svg { width: 17px; height: 17px; }
-.primary:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url('/placard/ui/control-apricot-v2.webp')); transform: translateY(-2px); }
+.primary:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url('/placard/ui/estran-control-apricot.svg')); transform: translateY(-2px); }
 .primary:active:not(:disabled) { transform: translateY(0); }
 .primary:disabled, .secondary:disabled { opacity: .5; cursor: default; }
 .secondary { font-size: .9rem; }
@@ -100,8 +100,8 @@
 .discovery > p { margin: 0 0 .35rem; font-size: .67rem; }
 .cardTrack { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .cardTrack button { position: relative; width: 44px; height: 44px; padding: .3rem; font-size: .95rem; }
-.cardTrack button[data-known]:not([aria-current]) { --game-control-art: var(--game-control-gold, url('/placard/ui/control-gold-v2.webp')); }
-.cardTrack button[data-known]:hover:not(:disabled), .cardTrack button[aria-current]:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url('/placard/ui/control-apricot-v2.webp')); color: #172923; }
+.cardTrack button[data-known]:not([aria-current]) { --game-control-art: var(--game-control-gold, url('/placard/ui/estran-control-gold.svg')); }
+.cardTrack button[data-known]:hover:not(:disabled), .cardTrack button[aria-current]:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url('/placard/ui/estran-control-apricot.svg')); color: #172923; }
 .cardTrack svg { position: absolute; right: 4px; bottom: 4px; }
 .cardTrack button:disabled { cursor: default; }
 .cardTrack button:disabled:not([data-known]):not([aria-current]) { opacity: .5; }
@@ -128,7 +128,7 @@
 .loot .cardFace { aspect-ratio: 2 / 3; height: auto; border-radius: 10px; overflow: hidden; }
 .lootStatus { display: block; padding: .65rem .25rem; color: #455748; font-size: .7rem; font-weight: 600; }
 .bonus { display: flex; align-items: center; justify-content: center; gap: .5rem; color: #875612 !important; }
-.collectionProgress { max-width: 470px; margin: 1.5rem auto; padding: 1rem 1.2rem; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.collectionProgress { max-width: 470px; margin: 1.5rem auto; padding: 1rem 1.2rem; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .experience :where(button, summary, [role='button']):focus-visible, .close:focus-visible { outline: 3px solid #087b70; outline-offset: 4px; }
 .experience [data-recap-focus]:focus { outline: none; }
 @keyframes levitate { 0%, 100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-5px) rotate(.5deg); } }
@@ -144,7 +144,7 @@
   .experience { grid-template-columns: minmax(0, 1.35fr) minmax(330px, .9fr); grid-template-rows: auto minmax(0, 1fr); padding: 0 max(20px, calc((100vw - 1280px) / 2)) 24px; }
   .header { grid-column: 1 / -1; padding: 1rem 4.1rem .8rem 1rem; }
   .stage { grid-column: 1; grid-row: 2; }
-  .controls { grid-column: 2; grid-row: 2; align-self: center; margin: 0 20px; padding: 28px; gap: 1.1rem; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-paper, url('/placard/ui/panel-paper-v1.webp')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+  .controls { grid-column: 2; grid-row: 2; align-self: center; margin: 0 20px; padding: 28px; gap: 1.1rem; border: 2px solid transparent; background: transparent; --game-panel-art: var(--game-panel-paper, url('/placard/ui/estran-panel-paper.svg')); border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
   .deskArt { display: block; width: clamp(100px, 18vh, 180px); }
   .controls h2 { font-size: clamp(1.7rem, 3vw, 2.6rem); }
   .controls p { font-size: .82rem; }

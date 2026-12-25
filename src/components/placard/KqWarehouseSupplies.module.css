@@ -1,7 +1,7 @@
 .panel { display: grid; gap: 14px; color: #172923; min-width: 0; }
 .panel :is(h3,h4,p,dl) { margin: 0; }
 .panel p { line-height: 1.45; }
-.sheet { display: grid; gap: 10px; min-width: 0; padding: 16px; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-art,var(--game-panel-paper,url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
+.sheet { display: grid; gap: 10px; min-width: 0; padding: 16px; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-art,var(--game-panel-paper,url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(235px,100%),1fr)); gap: 12px; }
 .row { padding: 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; justify-content: space-between; border-top: 1px solid #17292345; }
 .stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
@@ -15,12 +15,12 @@
   background: transparent;
   border: 2px solid transparent;
   box-shadow: none;
-  border-image: var(--game-control-paper,url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
+  border-image: var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
 }
-.panel select:hover:enabled { border-image-source: var(--game-control-gold,url("/placard/ui/control-gold-v2.webp")); }
+.panel select:hover:enabled { border-image-source: var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
 .panel :is(input,select) { font: inherit; max-width: 100%; min-height: 44px; color: #172923; }
 .panel input { width: 4.5em; padding: 4px 8px; }
-.panel button { min-height: 44px; padding: 8px 14px; font: inherit; font-weight: 700; color: #172923; cursor: pointer; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-art,var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"))) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
+.panel button { min-height: 44px; padding: 8px 14px; font: inherit; font-weight: 700; color: #172923; cursor: pointer; border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-control-art,var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"))) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; }
 .panel button:disabled { opacity: .64; cursor: default; }
 .panel :is(button,input,select,summary):focus-visible { outline: 3px solid #076c61; outline-offset: 2px; }
 .panel summary { cursor: pointer; padding: 6px 0; }
@@ -30,7 +30,7 @@
 .catalog { display: grid; gap: 14px; min-width: 0; }
 .catalog > p { max-width: 76ch; }
 .filters, .searchRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.filters button[aria-pressed="true"], .panel button:hover:enabled { --game-control-art: var(--game-control-teal,url("/placard/ui/control-teal-v2.webp")); color: #fff6dc; }
+.filters button[aria-pressed="true"], .panel button:hover:enabled { --game-control-art: var(--game-control-teal,url("/placard/ui/estran-control-teal.svg")); color: #fff6dc; }
 .searchRow { padding-block: 6px; border-block: 1px solid #17292342; }
 .searchRow label:first-child { flex: 1 1 240px; }
 .searchRow input[type="search"] { width: 100%; flex: 1 1 175px; min-width: 0; }
@@ -66,8 +66,8 @@
 .launchStock li { padding-top: .35rem; border-top: 1px solid #17292345; }
 .actions { display: flex; flex-wrap: wrap; gap: .4rem .55rem; align-items: start; }
 .actions button { max-width: 100%; text-align: start; }
-.inline button:not([data-primary]) { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); }
-.inline button:hover:enabled { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); }
+.inline button:not([data-primary]) { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); }
+.inline button:hover:enabled { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); }
 .cycleStats { display: grid; gap: .25rem; padding: .35rem 0; }
 .cycleStats > div { display: flex; justify-content: space-between; gap: .25rem .8rem; flex-wrap: wrap; }
 .cycleStats dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }

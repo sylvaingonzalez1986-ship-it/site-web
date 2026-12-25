@@ -32,10 +32,10 @@ const server=await createServer({root,configFile:false,envDir:false,define:{'pro
 let browser;const errors=[],results=[];
 const album='dialog[aria-labelledby="botte-collection-title"]', detail='dialog[aria-labelledby="botte-detail-title"]',collectionPin='[data-map-building="collection"][data-arena-tour="collection"]';
 try{
- await mkdir(output,{recursive:true});await server.listen();browser=await puppeteer.launch({executablePath:Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});
- const page=await browser.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});await page.setRequestInterception(true);page.on('request',r=>{if(r.url().startsWith('http://127.0.0.1:3206')||r.url().startsWith('data:'))void r.continue();else void r.abort();});
+ await mkdir(output,{recursive:true});await server.listen();browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu']});
+ const page=await browser.newPage();page.setDefaultNavigationTimeout(120000);page.setDefaultTimeout(90000);page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});await page.setRequestInterception(true);page.on('request',r=>{if(r.url().startsWith('http://127.0.0.1:3206')||r.url().startsWith('data:'))void r.continue();else void r.abort();});
  const clickText=async(text)=>{const handle=await page.evaluateHandle(text=>[...(document.querySelector('dialog[open]')||document).querySelectorAll('button')].find(b=>b.checkVisibility()&&b.textContent.trim()===text),text);assert.ok(handle.asElement(),text);await handle.asElement().click();};
- const visit=async(query='')=>{await page.goto('http://127.0.0.1:3206/?'+query,{waitUntil:'networkidle0'});};
+ const visit=async(query='')=>{await page.goto('http://127.0.0.1:3206/?'+query,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.querySelector('#root')?.childElementCount>0);};
  const open=async()=>{await page.waitForSelector(collectionPin+'[aria-haspopup="dialog"]');await page.locator('[data-map-label=collection]').click();await page.waitForSelector(album+'[open]');};
  const waitCards=async(n)=>{await page.waitForFunction((selector,n)=>document.querySelectorAll(selector+' button[data-card-code][data-owned]').length===n,{},album,n);};
  const snap=async(name)=>{await page.evaluate(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>{}))));await page.screenshot({path:resolve(output,name+'.png')});};

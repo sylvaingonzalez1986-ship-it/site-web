@@ -32,7 +32,7 @@
 .panel .scene .hit[data-dryer-object-handle]::before,.panel .scene .hit[data-dryer-object-handle]::after {display:none}
 .panel button.place {
   width:auto;padding-inline:.55rem;
-  --game-control-art:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));
 }
 @container (max-width:275px) {
   .panel [data-orbit-tools] button.pause {position:absolute;top:10px;right:10px;z-index:2}

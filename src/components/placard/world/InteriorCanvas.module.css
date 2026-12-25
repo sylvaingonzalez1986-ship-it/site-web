@@ -4,8 +4,8 @@
 .canvas:focus-visible { outline: 3px solid #15796f; }
 .crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; color: #fff8df; text-shadow: 0 1px 2px #183936, 1px 0 2px #183936; font: 24px/1 sans-serif; }
 .actions { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: min(60%, 390px); }
-.actions button, .movement button, .viewControls button { min-height: 44px; padding: 8px 14px; border: 2px solid transparent; border-radius: 0; color: #193f3c; background: transparent; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; font: inherit; font-weight: 700; cursor: pointer; touch-action: none; }
-.actions button:hover, .actions button[aria-pressed="true"], .movement button:active, .viewControls button:hover { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff7df; }
+.actions button, .movement button, .viewControls button { min-height: 44px; padding: 8px 14px; border: 2px solid transparent; border-radius: 0; color: #193f3c; background: transparent; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; font: inherit; font-weight: 700; cursor: pointer; touch-action: none; }
+.actions button:hover, .actions button[aria-pressed="true"], .movement button:active, .viewControls button:hover { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff7df; }
 .actions button:focus-visible, .movement button:focus-visible, .viewControls button:focus-visible { outline: 3px solid #d69825; outline-offset: 2px; }
 .viewControls { position: absolute; top: 76px; right: 12px; display: flex; gap: 4px; }
 .viewControls button { min-width: 44px; font-size: 22px; }

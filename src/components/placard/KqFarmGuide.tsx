@@ -16,6 +16,7 @@ import { coachAction } from "@/lib/kq-tutorial-coaching";
 import { KqTutorialLibrary } from "./KqTutorialLibrary";
 import { KqTutorialHand } from "./KqTutorialHand";
 import styles from "./KqFarmGuide.module.css";
+import layout from "./KqMobileLayout.module.css";
 
 const browserStorage = {
   getItem: (key: string) => window.localStorage.getItem(key),
@@ -403,11 +404,9 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     <div ref={anchor} className={styles.anchor} data-farm-guide-anchor data-sylvain-guide
       data-guide-revision="parcours-5" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
       {shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined} data-first-action={reviewingPlan ? "quote" : firstAction ? "bed" : undefined}>
-        {invite && closeButton}
         <div ref={dialogue} className={styles.dialogue}>
           {invite && <Image src={`/placard/tutorial/sylvain-${portrait(current)}-v1.webp`} alt="" width={76} height={76} unoptimized className={styles.portrait} />}
           <div className={styles.copy}>
-            {!invite && closeButton}
             <p className={status ? styles.status : styles.srOnly} role="status">
               {!storageUnavailable && status && <Check size={14} aria-hidden="true" />}
               {status || (active && current ? `Étape proposée — ${step?.label ?? current.title}.` : "")}
@@ -419,7 +418,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
             {active && otherLot && <p>Un autre lot est ouvert. Le lot suivi ne change pas sans ton choix.</p>}
           </div>
         </div>
-        <div className={styles.actions}>
+        <div className={`${styles.actions} ${layout.actionRow}`}>
           {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" onClick={() => {
             if (historyIssue) return setBookOpen(true);
             if (!hub) return toggleMode({ type: "start" });
@@ -434,6 +433,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
           {active && otherLot && observations.focalLot ? <button type="button" data-loic-change-lot onClick={() => toggleMode({type:"follow-lot", evidence:observations.focalLot!})}>Suivre ce lot</button> : null}
           {active && emptyRoom ? <button type="button" onClick={() => onNavigate({ view:"game", href: state.cycle && getKqLoicCycleHref(state.cycle,"game") })}>Retour au suivi</button> : null}
           {active && <button type="button" data-sylvain-control="pause" aria-label="Mettre le guide en pause" onClick={() => toggleMode({ type: "pause" })}><Pause size={16} aria-hidden="true" /><span>Pause</span></button>}
+          {closeButton}
         </div>
       </section>}
     </div>

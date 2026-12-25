@@ -12,7 +12,7 @@
 .paragraph small { display: block; color: #526359; font-size: 12px; margin: 0 0 4px; }
 .diagram, .exercise { margin: 20px 0; border-block: 1px solid #17292330; }
 .diagram>summary, .exercise>summary { min-height: 48px; padding: 12px 4px; }
-.example { margin: 22px 0; padding: 20px clamp(14px,2vw,24px); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-apricot,url('/placard/ui/panel-apricot-v1.webp')) var(--game-panel-slice,48) fill / var(--game-panel-edge,18px) / 0 stretch; }
+.example { margin: 22px 0; padding: 20px clamp(14px,2vw,24px); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-apricot,url('/placard/ui/estran-panel-apricot.svg')) var(--game-panel-slice,48) fill / var(--game-panel-edge,18px) / 0 stretch; }
 .example h3 { margin: 0 0 14px; font-size: 23px; }
 .readAction { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .readAction small { font-size: 12px; color: #526359; }

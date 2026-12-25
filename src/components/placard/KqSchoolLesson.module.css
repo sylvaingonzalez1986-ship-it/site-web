@@ -24,7 +24,7 @@
   cursor: pointer;
   font-weight: 750;
   line-height: 1.35;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
 .lesson button:disabled { cursor: not-allowed; opacity: .58; }
@@ -63,7 +63,7 @@
 .navigation > button:last-child { justify-self: end; }
 .pageNumbers { display: flex; gap: 6px; }
 .pageNumbers button { width: 44px; padding: 10px 5px; }
-.lesson button[aria-current="step"], .lesson button.quizButton { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff8e7; }
+.lesson button[aria-current="step"], .lesson button.quizButton { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff8e7; }
 .finish { display: grid; gap: 14px; border-top: 1px solid #17292333; padding-top: 14px; }
 .finish .practice { border-top: 0; padding-top: 0; }
 .actions, .buddies { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -77,7 +77,7 @@
 .sources span { display: block; color: #4c5d53; }
 .sources li p { margin-top: 4px; }
 @media (hover: hover) {
-  .lesson button:hover:not(:disabled) { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); color: #172923; }
+  .lesson button:hover:not(:disabled) { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); color: #172923; }
 }
 @media (max-width: 900px) { .sequence { grid-template-columns: minmax(0, 1.15fr) minmax(220px, 1fr); gap: 20px; } }
 @media (max-width: 700px) {

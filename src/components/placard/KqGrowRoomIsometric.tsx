@@ -1180,6 +1180,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
       {selection && selectionAnchor && <KqContextArc key={selection.id} selection={selection} position={selectionAnchor}
         width={size.width} height={size.height} />}
     </div>
+    {warehouseEditor?.placementControls}
     <div className={styles.cameraBar} data-orbit-tools={orbit || undefined}>
       {orbit && <div className={styles.tools} role="group" aria-label="Rotation à 360 degrés">
         <button type="button" aria-label="Pivoter à gauche" data-grow-rotate="left" onClick={() => stepOrbit(-1)}><RotateCcw size={18} /></button>
@@ -1206,7 +1207,6 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
         <ArrowRight size={18} style={{ transform: `rotate(${angle}rad)` }} />
       </button>)}
     </div>}
-    {warehouseEditor?.placementControls}
     <WarehouseEditControls room={editor} focusMap={focusMap} />
     {beds.length > 0 && <section className={styles.bedAccess} data-warehouse-bed-access aria-label="Accès aux bacs">
       <strong><Sprout size={19} aria-hidden="true" />{beds.length === 1 ? "Mon bac" : "Mes bacs"}</strong>

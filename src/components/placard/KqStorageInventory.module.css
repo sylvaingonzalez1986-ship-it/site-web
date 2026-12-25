@@ -23,8 +23,8 @@
 .help { margin: 14px 0 0; }
 .units { margin: 0; color: #456052; font-size: .875rem; line-height: 1.5; }
 .quickActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.quickActions button { display: inline-flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; color: #172923; font: 700 .875rem/1.4 var(--font-body), sans-serif; text-align: left; cursor: pointer; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.quickActions button:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.quickActions button { display: inline-flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; color: #172923; font: 700 .875rem/1.4 var(--font-body), sans-serif; text-align: left; cursor: pointer; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.quickActions button:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .quickActions small { display: block; margin-top: 3px; font-size: .875rem; font-weight: 500; }
 .quickActions svg { flex-shrink: 0; }
 .inventory :is(button, summary):focus-visible { outline: 3px solid #08786b; outline-offset: 3px; }

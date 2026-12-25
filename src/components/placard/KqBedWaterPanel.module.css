@@ -20,13 +20,13 @@
 .track i{display:block;height:100%;background:#167699;border-radius:8px}
 .page.page .control,.page.page .rest button{
  display:flex;align-items:center;justify-content:center;min-height:clamp(44px,7.2dvh,54px);width:100%;min-width:0;
- --face:var(--game-control-teal,url("/placard/ui/control-teal-v2.webp"));
+ --face:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));
  border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;
  border-image:var(--face) 40 fill / 14px / 0 stretch;
  padding:3px 11px 6px;font:800 clamp(15px,4.55vw,19px)/1.07 var(--font-body);color:#fff4d8;
 }
 .page.page .control[data-priority]:enabled,.page.page .rest button:enabled{
- --face:var(--game-control-gold,url("/placard/ui/control-gold-v2.webp"));color:#112f2b
+ --face:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));color:#112f2b
 }
 .moisture .control,.rest{margin-top:11px}
 .page.page .rest>div{display:block;margin:0}
@@ -93,3 +93,9 @@
  .reserve>div{display:block}
  .reserve img{width:78px;height:78px}
 }
+.page {justify-content:safe start;overflow-wrap:anywhere}
+.page :is(.reading,.reserve)>div{min-width:0}
+.page .layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2rem),1fr))}
+.page .layers>div{font-size:.875rem}
+.page h3{font-size:1.2rem}
+.page.page :is(.control,.rest button){font-size:1rem;min-height:var(--kq-touch-min,44px);white-space:normal;overflow-wrap:anywhere}

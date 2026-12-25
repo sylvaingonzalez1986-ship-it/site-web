@@ -107,7 +107,7 @@
   border: 2px solid transparent;
   background: transparent;
   box-shadow: none;
-  border-image: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
+  border-image: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   font-size: .9rem;
 }
 
@@ -147,7 +147,7 @@
   font: inherit;
   font-weight: 700;
   line-height: 1.15;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
 
@@ -155,7 +155,7 @@
 .palette button:is([data-primary], [aria-pressed=true]),
 .palette button:hover:not(:disabled), .secondary button:hover:not(:disabled) {
   color: #fff7e4;
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
 }
 .dashboard button:disabled { opacity: .65; cursor: default; }
 .palette :where(button, select, input, summary, h3, [tabindex]):focus-visible,
@@ -293,13 +293,13 @@
   font: 750 .82rem/1.2 var(--font-body), sans-serif;
   overflow-wrap: anywhere;
   cursor: pointer;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
 .careRow button { max-width: 8rem; }
 .careHub button:is([data-primary], [aria-expanded="true"]) {
   color: #fff7e4;
-  --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
+  --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
 }
 .careHub button:disabled { opacity: .65; }
 .careHub :is(button, summary):focus-visible, .hubHeading:focus-visible, .tools :is(h3, button, summary):focus-visible {

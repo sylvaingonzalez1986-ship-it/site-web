@@ -14,16 +14,16 @@
   --game-control-shadow: none;
   --game-control-border-width: 2px;
   --game-control-texture: none;
-  --game-control-paper: var(--estran-control-paper, url("/placard/ui/control-paper-v2.webp"));
-  --game-control-gold: var(--estran-control-gold, url("/placard/ui/control-gold-v2.webp"));
-  --game-control-apricot: var(--estran-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
-  --game-control-teal: var(--estran-control-teal, url("/placard/ui/control-teal-v2.webp"));
-  --game-control-ink: var(--estran-control-ink, url("/placard/ui/control-ink-v2.webp"));
+  --game-control-paper: var(--estran-control-paper, url("/placard/ui/estran-control-paper.svg"));
+  --game-control-gold: var(--estran-control-gold, url("/placard/ui/estran-control-gold.svg"));
+  --game-control-apricot: var(--estran-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
+  --game-control-teal: var(--estran-control-teal, url("/placard/ui/estran-control-teal.svg"));
+  --game-control-ink: var(--estran-control-ink, url("/placard/ui/estran-control-ink.svg"));
   --game-control-slice: 40;
   --game-control-edge: 14px;
-  --game-panel-paper: var(--estran-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
-  --game-panel-apricot: var(--estran-panel-apricot, url("/placard/ui/panel-apricot-v1.webp"));
-  --game-panel-gold: var(--estran-panel-gold, url("/placard/ui/panel-gold-v1.webp"));
+  --game-panel-paper: var(--estran-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
+  --game-panel-apricot: var(--estran-panel-apricot, url("/placard/ui/estran-panel-apricot.svg"));
+  --game-panel-gold: var(--estran-panel-gold, url("/placard/ui/estran-panel-gold.svg"));
   --game-panel-slice: 48;
   --game-panel-edge: 15px;
   --game-action-height: 44px;
@@ -52,7 +52,7 @@
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
   color: var(--arcade-ink, #172923);
   font: 800 1rem/1.15 var(--game-control-font-family, var(--font-display)), Impact, sans-serif;
@@ -63,13 +63,13 @@
 }
 .sectionSign svg { flex: none; }
 .sectionSign:is([aria-selected=true], [aria-current=page], [aria-pressed=true]) {
-  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
   text-decoration: underline;
   text-underline-offset: .22em;
 }
 @media (hover: hover) {
   button.sectionSign:not(:disabled, [aria-selected=true], [aria-current=page], [aria-pressed=true]):hover {
-    --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+    --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
     color: var(--arcade-ink, #172923);
   }
 }
@@ -150,8 +150,8 @@
 .menuLabel { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; border-bottom: 1px solid var(--arcade-line); padding-bottom: .7rem; font: 800 .7rem/1.4 ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .1em; }
 .menuLabel span { color: var(--arcade-green); }
 .modeMenu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.modeCard { display: grid; grid-template-columns: auto 1fr auto; gap: .85rem; align-items: center; min-height: 112px; padding: 1.1rem; border: 2px solid transparent; border-radius: 0; background: transparent; color: var(--arcade-green); text-decoration: none; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; transition: transform 160ms ease; }
-.modeCard[data-featured] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: var(--arcade-paper); }
+.modeCard { display: grid; grid-template-columns: auto 1fr auto; gap: .85rem; align-items: center; min-height: 112px; padding: 1.1rem; border: 2px solid transparent; border-radius: 0; background: transparent; color: var(--arcade-green); text-decoration: none; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; transition: transform 160ms ease; }
+.modeCard[data-featured] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: var(--arcade-paper); }
 .modeIcon { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid currentColor; }
 .modeIcon svg { width: 24px; height: 24px; }
 .modeCard strong { display: block; font: 900 clamp(1.4rem, 2.4vw, 2rem)/1 var(--font-display), Impact, sans-serif; text-transform: uppercase; }

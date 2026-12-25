@@ -1,0 +1,58 @@
+/* Shared, opt-in layout primitives for Kanab Quest. No game rules, no global
+   touch-action reset, no text-size adjustment suppression, and no new assets. */
+.scope {
+  --kq-touch-min: 44px;
+  --kq-control-gap: .5rem;
+  --kq-content-gap: .75rem;
+  --kq-mobile-reading-size: 1rem;
+  --kq-safe-start: max(.5rem, env(safe-area-inset-left, 0px));
+  --kq-safe-end: max(.5rem, env(safe-area-inset-right, 0px));
+  --kq-safe-top: max(.5rem, env(safe-area-inset-top, 0px));
+  --kq-safe-bottom: max(.5rem, env(safe-area-inset-bottom, 0px));
+}
+.touchTarget {
+  box-sizing: border-box;
+  min-inline-size: var(--kq-touch-min, 44px);
+  min-block-size: var(--kq-touch-min, 44px);
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  touch-action: manipulation;
+}
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kq-control-gap, .5rem);
+  min-inline-size: 0;
+  align-items: center;
+}
+.actionRow > * { min-inline-size: 0; max-inline-size: 100%; }
+.actionRow > :is(button,a[href]) { min-block-size: var(--kq-touch-min,44px); }
+.adaptiveGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 10rem), 1fr));
+  gap: var(--kq-content-gap, .75rem);
+  min-inline-size: 0;
+}
+.adaptiveGrid > * { min-inline-size: 0; overflow-wrap: anywhere; }
+.scrollPanel {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overscroll-behavior: contain;
+  scroll-padding-block: .75rem;
+  overflow: auto;
+}
+/* Never conflate app content with the home indicator or device cutout. The
+   component owns the actual viewport height; this class only adds the insets. */
+.safeInsets {
+  padding-inline: var(--kq-safe-start,.5rem) var(--kq-safe-end,.5rem);
+  padding-block: var(--kq-safe-top,.5rem) var(--kq-safe-bottom,.5rem);
+}
+@media (max-width: 760px), (max-height: 558px) and (orientation: landscape) {
+  .flowHeader { flex-wrap: wrap; align-items: center; gap: .375rem; }
+  .flowHeader > :is(h1,h2) { min-inline-size: 0; overflow-wrap: anywhere; flex: 1 1 10rem; }
+  .flowHeader > :is(button,a[href]) { flex: 0 1 auto; min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .touchTarget { transition: none; }
+}

@@ -16,7 +16,7 @@
 }
 
 .summary, .formSection, .donors, .support[data-support-return] {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   padding: clamp(14px, 2.3vw, 24px);
   min-width: 0;
   background: transparent;
@@ -28,7 +28,7 @@
 
 .summary {
   grid-area: funding;
-  --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp"));
+  --game-panel-art: var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg"));
 }
 
 .formSection { grid-area: form; }
@@ -49,7 +49,7 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 
 .support :is(button, details > summary, .buttonLink, .methodPlate) {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   display: inline-flex;
   min-height: 44px;
   max-width: 100%;
@@ -70,9 +70,9 @@
 }
 
 .support :is(button, .methodPlate) svg { flex-shrink: 0; }
-.support .primary { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff7e7; font-size: 16px; min-height: 48px; }
+.support .primary { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff7e7; font-size: 16px; min-height: 48px; }
 .support :is(button[aria-pressed="true"], details[open] > summary, .methods input:checked + .methodPlate) {
-  --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+  --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
 }
 .support button:is(:disabled, [aria-disabled="true"]), .methods input:disabled + .methodPlate { cursor: default; opacity: .68; }
 .support :is(button, input:not([type="radio"]), a, summary, [tabindex]):focus-visible, .methods input:focus-visible + .methodPlate {
@@ -89,7 +89,7 @@
 .fields label { display: grid; gap: 4px; font-weight: 700; min-width: 0; }
 .pseudonymField { align-self: start; }
 .fields input:not([type="checkbox"], [type="radio"]) {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -147,7 +147,7 @@
 
 @media (hover: hover) {
   .support :is(button:not(:disabled, [aria-disabled="true"]), details > summary, .buttonLink):hover, .methodOptions label:hover input:not(:disabled) + .methodPlate {
-    --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
+    --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
     color: #172923;
   }
 }

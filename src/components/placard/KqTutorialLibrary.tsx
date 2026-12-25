@@ -104,6 +104,11 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
   const firstSteps = guide.lessons.filter(({ lesson }) => lesson.kind === "initial");
   const additionalLessons = guide.lessons.filter(({ lesson }) => lesson.kind === "context");
   const catalogue = useRef<HTMLElement>(null);
+  const [allExpanded, setAllExpanded] = useState(false);
+  const syncGroups = () => {
+    const entries = Array.from(catalogue.current?.querySelectorAll<HTMLDetailsElement>("[data-loic-group]") ?? []);
+    setAllExpanded(entries.length > 0 && entries.every(group => group.open));
+  };
   const local = additionalLessons.filter(({ lesson }) => lesson.destination.view === destination.view
     && (!lesson.destination.section || lesson.destination.section === destination.section));
   const observed = additionalLessons.filter(({ lesson }) => relevant.includes(lesson.id));
@@ -210,16 +215,21 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
     </section>
     <section ref={catalogue} className={styles.librarySection} data-sylvain-library-additional>
       <h3>Fiches facultatives · {additionalLessons.length}</h3>
-      {groups.map(group => <details key={group.title} data-loic-group>
+      {groups.map(group => <details key={group.title} data-loic-group onToggle={syncGroups}>
         <summary><strong>{group.title}</strong></summary>
         {register(additionalLessons.filter(({ lesson }) => group.ids.includes(lesson.id)))}
       </details>)}
-      <button type="button" onClick={() => {
-        catalogue.current?.querySelectorAll<HTMLDetailsElement>("[data-loic-group]").forEach(group => { group.open = true; });
-        const first = catalogue.current?.querySelector<HTMLElement>("summary");
-        first?.focus();
-        first?.scrollIntoView({ block: "start" });
-      }}>Afficher toutes les fiches</button>
+      <button type="button" aria-expanded={allExpanded} onClick={() => {
+        const entries = Array.from(catalogue.current?.querySelectorAll<HTMLDetailsElement>("[data-loic-group]") ?? []);
+        const expand = !entries.every(group => group.open);
+        entries.forEach(group => { group.open = expand; });
+        setAllExpanded(expand);
+        if (expand) {
+          const first = catalogue.current?.querySelector<HTMLElement>("summary");
+          first?.focus({ preventScroll: true });
+          first?.scrollIntoView({ block: "start" });
+        }
+      }}>{allExpanded ? "Replier toutes les fiches" : "Afficher toutes les fiches"}</button>
     </section>
   </>;
 }

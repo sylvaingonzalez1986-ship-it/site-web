@@ -246,6 +246,19 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
  const hitMarkers=useRef<LightMarkerHit[]>([]);
  const drag=useRef<{pointer:number; x:number; angle:number; moved:boolean} | null>(null);
  const suppressClick=useRef(false);
+ useEffect(()=>{
+  const cancel=()=>{
+   const d=drag.current;if(!d)return;
+   drag.current=null;suppressClick.current=true;setDegree(d.angle);
+   const el=canvas.current;
+   if(el?.hasPointerCapture(d.pointer))el.releasePointerCapture(d.pointer);
+  };
+  const visibility=()=>{if(document.hidden)cancel();};
+  window.addEventListener("blur",cancel);
+  window.addEventListener("orientationchange",cancel);
+  document.addEventListener("visibilitychange",visibility);
+  return ()=>{window.removeEventListener("blur",cancel);window.removeEventListener("orientationchange",cancel);document.removeEventListener("visibilitychange",visibility);};
+ },[]);
  const env=useMemo(()=>kqPlantEnvironment(snapshot.cycle,Date.parse(snapshot.serverNow)),[snapshot]);
  const before=useMemo(()=>exposure(s,env.vigor),[s,env.vigor]);
  const list=useMemo(()=>branches(s),[s]);
@@ -414,6 +427,8 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
   </div>
   <div className={css.lens}><canvas ref={canvas} role="img" data-plant-drag={!locked&&!map&&tool==="orient"&&!!target&&!zoom||undefined} aria-label="Plante en coupe. Les repères se choisissent aussi dans la liste."
    onPointerDown={e=>{
+    if(!e.isPrimary || drag.current)return;
+    suppressClick.current=false;
     if(locked||map||tool!=="orient"||!target||zoom||e.button!==0)return;
     const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
     const b=shown.find(item=>item.key===id);if(!b)return;
@@ -423,9 +438,12 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
     const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
     const delta=e.clientX-d.x;if(Math.abs(delta)>3)d.moved=true;
     if(d.moved)setDegree(Math.max(-60,Math.min(60,Math.round(d.angle+delta*.7))));
-   }} onPointerCancel={()=>{if(drag.current)setDegree(drag.current.angle);drag.current=null;}}
-   onPointerUp={()=>{suppressClick.current=!!drag.current?.moved;drag.current=null;}}
+   }} onPointerCancel={e=>{const d=drag.current;if(d?.pointer!==e.pointerId)return;setDegree(d.angle);drag.current=null;suppressClick.current=true;}}
+   onLostPointerCapture={e=>{const d=drag.current;if(d?.pointer!==e.pointerId)return;setDegree(d.angle);drag.current=null;suppressClick.current=true;}}
+   onPointerUp={e=>{const d=drag.current;if(d?.pointer!==e.pointerId)return;suppressClick.current=d.moved;drag.current=null;}}
    onClick={e=>{
+   if(drag.current)return;
+   if("pointerType" in e.nativeEvent && e.nativeEvent.pointerType==="touch" && "isPrimary" in e.nativeEvent && !e.nativeEvent.isPrimary)return;
    if(suppressClick.current){suppressClick.current=false;return;}
    const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
    if(map){

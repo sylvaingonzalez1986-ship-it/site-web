@@ -1,13 +1,13 @@
 "use client";
 
-import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
+import { KqLanguageSwitch, useKqLanguage } from "@/components/placard/KqLanguage";
 import "../kq-estran.css";
 import { KqGameLoading } from "../KqGameLoading";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings } from "lucide-react";
+import { List, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings } from "lucide-react";
 import { QuarterAppearanceEditorContext, QuarterCharacterContext } from "../../contest/QuarterCharacterContext";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_FARM_GUIDE_OPEN_EVENT } from "@/lib/kanab-quest-guide-navigation";
@@ -75,6 +75,8 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   children?: ReactNode;
 } = {}) {
   const router = useRouter();
+  const { lang } = useKqLanguage();
+  const directoryLabel = lang === "en" ? "Neighbourhood places" : "Liste des lieux du quartier";
   const profile = useContext(QuarterCharacterContext);
   const editor = useContext(QuarterAppearanceEditorContext);
   const editingAppearance = editor?.editing === true;
@@ -99,6 +101,9 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   const [ready, setReady] = useState(false);
   const [labelsHidden, setLabelsHidden] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [sceneGeneration, setSceneGeneration] = useState(0);
+  const placeDirectory = useRef<HTMLDetailsElement>(null);
+  const viaPlaceDirectory = useRef(false);
   const labels = useRef(new Map<string, HTMLButtonElement>());
   const headerNode = useRef<HTMLElement>(null);
   const mailboxTrigger = useRef<HTMLButtonElement>(null);
@@ -117,6 +122,12 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     setReady(true);
   }, []);
   const onUnavailable = useCallback(() => setUnavailable(true), []);
+  const retryScene = () => {
+    setReady(false);
+    setUnavailable(false);
+    setSelected(null);
+    setSceneGeneration(value => value + 1);
+  };
   const openGuide = useCallback(() => {
     setSelected(null);
     setFocused(null);
@@ -140,9 +151,10 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     setPreviousNight(isNight);
     if (camera.observe) setCamera({ ...DEFAULT_CAMERA, reset: camera.reset + 1 });
   }
-  const select = useCallback((id: VillagePlaceId) => {
+  const select = useCallback((id: VillagePlaceId, directoryOrigin?: HTMLElement) => {
     if (id === HEMP_FARM_ID && activityOpen) return;
-    opener.current = labels.current.get(id) ?? null;
+    viaPlaceDirectory.current = !!directoryOrigin;
+    opener.current = directoryOrigin ?? labels.current.get(id) ?? null;
     setSelected(id);
     if (id === HEMP_FARM_ID) {
       if (onOpenSupport) onOpenSupport();
@@ -168,7 +180,12 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   const toggleMotion = () => { if (motionStopped) { setPaused(false); setMotionOverride(reduced); } else setPaused(true); };
   const closeActivities = useCallback(() => {
     setSelected(null);
-    if (selected) requestAnimationFrame(() => labels.current.get(selected)?.focus({ preventScroll: !unavailable }));
+    if (selected) requestAnimationFrame(() => {
+      const target = labels.current.get(selected);
+      const summary = placeDirectory.current?.querySelector<HTMLElement>("summary");
+      (target?.dataset.crowded === "true" || viaPlaceDirectory.current ? summary ?? target : target)?.focus({ preventScroll: !unavailable });
+      viaPlaceDirectory.current = false;
+    });
   }, [selected, unavailable]);
   const openMailbox = useCallback(() => {
     setSelected(null);
@@ -195,8 +212,11 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
 
   useEffect(() => {
     if (previousActivityOpen.current && !activityOpen) {
-      const target = opener.current?.isConnected && !opener.current.closest("[hidden]") ? opener.current
+      const summary = placeDirectory.current?.querySelector<HTMLElement>("summary");
+      const target = viaPlaceDirectory.current && summary ? summary
+        : opener.current?.isConnected && !opener.current.closest("[hidden]") ? opener.current
         : unavailable && selectedPlace ? bubble.current?.querySelector("a") : labels.current.get(selected ?? "warehouse");
+      viaPlaceDirectory.current = false;
       opener.current = null;
       restoringFocus.current = selected === HEMP_FARM_ID;
       target?.focus({ preventScroll: !unavailable });
@@ -220,7 +240,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   useLayoutEffect(() => {
     const header = headerNode.current;
     const root = header?.parentElement;
-    if (!activityOpen || !header || !root) return;
+    if (!header || !root) return;
     const sync = () => {
       const bottom = header.getBoundingClientRect().bottom - root.getBoundingClientRect().top;
       const top = `${Math.ceil(bottom + 10)}px`;
@@ -295,11 +315,13 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     <section className={styles.stage} data-village-focus={focusBuilding ?? ""} onFocusCapture={event => {
       if (!activityOpen && event.target instanceof HTMLAnchorElement) opener.current = event.target;
     }} onPointerDownCapture={event => {
-      const link = (event.target as Element).closest("a");
+      const target = event.target as Element;
+      if (placeDirectory.current?.open && !placeDirectory.current.contains(target)) placeDirectory.current.open = false;
+      const link = target.closest("a");
       if (link) opener.current = link;
     }} data-village-unavailable={unavailable || undefined} data-clock-pending={awaitingCalendar || undefined} inert={activityOpen} aria-hidden={activityOpen || undefined} aria-label={unavailable ? "Activités du quartier" : "Vue 3D du quartier"}>
-      {unavailable ? <p className={styles.notice} role="alert">La vue 3D est indisponible. Choisis un bâtiment pour accéder à ses activités.</p>
-        : <SceneBoundary onError={onUnavailable}>
+      {unavailable ? <div className={styles.notice}><p role="alert">La vue 3D est indisponible. Choisis un bâtiment pour accéder à ses activités.</p><button className={styles.control} type="button" onClick={retryScene}>{lang === "en" ? "Retry 3D" : "Réessayer la 3D"}</button></div>
+        : <SceneBoundary key={sceneGeneration} onError={onUnavailable}>
           <Scene calendar={calendar} profile={profile} playerIndoors={activityOpen && (activeNav === "workshop" || activeNav === "game")} selected={selected} onSelect={select} onOpenMailbox={openMailbox} cameraRequest={camera} labelNodes={labels}
             headerNode={headerNode} bubbleNode={bubble} bubbleTail={bubbleTail} onCloseActivities={closeActivities} onReady={onReady} onUnavailable={onUnavailable}
             onOpenGuide={openGuide} korriganReaction={korriganReaction} controlsBlocked={activityOpen || marketOpen} supportOpen={supportOpen} restoreSupportView={restoreSupportView}
@@ -314,7 +336,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           const direct = support || place.id === "arena";
           const status = villageBuildingStatus(place.id, snapshot);
           return <button type="button" key={place.id} ref={node => { if (node) labels.current.set(place.id, node); else labels.current.delete(place.id); }}
-            className={unavailable ? styles.control : styles.label} data-village-building={place.id} data-selected={selected === place.id || undefined} data-highlighted={support && hovered === place.id || undefined} aria-label={place.name}
+            className={unavailable ? styles.control : styles.label} data-village-building={place.id} data-selected={selected === place.id || undefined} data-highlighted={support && hovered === place.id || undefined} aria-label={place.name} aria-description={status ?? undefined}
             aria-haspopup={support ? "dialog" : undefined}
             aria-expanded={direct ? undefined : selected === place.id} aria-controls={!direct && selected === place.id ? "village-building-activities" : undefined}
             onClick={() => select(place.id)} onPointerEnter={() => setHovered(place.id)} onPointerLeave={() => setHovered(null)}
@@ -352,6 +374,23 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           orientationTrigger.current.focus();
         }
       }}>
+        <details ref={placeDirectory} className={styles.placeDirectory} data-village-place-directory onKeyDown={handleMenuKeyDown}>
+          <summary className={styles.iconControl} data-village-place-directory-trigger aria-label={directoryLabel} title={directoryLabel}><List size={20} aria-hidden="true" /></summary>
+          <div className={styles.placeChoices} role="group" aria-label={directoryLabel}>
+            <h2>{lang === "en" ? "Places" : "Les lieux"}</h2>
+            {DESTINATIONS.map(place => {
+              const status = villageBuildingStatus(place.id, snapshot);
+              return <button type="button" className={styles.control} key={place.id} onClick={event => {
+                const origin = placeDirectory.current?.querySelector<HTMLElement>("summary");
+                closeVillageMenu(event.currentTarget);
+                select(place.id, origin ?? undefined);
+              }}><span>{place.name}{status ? <small>{status}</small> : null}</span></button>;
+            })}
+            <button type="button" className={styles.control} onClick={event => { closeVillageMenu(event.currentTarget); openMailbox(); }}>Courrier</button>
+            {isNight ? <button type="button" className={styles.control} onClick={event => { closeVillageMenu(event.currentTarget); focusKorriganMarket(); setKorriganReaction("invite"); setMarketOpen(true); }}>Marché des korrigans</button>
+              : <button type="button" className={styles.control} onClick={event => { closeVillageMenu(event.currentTarget); openGuide(); }}>Loïc · Tutoriel</button>}
+          </div>
+        </details>
         <button className={styles.iconControl} type="button" aria-label="Agrandir le village" onClick={() => zoom(0.2)} disabled={camera.zoom >= 2.5}><Plus size={20} /></button>
         <button className={styles.iconControl} type="button" aria-label="Réduire le village" onClick={() => zoom(-0.2)} disabled={camera.zoom <= 0.7}><Minus size={20} /></button>
         <button className={styles.iconControl} type="button" aria-label="Recentrer la vue isométrique" onClick={reset}><Scan size={19} /></button>

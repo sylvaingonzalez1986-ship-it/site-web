@@ -351,12 +351,12 @@ function ConfirmationDialog({ pending, cashCents, recovering, authProblem, busy,
   useEffect(() => { if (error) errorRef.current?.focus(); }, [error]);
   const insufficient = !recovering && (cashCents === undefined || pending.debitCents > cashCents);
   return <dialog ref={dialogRef} data-staff-confirmation className={styles.dialog} aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-description" onCancel={event => { event.preventDefault(); if (!busy) cancel(); }}><div className={styles.dialogContent}>
-    <h2 id="staff-confirm-title" ref={titleRef} tabIndex={-1}>{pending.title}</h2><p id="staff-confirm-description">{pending.description}</p>
+    <h2 id="staff-confirm-title" ref={titleRef} tabIndex={-1}>{pending.title}</h2><div className={styles.dialogReview} role="region" aria-label="Détails de l’opération" tabIndex={0}><p id="staff-confirm-description">{pending.description}</p>
     {recovering ? <p>{authProblem ? "Les montants ci-dessous sont ceux de la demande initiale." : "Cette demande a déjà été envoyée. Réessaie pour récupérer son résultat ou la faire aboutir si elle n’a pas été enregistrée. La même confirmation ne peut pas déclencher deux fois l’action. Les montants ci-dessous sont ceux de la demande initiale."}</p> : null}
     <dl className={styles.review}>{pending.rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}{!recovering && pending.debitCents > 0 && cashCents !== undefined ? <div><dt>Disponible après paiement</dt><dd>{money(cashCents - pending.debitCents)}</dd></div> : null}</dl>
     {insufficient ? <p className={styles.error}>{cashCents === undefined ? "Actualise la trésorerie avant de confirmer." : `La trésorerie disponible (${money(cashCents)}) ne couvre pas ce paiement.`}</p> : null}
     {error ? <p ref={errorRef} className={styles.error} role="alert" tabIndex={-1}>{error}</p> : null}
-    {authProblem ? <StaffReauthNotice problem={authProblem} saved={recovering} /> : null}
+    {authProblem ? <StaffReauthNotice problem={authProblem} saved={recovering} /> : null}</div>
     <div className={styles.actions}><button type="button" data-staff-confirm-close onClick={cancel} disabled={busy}>{recovering ? "Fermer et conserver" : "Annuler"}</button>{!authProblem ? <button type="button" data-staff-confirm-submit className={styles.primary} onClick={confirm} disabled={busy || insufficient}>{busy ? <LoaderCircle size={18} className={styles.spin} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}{busy ? "Enregistrement…" : error || recovering ? "Réessayer la confirmation" : pending.confirmLabel}</button> : null}</div>
   </div></dialog>;
 }

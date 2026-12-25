@@ -4,15 +4,15 @@
 .overview button { cursor: pointer; color: inherit; touch-action: manipulation; }
 .overview button:disabled { cursor: wait; opacity: .6; }
 .overview :where(a, button, summary):focus-visible { outline: 3px solid #147665; outline-offset: 4px; }
-.refresh, .primary, .metric, .demandShortcut, .merchShortcut { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.refresh, .primary, .metric, .demandShortcut, .merchShortcut { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); border: var(--game-control-border-width, 2px) solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .refresh { display: inline-flex; flex-shrink: 0; align-items: center; gap: 7px; min-height: 44px; padding: 9px 12px; font-size: .75rem; font-weight: 750; }
-.hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; background: transparent; box-shadow: none; border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .heroCopy { padding: clamp(18px, 2.5vw, 28px); }
 .status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 8px; color: #4e6359; font-size: .7rem; line-height: 1.5; overflow-wrap: anywhere; }
 .status > span { width: 7px; height: 7px; flex-shrink: 0; background: #b37d15; border-radius: 50%; }
 .status[data-active] > span { background: #147665; }
 .hero h2 { margin: 8px 0 16px; max-width: 22ch; font: 850 clamp(1.6rem, 2.4vw, 2.35rem)/1.08 var(--font-display), Impact, sans-serif; }
-.primary { display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 12px 15px; color: #172923; text-decoration: none; font-size: .78rem; font-weight: 800; --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.primary { display: inline-flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 12px 15px; color: #172923; text-decoration: none; font-size: .78rem; font-weight: 800; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .primary svg { flex-shrink: 0; }
 .heroArt { position: relative; min-height: 240px; margin: 8px; }
 .heroArt img { object-fit: cover; object-position: 55% center; }
@@ -29,7 +29,7 @@
 .metric > small { display: flex; justify-content: space-between; align-items: center; gap: 3px; margin-top: auto; color: #536154; font-size: .65rem; line-height: 1.5; }
 .metric > small svg { flex-shrink: 0; }
 .demandShortcut, .merchShortcut { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 70px; padding: 14px 18px; color: #172923; text-align: left; text-decoration: none; }
-.demandShortcut { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.demandShortcut { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .merchShortcut { margin-top: 16px; }
 .demandShortcut > span, .merchShortcut > span { display: grid; gap: 5px; min-width: 0; }
 .demandShortcut strong, .merchShortcut strong { font-size: .8rem; }
@@ -71,8 +71,8 @@
 .error { padding: 14px; border-left: 3px solid #9f422b; background: var(--game-surface-warm); font-size: .85rem; line-height: 1.5; }
 .error button { padding: 8px; border: 0; background: transparent; text-decoration: underline; font-weight: 800; }
 @media (hover: hover) {
-  .metric:hover, .refresh:hover, .merchShortcut:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
-  .primary:hover, .demandShortcut:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); }
+  .metric:hover, .refresh:hover, .merchShortcut:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
+  .primary:hover, .demandShortcut:hover { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
   .textButton:hover, .shelf button:hover { color: #147665; }
 }
 @media (max-width: 650px) {

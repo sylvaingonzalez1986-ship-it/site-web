@@ -18,7 +18,7 @@
 .dialog:global(.contest-hub-panel-dialog)[open] { display: flex; align-items: center; justify-content: center; }
 .dialog::backdrop { background: #172923b8; }
 .shell, .preview, .card, .rule {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   min-width: 0;
   padding: 24px;
   border: 2px solid transparent;
@@ -47,7 +47,7 @@
 .body { min-width: 0; min-height: 0; margin: -8px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #087b70 #fff1d6; }
 .body:focus-visible { outline: 3px solid #087b70; outline-offset: 2px; }
 .close:global(.contest-hub-panel-close), .action, .card :global(.btn-cartoon), .input {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   min-height: 48px;
   padding: 12px 18px;
   border: 2px solid transparent;
@@ -59,12 +59,12 @@
   font: 800 12px/1.5 var(--font-body), Arial, sans-serif;
 }
 .close:global(.contest-hub-panel-close) { --game-control-edge: 10px; position: relative; inset: auto; z-index: 2; display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px; padding: 8px; cursor: pointer; }
-.action, .card :global(.btn-cartoon) { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; color: #fff1d6; text-align: center; text-decoration: none; cursor: pointer; }
+.action, .card :global(.btn-cartoon) { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; color: #fff1d6; text-align: center; text-decoration: none; cursor: pointer; }
 .card :global(.btn-cartoon)::before, .card :global(.btn-cartoon)::after { display: none; }
 .input { width: 100%; min-width: 0; color: #172923; font-size: 16px; font-weight: 600; }
 .input::placeholder { color: #53665e; opacity: 1; }
 .action:disabled, .input:disabled { opacity: .55; cursor: not-allowed; }
-.action:disabled { --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); color: #172923; }
+.action:disabled { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); color: #172923; }
 .action:active:not(:disabled), .close:active, .card :global(.btn-cartoon):active { transform: translateY(1px); }
 .dialog :where(a, button, input, summary):focus-visible, .card :where(a, button, input, summary):focus-visible { outline: 3px solid #087b70; outline-offset: 4px; box-shadow: 0 0 0 6px #fff1d6; }
 .preview { composes: gameSurface from "./ArenaRetro.module.css"; position: fixed; top: 96px; right: 24px; z-index: 124; display: none; width: min(440px, calc(100vw - 48px)); max-height: calc(100dvh - 128px); overflow: hidden; pointer-events: none; }
@@ -78,10 +78,10 @@
 .error { color: #8a3027; }
 .profileDetails { display: grid; gap: 18px; min-width: 0; color: #172923; font-size: 13px; line-height: 1.65; }
 .profileDetails > p { margin: 0; }
-.rule { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); padding: 18px; font-size: 12px; font-weight: 750; line-height: 1.65; }
+.rule { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); padding: 18px; font-size: 12px; font-weight: 750; line-height: 1.65; }
 @media (hover: hover) {
-  .action:hover:not(:disabled), .card :global(.btn-cartoon):hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); background: transparent; color: #fff1d6; box-shadow: none; }
-  .close:global(.contest-hub-panel-close):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+  .action:hover:not(:disabled), .card :global(.btn-cartoon):hover { --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); background: transparent; color: #fff1d6; box-shadow: none; }
+  .close:global(.contest-hub-panel-close):hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 }
 @media (min-width: 768px) { .preview { display: block; } }
 @media (max-width: 639px) {

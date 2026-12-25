@@ -13,7 +13,8 @@ export function placeVillageLabel(x: number, y: number, width: number, height: n
     ty + height + gap <= rect.top || ty >= rect.bottom + gap);
 
   let bestLeft = left, bestTop = top;
-  if (!fits(left, top)) {
+  let placed = lastLeft >= gap && lastTop >= gap && fits(left, top);
+  if (!placed) {
     const xs = [left, ...occupied.flatMap(rect => [rect.left - width - gap, rect.right + gap])];
     const ys = [top, ...occupied.flatMap(rect => [rect.bottom + gap, rect.top - height - gap])];
     let bestCost = Infinity;
@@ -27,9 +28,11 @@ export function placeVillageLabel(x: number, y: number, width: number, height: n
         bestCost = cost;
         bestLeft = lx;
         bestTop = ty;
+        placed = true;
       }
     }
   }
-  occupied.push({ left: bestLeft, top: bestTop, right: bestLeft + width, bottom: bestTop + height });
-  return { x: bestLeft, y: bestTop };
+  if (placed) occupied.push({ left: bestLeft, top: bestTop, right: bestLeft + width, bottom: bestTop + height });
+  // No overlapping invisible targets: the HTML directory is the alternate route.
+  return { x: bestLeft, y: bestTop, placed };
 }

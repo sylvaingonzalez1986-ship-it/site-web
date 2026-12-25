@@ -1,8 +1,8 @@
 .board, .board[data-warehouse-v4] {
-  --board-control-paper: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
-  --board-control-gold: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
-  --board-control-teal: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp"));
-  --board-control-warm: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+  --board-control-paper: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
+  --board-control-gold: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
+  --board-control-teal: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg"));
+  --board-control-warm: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
   --board-ink: #172923;
   --board-muted: #45564d;
   --board-rule: #304c3f40;
@@ -153,7 +153,7 @@
 .wideActivity { min-width: 0; margin-top: 10px; }
 .floor :is([data-warehouse-buddie-dock],[data-warehouse-plan-review]) { grid-column: 1 / -1; }
 .context,.planStatus {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
   background: transparent;
@@ -207,7 +207,7 @@
 .secondaryControls > summary { padding: 12px 4px; font-weight: 700; cursor: pointer; }
 .board[data-warehouse-editing] .modeLabel { display: none; }
 .planStatus { position: sticky; z-index: 3; top: 0; justify-content: space-between; padding: 6px 11px; margin-block: 5px 9px; }
-.planStatus[data-dirty] { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); }
+.planStatus[data-dirty] { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg")); }
 .planStatus span { font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .planStatus strong { display: block; }
 .planStatus small { display: block; max-width: 70ch; line-height: 1.35; }
@@ -292,9 +292,9 @@
 }
 
 .farmRoomSwitch {
-  --board-control-paper: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
-  --board-control-gold: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp"));
-  --board-control-warm: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+  --board-control-paper: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
+  --board-control-gold: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg"));
+  --board-control-warm: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
   color: #172923;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -321,7 +321,7 @@
 .workspaceNav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .35rem; margin: .45rem 0 .7rem; }
 .workspaceNav > button { justify-content: center; min-height: 44px; min-width: 0; gap: .3rem; padding-inline: .25rem; }
 .workspaceNav > button svg { flex: none; }
-.workspaceNav > button[aria-pressed="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff7de; }
+.workspaceNav > button[aria-pressed="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff7de; }
 .workspaceActions { display: grid; gap: .45rem; margin-block: .4rem; }
 .workspaceActions > button { justify-self: start; }
 @media (max-width: 360px) { .workspaceNav > button svg { display: none; } }
@@ -387,4 +387,19 @@
   .placementBar .placementActions { width:100%; gap:3px; }
   .placementActions .control { flex:1 1 auto; padding:6px 10px; font-size:12px; }
   .placementBar > div:first-child { font-size:14px; }
+}
+
+/* Private mobile layout: common minimum targets, no change to palette or model. */
+@media (max-width:760px), (orientation:landscape) and (max-height:558px) {
+  .board .moduleActions button, .board .masthead .contextNavigation > :is(button,a),
+  .board .roomTools > summary, .board .placementActions > button {
+    min-block-size:var(--kq-touch-min,44px); min-inline-size:var(--kq-touch-min,44px);
+    white-space:normal; overflow-wrap:anywhere; touch-action:manipulation;
+  }
+  .board .placementActions { display:flex; flex-wrap:wrap; gap:.3rem; }
+  .board .placementActions > [data-primary] { flex:1 1 11rem; }
+  .board .placementBar { min-inline-size:0; gap:.35rem; }
+  .board .placementBar > div:first-child { overflow-wrap:anywhere; }
+  .farmRoomSwitch .control, .moduleActions[data-postharvest-navigation] button { white-space:normal; overflow-wrap:anywhere; }
+  .board .clock { white-space:normal; overflow-wrap:anywhere; }
 }

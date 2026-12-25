@@ -14,3 +14,7 @@
 @media (max-height:430px) and (orientation:landscape){.dialog{font-size:.875rem}.dialog h2{margin:.1rem 0}.dialog p{margin:.25rem 0}}
 .village{display:grid;gap:.45rem;margin-block:.6rem}
 .village>div:last-child{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+
+.entry button{border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;--game-control-art:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg"));border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;min-inline-size:44px;white-space:normal;overflow-wrap:anywhere}
+.entry button:hover{background:transparent;--game-control-art:var(--game-control-apricot,url("/placard/ui/estran-control-apricot.svg"))}
+.dialog{border:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;--game-panel-art:var(--game-panel-paper,url("/placard/ui/estran-panel-paper.svg"));border-image:var(--game-panel-art) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch}

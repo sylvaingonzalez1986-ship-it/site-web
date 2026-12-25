@@ -136,3 +136,13 @@
   .sign:is([aria-current="step"],[aria-pressed="true"]) { border-color: Highlight; }
   .desk :is(button,a,select,summary):focus-visible { outline-color: Highlight; }
 }
+
+/* Relative text sizes preserve the six-step flow with enlarged text. */
+.desk .stageNav button { font-size:.875rem; }
+.desk .stageNav .stepNumber { height:auto; min-height:1.2em; }
+.desk :is(.sheet,.row,.profileFields,.returnBar,.stageNav) > * { min-width:0; }
+@media(max-width:560px) {
+ .header h1 { overflow-wrap:anywhere; }
+ .stageNav { grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr)); }
+ .returnBar .sign { font-size:.9rem; }
+}

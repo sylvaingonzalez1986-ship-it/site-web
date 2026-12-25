@@ -132,19 +132,19 @@
 .achievementRules > p { margin: 5px 0 10px; }
 
 .card, .notice, .unlock, .stats > div, .ranking, .objectives > a, .reward, .badgeDetail, .badge {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
-.unlock, .stats > div:first-child, .reward { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); }
-.badge[aria-pressed=true] { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); }
-.ranking, .badgeDetail { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/panel-apricot-v1.webp")); }
+.unlock, .stats > div:first-child, .reward { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); }
+.badge[aria-pressed=true] { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); }
+.ranking, .badgeDetail { --game-panel-art: var(--game-panel-apricot, url("/placard/ui/estran-panel-apricot.svg")); }
 .trigger, .header button, .pinned button, .edit, .tabs button, .notice button,
 .unlock button, .filters button, .pin, .titleSelect select, .badgeDetail button {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   border: 2px solid transparent;
   border-radius: 0;
   background: transparent;
@@ -152,7 +152,7 @@
   border-image: var(--game-control-art) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch;
 }
 .header button, .pinned button, .filters button, .pin { --game-control-edge: 10px; }
-.notice button, .badgeDetail button, .tabs button[aria-pressed=true], .filters button[aria-pressed=true], .pin[aria-pressed=true] { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: #fff1d6; }
+.notice button, .badgeDetail button, .tabs button[aria-pressed=true], .filters button[aria-pressed=true], .pin[aria-pressed=true] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff1d6; }
 .dock[data-inline] { position: static; z-index: auto; right: auto; bottom: auto; min-width: 0; max-width: 100%; }
 .dock[data-inline] .trigger { min-height: 48px; max-width: min(260px,calc(100vw - 32px)); gap: 9px; padding: 9px 14px; color: #172923; }
 .dock[data-inline] .thumbnail { width: 26px; height: 32px; }
@@ -161,8 +161,8 @@
 .dock[data-inline] .label strong { max-width: 140px; font-size: 12px; }
 @media (hover:hover) {
   .trigger:hover, .header button:hover, .pinned button:hover, .edit:hover, .tabs button:hover,
-  .notice button:hover, .unlock button:hover, .filters button:hover, .pin:hover:not(:disabled), .badgeDetail button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp")); color: #172923; }
-  .objectives > a:hover, .badge:hover { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); }
+  .notice button:hover, .unlock button:hover, .filters button:hover, .pin:hover:not(:disabled), .badgeDetail button:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); color: #172923; }
+  .objectives > a:hover, .badge:hover { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); }
 }
 @media(max-width:650px) {
   .card { width: calc(100vw - 16px); max-height: calc(100dvh - 24px); padding: 6px; }

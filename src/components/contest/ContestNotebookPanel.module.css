@@ -35,7 +35,7 @@
 /* The artwork paints the complete surface, including its irregular contour. */
 .teaser, .notebook, .paperPanel, .goldPanel, .guideCardYellow,
 .bookScoreSummary, .bookWrittenNotes, .summaryCard, .summaryState {
-  --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"));
+  --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"));
   min-width: 0;
   border: 2px solid transparent;
   border-radius: 0;
@@ -43,11 +43,11 @@
   box-shadow: none;
   border-image: var(--game-panel-art) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch;
 }
-.goldPanel, .guideCardYellow { --game-panel-art: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")); }
+.goldPanel, .guideCardYellow { --game-panel-art: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")); }
 .paperPanel, .goldPanel { padding: 19px; }
 .teaserAction, .navButton, .closeButton, .actionButton, .smallAction,
 .confirmScore, .methodButton, .checkOption, .stepTab {
-  --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp"));
+  --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg"));
   display: inline-flex;
   min-width: 0;
   min-height: 46px;
@@ -69,15 +69,15 @@
   cursor: pointer;
   transition: transform 150ms ease;
 }
-.teaserAction, .navButtonPrimary { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
-.actionButtonPrimary { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: var(--notebook-paper); }
+.teaserAction, .navButtonPrimary { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
+.actionButtonPrimary { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: var(--notebook-paper); }
 .actionSpaced { margin-top: 18px; }
 .smallAction { --game-control-edge: 10px; padding: 10px 15px; font-size: 11px; }
 .confirmScore { --game-control-edge: 10px; margin-top: 8px; padding: 10px 14px; font-size: 11px; }
 .teaserAction:hover:not(:disabled), .navButton:hover:not(:disabled), .closeButton:hover:not(:disabled),
 .actionButton:hover:not(:disabled), .smallAction:hover:not(:disabled), .confirmScore:hover:not(:disabled),
 .methodButton:hover:not(:disabled), .checkOption:hover, .stepTab:hover:not(:disabled) {
-  --game-control-art: var(--game-control-apricot, url("/placard/ui/control-apricot-v2.webp"));
+  --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));
   color: var(--notebook-ink);
 }
 .teaserAction:active:not(:disabled), .navButton:active:not(:disabled), .closeButton:active:not(:disabled),
@@ -134,7 +134,7 @@
 /* Five loose chapter tabs, then the scrollable page. */
 .stepNav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 12px 14px 4px; }
 .stepTab { --game-control-edge: 10px; min-height: 62px; flex-direction: column; gap: 4px; padding: 9px 6px; }
-.stepTabActive { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: var(--notebook-paper); }
+.stepTabActive { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: var(--notebook-paper); }
 .stepTabNumber { display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 23px; font: 900 20px/1 var(--font-display), Impact, sans-serif; }
 .stepTabLabel { display: block; max-width: 100%; font: 800 10px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0; }
 .contentViewport { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: clamp(16px, 2.4vw, 28px); scrollbar-color: var(--notebook-green) transparent; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
@@ -157,7 +157,7 @@
 .scoreCard:first-child { padding-top: 0; }
 .scoreTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .scoreLabel { color: var(--notebook-ink); font-size: 14px; font-weight: 850; line-height: 1.35; }
-.scorePill { display: inline-flex; min-width: 76px; min-height: 42px; align-items: center; justify-content: center; padding: 9px 12px; border: 1px solid transparent; background: transparent; border-image: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")) 48 fill / 9px / 0 stretch; color: var(--notebook-ink); font: 900 22px/1 var(--font-display), Impact, sans-serif; }
+.scorePill { display: inline-flex; min-width: 76px; min-height: 42px; align-items: center; justify-content: center; padding: 9px 12px; border: 1px solid transparent; background: transparent; border-image: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")) 48 fill / 9px / 0 stretch; color: var(--notebook-ink); font: 900 22px/1 var(--font-display), Impact, sans-serif; }
 .scoreRange { width: 100%; min-height: 44px; margin: 4px 0 0; appearance: none; background: transparent; touch-action: pan-y; accent-color: var(--notebook-green); }
 .scoreRange::-webkit-slider-runnable-track { height: 8px; border: 1px solid var(--notebook-ink); background: var(--notebook-yellow); }
 .scoreRange::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; border: 2px solid var(--notebook-ink); border-radius: 50%; background: var(--notebook-green); box-shadow: 1px 2px 0 var(--notebook-ink); -webkit-appearance: none; }
@@ -185,9 +185,9 @@
 .scoreBand { padding: 12px 10px; border-left: 3px solid #17292338; font-size: 11px; line-height: 1.6; color: var(--notebook-muted); }
 .scoreBandActive { border-left-color: var(--notebook-green); background: #efc45138; color: var(--notebook-ink); }
 .methodButton { justify-content: flex-start; min-height: 54px; text-align: left; }
-.methodButtonActive { --game-control-art: var(--game-control-teal, url("/placard/ui/control-teal-v2.webp")); color: var(--notebook-paper); }
+.methodButtonActive { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: var(--notebook-paper); }
 .checkOption { --game-control-edge: 11px; justify-content: flex-start; min-height: 48px; gap: 10px; padding: 12px 15px; text-align: left; }
-.checkOptionActive { --game-control-art: var(--game-control-gold, url("/placard/ui/control-gold-v2.webp")); }
+.checkOptionActive { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
 .checkOption input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--notebook-green); }
 .checkOption span { min-width: 0; font-size: 12px; }
 .terpeneNote, .matchNote { margin-top: 14px; padding: 10px 0; border-block: 1px solid #17292355; color: var(--notebook-muted); font-size: 12px; line-height: 1.5; }
@@ -229,8 +229,8 @@
 .bookScoreHeading .compactMascot { display: block; width: 56px; flex-basis: 56px; }
 .bookReviewStatus { margin: 14px 0; color: var(--notebook-muted); font: 700 10px/1.6 ui-monospace, Consolas, monospace; }
 .bookScoreTotals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.bookScoreTotals > div, .reviewFact, .summaryBadge { display: grid; min-width: 0; align-content: space-between; gap: 10px; padding: 14px 12px; border: 1px solid transparent; background: transparent; border-image: var(--game-panel-gold, url("/placard/ui/panel-gold-v1.webp")) 48 fill / 10px / 0 stretch; color: var(--notebook-ink); }
-.bookScoreTotals > div[data-score="community"] { border-image-source: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); }
+.bookScoreTotals > div, .reviewFact, .summaryBadge { display: grid; min-width: 0; align-content: space-between; gap: 10px; padding: 14px 12px; border: 1px solid transparent; background: transparent; border-image: var(--game-panel-gold, url("/placard/ui/estran-panel-gold.svg")) 48 fill / 10px / 0 stretch; color: var(--notebook-ink); }
+.bookScoreTotals > div[data-score="community"] { border-image-source: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); }
 .bookScoreTotals span { font: 800 10px/1.45 ui-monospace, Consolas, monospace; }
 .bookScoreTotals strong { font: 900 34px/1 var(--font-display), Impact, sans-serif; }
 .bookScoreTotals small { margin-left: 3px; font: 700 10px ui-monospace, Consolas, monospace; }

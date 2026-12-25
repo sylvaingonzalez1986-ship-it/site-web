@@ -33,13 +33,14 @@ try{
   await page.setViewport({width:w,height:h,isMobile:w<1000,hasTouch:w<1000});
   await page.setRequestInterception(true);
   page.on("request",r=>r.url().startsWith(origin+"/")?r.continue():r.abort());
-  const exit=async(expected,label)=>{
+  const exit=async(expected,label,tab=null)=>{
    await page.waitForSelector('[data-a="exit"]',{visible:true});
    const target=await page.$('[data-a="exit"]');
    assert.equal(await target.evaluate(el=>el.textContent),label);
    assert.ok(await target.evaluate(el=>el.getBoundingClientRect().height>=44));
    await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),target.click()]);
    assert.equal(new URL(page.url()).searchParams.get("view"),expected);
+   assert.equal(new URL(page.url()).searchParams.get("tab"),tab);
   };
   await page.goto(origin+"/arene/placard?view=competition");
   await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.click("a")]);
@@ -55,12 +56,16 @@ try{
    await page.goto(origin+entry+query);
    await exit(view,label);
   }
+  await page.goto(origin+entry+"?origine=maison&vue=album&retour=collection");
+  await exit("shop","Retour à la Maison des cartes","collection");
+  await page.goto(origin+entry+"?retour=collection");
+  await exit("competition","Retour à l’Arène");
   code=401;
-  await page.goto(origin+entry+"?origine=maison&vue=album#lot="+state.nextId);
+  await page.goto(origin+entry+"?origine=maison&vue=album&retour=collection#lot="+state.nextId);
   await page.waitForSelector('[data-a="login"]');
   await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.click('[data-a="login"]')]);
   const next=new URL(new URL(page.url()).searchParams.get("next"),origin);
-  assert.equal(next.searchParams.get("origine"),"maison");assert.equal(next.searchParams.get("vue"),"album");assert.equal(next.hash,"#lot="+state.nextId);
+  assert.equal(next.searchParams.get("origine"),"maison");assert.equal(next.searchParams.get("vue"),"album");assert.equal(next.searchParams.get("retour"),"collection");assert.equal(next.hash,"#lot="+state.nextId);
   code=503;await page.goto(origin+entry);await exit("competition","Retour à l’Arène");code=200;
   assert.deepEqual(errors,[]);await context.close();
   console.log(`${w}×${h}: retour Arène/album/Maison, historique, origine inconnue, connexion et panne (0 mutation)`);

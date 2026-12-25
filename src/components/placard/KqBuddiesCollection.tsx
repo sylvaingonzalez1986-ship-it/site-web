@@ -48,8 +48,8 @@ function BuddieDetail({ slot, onClose, onLearnWithBuddy, onReturnToCourse }: { s
         <h2 id="buddie-collection-detail-title">{slot.name}</h2>
         <p className={styles.detailStock}>{slot.ownedCount === null ? "Fiche en accès libre · quantité dans ton album indisponible." : owned ? `${slot.ownedCount} exemplaire${slot.ownedCount > 1 ? "s" : ""} · ${Math.max(0, slot.ownedCount - 1)} doublon${slot.ownedCount > 2 ? "s" : ""}` : "Ce Buddie manque encore à ton album. Sa fiche reste accessible."}</p>
         <>
-          {slot.description ? <p className={styles.buddieDescription}>{slot.description}</p> : null}
           {buddie ? <section className={styles.effect}><h3>Dans Kanab Quest</h3><p>{buddie.ability}</p></section> : null}
+          {slot.description ? <p className={styles.buddieDescription}>{slot.description}</p> : null}
           <KqBuddieFlavors varietyCode={slot.code} />
           {aromaLinks.length && onLearnWithBuddy ? <section className={styles.effect} data-buddy-terpene-links><h3>Explorer les mots de ces arômes</h3><p>Rapprochements pédagogiques avec l’encyclopédie : ces descriptions attribuées ne prouvent pas la présence des molécules dans ce Buddy.</p>{aromaLinks.flatMap(link => link.compoundIds).filter((id,index,ids) => ids.indexOf(id) === index).map(id => <button type="button" className={styles.shopLink} key={id} onClick={() => onLearnWithBuddy(slot.code, "molecules", `compound-${id}`)}>Consulter la fiche : {TERPENE_BUDDY_COMPOUND_LABELS[id] ?? id}</button>)}</section> : null}
           {variety ? <section className={styles.effect}><h3>{variety.identity === "fiction" ? "Le personnage du jeu" : "Histoire de la fiche"}</h3><p>{variety.history}</p>
@@ -72,7 +72,6 @@ function BuddieDetail({ slot, onClose, onLearnWithBuddy, onReturnToCourse }: { s
 export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLearnWithBuddy, onCloseBuddy }: { active: boolean; onOpenShop?: () => void; initialBuddyCode?: string; onLearnWithBuddy?: (buddyCode: string, moduleId: string, passageId?: string) => void; onCloseBuddy?: () => void }) {
   const api = useKqTutorialApi();
   const request = useRef<AbortController | null>(null);
-  const loaded = useRef(false);
   const [slots, setSlots] = useState<LotteryCollectionCardSlot[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -93,15 +92,17 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
       const cards = payload.pages.flatMap(page => page.slots).filter(slot => catalog.has(slot.code));
       if (cards.some(slot => !Number.isInteger(slot.ownedCount) || slot.ownedCount < 0 || !Number.isInteger(slot.burnableCount) || slot.burnableCount < 0 || !(slot.rarity in rarityLabels))
         || new Set(cards.map(slot => slot.code)).size !== cards.length) throw new Error("Le stock de ton album Buddies est indisponible.");
-      if (!controller.signal.aborted) { loaded.current = true; setSlots(cards.sort((a, b) => a.cardNumber - b.cardNumber)); }
+      if (!controller.signal.aborted) { setSlots(cards.sort((a, b) => a.cardNumber - b.cardNumber)); }
     } catch (reason) { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Album Buddies indisponible."); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }, [api]);
   useEffect(() => {
-    if (active && !loaded.current) void refresh();
+    if (!active) return;
+    void refresh();
+    return () => { request.current?.abort(); };
   }, [active, refresh]);
   useEffect(() => {
-    const updated = () => { loaded.current = false; if (active) void refresh(); };
+    const updated = () => { if (active) void refresh(); };
     return api.subscribe(["kq:collection-updated", "welcome-pack-claimed"], updated);
   }, [api, active, refresh]);
   useEffect(() => () => request.current?.abort(), []);
@@ -130,7 +131,7 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
     </div>
     <div className={styles.cardsArea} aria-busy={loading}>
       {loading ? <KqGameLoading className={styles.notice}>Ouverture de ton album Buddies…</KqGameLoading> : null}
-      {error ? <div role="alert" className={styles.error}><p>{error}</p><button type="button" onClick={() => void refresh()}>Réessayer</button></div> : null}
+      {error ? <div role="alert" className={styles.error}><p>{error}{slots ? " Dernières quantités connues, non actualisées." : ""}</p><button type="button" onClick={() => void refresh()}>Réessayer</button></div> : null}
       {slots ? <><div className={styles.grid}>{visible.map(slot => <button key={slot.code} type="button" className={styles.card} data-buddie-collection-card={slot.code} data-owned={slot.ownedCount > 0} data-rarity={slot.rarity} aria-haspopup="dialog" aria-label={slot.ownedCount > 0 ? `Voir ${slot.name}, ${rarityLabels[slot.rarity]}, ${slot.ownedCount} exemplaires` : `Voir le Buddie manquant n°${slot.cardNumber}, ${rarityLabels[slot.rarity]}`} onClick={() => setSelected(slot.code)} style={{ "--card-role": rarityAccentColor[slot.rarity] } as CSSProperties}>
         <span className={styles.buddieThumbnail}><BuddieCard code={slot.code} name={slot.name} rarity={slot.rarity} cardNumber={slot.cardNumber} imageUrl={slot.imageUrl} hidden={slot.ownedCount === 0} sizes="(max-width: 480px) 42vw, (max-width: 800px) 28vw, 210px" /></span>
         <span className={styles.cardInfo}><strong>{slot.ownedCount > 0 ? slot.name : `Buddie n°${slot.cardNumber}`}</strong><span className={styles.rarity} data-rarity={slot.rarity}>{rarityLabels[slot.rarity]}</span><b>{slot.ownedCount > 0 ? <><Check size={14} aria-hidden="true" /> ×{slot.ownedCount} possédé{slot.ownedCount > 1 ? "s" : ""}</> : "À découvrir"}<ZoomIn size={15} aria-hidden="true" /></b></span>

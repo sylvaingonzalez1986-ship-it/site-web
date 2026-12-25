@@ -1,7 +1,7 @@
 .body { color: #173c2e; padding: 8px; min-width: 0; }
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; max-width: 560px; padding: 4px; margin-bottom: 20px; border-radius: var(--game-panel-radius, 2px); background: #e4e5d2; }
-.tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 8px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #4e604e; font-family: var(--font-display), sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/control-paper-v2.webp")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/control-paper-v2.webp")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
-.tabs button[aria-selected="true"] { color: #fff1d6; box-shadow: none; --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); background: transparent; border-color: transparent; }
+.tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 44px; padding: 8px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #4e604e; font-family: var(--font-display), sans-serif; font-size: 20px; font-weight: 800; cursor: pointer; box-shadow: none; --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.tabs button[aria-selected="true"] { color: #fff1d6; box-shadow: none; --game-control-art: var(--game-control-ink, url("/placard/ui/estran-control-ink.svg")); background: transparent; border-color: transparent; }
 .tabs button:hover:not(:disabled) { box-shadow: none; border-color: transparent; }
 .tabs button:focus-visible { outline: 3px solid #a8650a; outline-offset: -3px; }
 .body [hidden] { display: none; }
@@ -14,7 +14,7 @@
 .reserveProjection > summary:focus-visible { outline: 3px solid #172923; outline-offset: 3px; }
 .reserveProjection > section { margin-top: 10px; }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.panel { min-width: 0; padding: 20px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/panel-paper-v1.webp"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.panel { min-width: 0; padding: 20px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .panelHeading { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
 .panelHeading svg { flex: 0 0 auto; }
 .panelHeading h3 { margin: 0; color: #183d2e; font-family: var(--font-display), sans-serif; font-size: 25px; font-weight: 800; line-height: 1.08; }
