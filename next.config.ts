@@ -58,6 +58,17 @@ const nextConfig: NextConfig = {
           { key: "X-DNS-Prefetch-Control", value: "on" },
         ],
       },
+      {
+        // The solo challenge is deliberately embedded in a sandboxed iframe
+        // inside the championship. Keep DENY everywhere else, including the
+        // championship itself; only its exact, immutable child may be framed
+        // by the same origin. The child's own CSP and nonce handshake remain.
+        source: "/kanab-quest/arene-v9/defis-a08f6a7f908d.html",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      },
     ];
   },
   images: {
