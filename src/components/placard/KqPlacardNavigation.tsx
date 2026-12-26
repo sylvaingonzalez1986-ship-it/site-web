@@ -41,6 +41,7 @@ const destinationDetail: Partial<Record<DestinationKey, string>> = {
   arena: "Récoltes", competition: "Table de dés", school: "Encyclopédie",
 };
 export type PlacardNavKey = DestinationKey | "collection";
+export type KqVillageMenuAction = { id: string; label: string; art: KqPrintedArtKind; run: () => void };
 
 const activityGroups = [
   { label: "Produire et vendre", keys: ["game", "harvests", "workshop", "market"] },
@@ -50,7 +51,7 @@ const activityGroups = [
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
-export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, unifiedWarehouse = false, onOpenWorkshop, onOpenPostHarvest, arenaDaily }: {
+export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, unifiedWarehouse = false, onOpenWorkshop, onOpenPostHarvest, arenaDaily, villageActions }: {
   active: PlacardNavKey;
   arenaDaily?: ArenaDaily;
   locationLabel?: string;
@@ -65,9 +66,10 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   unifiedWarehouse?: boolean;
   onOpenWorkshop?: () => void;
   onOpenPostHarvest?: (room: "drying" | "storage") => void;
+  villageActions?: readonly KqVillageMenuAction[];
 }) {
   const router = useRouter();
-  const {t}=useKqLanguage();
+  const {t,lang}=useKqLanguage();
   const drawerId = useId();
   const drawer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -166,6 +168,19 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       </div>)}
     </nav>
     {unavailable && [...new Set(Object.values(unavailable))].map(reason => <p key={reason} className={styles.availabilityNote}><KqCut kind="lock" size={13} />{reason}</p>)}
+    {villageActions?.length ? <details className={styles.villageDirectory} data-village-menu-directory>
+      <summary className={styles.navDestination} data-village-menu-directory-trigger>
+        <KqPrintedArt kind="quarter" variant="destination" className={styles.navArt} />
+        <span className={styles.navLabel}>{lang === "en" ? "Visit the harbour" : "Visiter les lieux du port"}</span>
+      </summary>
+      <div className={styles.villageVisitGrid}>
+        {villageActions.map(action => <button key={action.id} type="button" className={styles.navDestination}
+          data-village-menu-visit={action.id} onClick={() => { if (open) history.navigate(action.run); else action.run(); }}>
+          <KqPrintedArt kind={action.art} variant="destination" className={styles.navArt} />
+          <span className={styles.navLabel}>{action.label}</span>
+        </button>)}
+      </div>
+    </details> : null}
     {!localNavigation && showLearning && <div className={styles.learningEntry} data-placard-learning-entry><ArenaLearningLauncher className={styles.learningButton} illustration={<KqPrintedArt kind="field-guide" variant="destination" className={styles.commandArt} />} /></div>}
   </div>;
 

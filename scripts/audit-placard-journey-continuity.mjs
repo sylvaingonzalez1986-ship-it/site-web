@@ -319,7 +319,7 @@ const workQuote=(workChoice='auto')=>{
  return {version:1,runId,stageIndex:game.stageIndex,day,phase:game.phase,source:paid||choice.available?choice.source:'blocked',paid,stepHours:.5,playerRemainingHours,employee:choice.employee,bonus:choice.bonus,reason:choice.reason??null,...(${cultureRelayOnly}?{workChoice,choices:paid||game.phase!=='prepare'?[]:choices}:{})};
 };
 const transport=createReleveCultureTransport({getState:()=>production,setState:next=>production=next});
-const response=(body,status=200)=>Response.json(body,{status});
+const baseResponse=(body,status=200)=>Response.json(body,{status});
 const projectSoloSession=payload=>{
  if(scenario.startsWith('culture-carousel-solo')||scenario.startsWith('resume-care'))for(const run of [payload.activeRun,...payload.activeRuns??[]])if(run){
    delete run.state.campaign;
@@ -330,6 +330,12 @@ const projectSoloSession=payload=>{
 };
 const request=async(input,init={})=>{
  const url=new URL(typeof input==='string'?input:input.url,location.origin),path=url.pathname,method=init.method??'GET',body=init.body?JSON.parse(init.body):null;
+ const objectiveOwner=new Headers(init.headers).get('X-Kq-Objective-Owner');
+ const guardedRead=method==='GET'&&(path==='/api/arena/placard/storage'||path==='/api/arena/placard/commerce');
+ const response=(payload,status=200)=>guardedRead&&objectiveOwner==='journey-local-fixture'
+   ?Response.json(payload,{status,headers:{'X-Kq-Objective-Owner':objectiveOwner}}):baseResponse(payload,status);
+ if(guardedRead&&objectiveOwner&&objectiveOwner!=='journey-local-fixture')return response({error:'Compte changé'},409);
+
  window.__calls.push({path,method,body,...(${releaseEntry || cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
  if(${releaseEntry}&&url.origin!==location.origin){window.__unexpected.push({path,method,status:403});return response({error:'Cible externe interdite dans la recette.'},403);}
  if(method==='GET'&&path==='/api/arena/placard/competition-v8'){
@@ -342,7 +348,15 @@ const request=async(input,init={})=>{
   }
   if(url.searchParams.get('action')==='board')return Response.json({day:'2026-12-26',liveDay:'2026-12-26',me:{id:5},history:window.__arenaPulseMode==='deposited'?[{day:'2026-12-25'},{day:'2026-12-23'}]:[]},{headers});
  }
- if(${releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce')return response(getKqOperationsCommerce(createKqOperationsLesson('market')));
+ if(${releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce'){
+  const initial=getKqOperationsCommerce(createKqOperationsLesson('market'));
+  if(window.__worldStep==='zero')return response({...initial,revision:initial.revision+1,clients:0,prospectedShops:[]});
+  if(window.__worldStep==='wrong-owner')return Response.json({...initial,revision:initial.revision+9,clients:999,prospectedShops:[]},{headers:{'X-Kq-Objective-Owner':'other-account'}});
+  if(window.__worldStep==='unavailable')return response({error:'Lecture indisponible'},503);
+  if(window.__worldStep==='more')return response({...initial,revision:initial.revision+3,clients:initial.clients+4,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'},{id:'world-shop-fixture-2',name:'Boutique témoin 2',city:'Saint-Malo'},{id:'world-shop-fixture-3',name:'Boutique témoin 3',city:'Brest'}]});
+  if(window.__worldStep==='changed')return response({...initial,revision:initial.revision+2,clients:initial.clients+2,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'}]});
+  return response({...initial,prospectedShops:initial.prospectedShops??[]});
+ }
  if(method==='GET'&&path==='/api/arena/tutorial')return response({userId:'journey-local-fixture',chanvrier:null});
  if(${financialSupportOnly}&&method==='GET'&&path==='/api/arena/placard/equipment')return response({activeRun:true,cashCents:125000,readyLotCount:3,availableFlowerCount:2,curingFlowerCount:1,ownedCodes:[]});
  if(path==='/api/support'){

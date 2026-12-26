@@ -105,7 +105,7 @@ it("Stockage: stops cooling and energy at minimum life, keeps accrued curing and
     async function readApi(hours:number) {
       mock.rpc.mockResolvedValueOnce({data:{serverNow:at(hours),gameClockCutoverAt:new Date(cutover).toISOString(),
         lots:[{flowerId:flower,varietyName:"Témoin",harvestGrams:50,flowerStatus:"available",juryScore:7,state:(await read(flower)).state}]}});
-      const response=await GET();
+      const response=await GET(new Request("http://localhost/api/arena/placard/storage"));
       expect(response.status).toBe(200);
       expect(mock.rpc).toHaveBeenLastCalledWith("rpc_kq_warehouse_storage_state",{p_user_id:who});
       return (await response.json()).lots[0].projection;

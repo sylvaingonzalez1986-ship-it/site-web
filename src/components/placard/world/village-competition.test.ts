@@ -38,8 +38,15 @@ describe("Arène de cartes et de dés dans le village", () => {
     expect(size.x).toBeGreaterThan(5.3);
     expect(size.x).toBeLessThan(5.7);
     expect(size.z).toBeLessThan(5.7);
-    expect(size.y).toBeGreaterThan(1.75);
-    expect(size.y).toBeLessThan(2.1);
+    // The approved maritime arena now has an open fabric canopy. It raises
+    // the profile to 3.58 without increasing the footprint or blocking the gate.
+    expect(size.y).toBeGreaterThan(3.45);
+    expect(size.y).toBeLessThan(3.75);
+    arena.updateMatrixWorld(true);
+    const entrance = .79;
+    const radial = new THREE.Vector3(Math.sin(entrance), 0, Math.cos(entrance));
+    const approach = new THREE.Raycaster(radial.clone().multiplyScalar(2.95).setY(.85), radial.clone().negate(), 0, .88);
+    expect(approach.intersectObject(arena, true)).toHaveLength(0);
     arena.traverse(object => {
       if (!(object instanceof THREE.Mesh)) return;
       object.geometry.dispose();

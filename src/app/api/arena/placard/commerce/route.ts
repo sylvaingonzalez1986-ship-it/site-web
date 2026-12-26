@@ -1,3 +1,4 @@
+import { kqObjectiveOwnerMatches, kqObjectiveOwnerHeaders } from "@/lib/kq-objective-owner";
 import { financeOwnerProblem } from "@/lib/kanab-quest-finance-recovery";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
   if (!await isKqGameRequestEnabled()) return NextResponse.json({ error: "Introuvable." }, { status: 404 });
   const session = await getCurrentCustomerSessionByBackend("identity");
   if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
-  try { return NextResponse.json(await getKqCommerceSnapshot(session.customerId, new URL(request.url).searchParams.get("shop") === "1"), { headers: { "Cache-Control": "private, no-store" } }); }
+  if (!kqObjectiveOwnerMatches(request, session.customerId)) return NextResponse.json({ error: "Compte changé." }, { status: 409 });
+  try { return NextResponse.json(await getKqCommerceSnapshot(session.customerId, new URL(request.url).searchParams.get("shop") === "1"), { headers: { "Cache-Control": "private, no-store", ...kqObjectiveOwnerHeaders(request, session.customerId) } }); }
   catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {

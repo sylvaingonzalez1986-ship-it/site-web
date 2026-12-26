@@ -20,6 +20,7 @@ import { KqBuildingTutorial } from "./KqBuildingTutorial";
 import { tutorialForLocation } from "@/lib/kq-building-tutorial";
 import { KqVillageProgression } from "./KqVillageProgression";
 import { KqRank } from "../contest/KqRank";
+import type { KqWorldLifeSnapshot } from "@/lib/kq-world-life";
 import { KqPlacardLobby } from "./KqPlacardLobby";
 import type { PlacardNavKey } from "./KqPlacardNavigation";
 import { useKqWorldResume } from "./useKqWorldResume";
@@ -164,15 +165,16 @@ const PLACARD_RETURN_LABELS: Record<PlacardView, { label: string; accessibleLabe
   competition: { label: "Arène", accessibleLabel: "Retour à l’Arène" },
 };
 
-type PlayerShellProps = { draftOwnerId?: string; connectionKey?: string | null; initialGuideOpen?: boolean };
+type PlayerShellProps = { draftOwnerId?: string; connectionKey?: string | null; gameGeneration?: string; initialGuideOpen?: boolean };
 
-export function PlacardPlayerShell({ draftOwnerId, connectionKey, initialGuideOpen = false }: PlayerShellProps = {}) {
-  return <KqMissionFocusProvider key={draftOwnerId ?? "guest"} ownerId={draftOwnerId}><KqStaffRecoveryProvider ownerId={draftOwnerId}><PlacardPlayerShellContent draftOwnerId={draftOwnerId} connectionKey={connectionKey} initialGuideOpen={initialGuideOpen} /></KqStaffRecoveryProvider></KqMissionFocusProvider>;
+export function PlacardPlayerShell({ draftOwnerId, connectionKey, gameGeneration, initialGuideOpen = false }: PlayerShellProps = {}) {
+  return <KqMissionFocusProvider key={draftOwnerId ?? "guest"} ownerId={draftOwnerId}><KqStaffRecoveryProvider ownerId={draftOwnerId}><PlacardPlayerShellContent draftOwnerId={draftOwnerId} connectionKey={connectionKey} gameGeneration={gameGeneration} initialGuideOpen={initialGuideOpen} /></KqStaffRecoveryProvider></KqMissionFocusProvider>;
 }
 
-function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOpen = false }: PlayerShellProps) {
+function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration, initialGuideOpen = false }: PlayerShellProps) {
   const router = useRouter();
   const { isTutorial } = useKqTutorialApi();
+  const [worldLife, setWorldLife] = useState<KqWorldLifeSnapshot | null>(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const { dismissed: resumeDismissed, dismiss: dismissResume } = useKqWorldResume(draftOwnerId, connectionKey);
   const [objectiveHost, setObjectiveHost] = useState<HTMLDivElement | null>(null);
@@ -701,7 +703,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
         {view === "hub" ? <ArenaJourneyEntry /> : null}
         <div className={styles.viewStage} tabIndex={view === "competition" || (warehouseView && !isTutorial) ? -1 : undefined} key={warehouseView ? "workshop" : view} data-placard-stage={warehouseView ? "workshop" : view}>
         {view === "hub" ? (
-          <KqPlacardLobby onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
+          <KqPlacardLobby onWorldLife={setWorldLife} worldOwnerId={!isTutorial && !room && !supportOpen ? draftOwnerId : undefined} gameGeneration={gameGeneration} onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
             {panelOpen && draftOwnerId && !isTutorial && <KqPersonalObjectives key={draftOwnerId} owner={draftOwnerId} onMission={track => openView("missions", { missionTrack: track })} onArena={complete => openView("competition", { competitionSection: complete ? "duels" : undefined })} />}
             <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code, isTutorial); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
@@ -827,7 +829,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     }}>
       <a className={styles.skipLink} href="#placard-content" onClick={!panelOpen ? () => setOverviewOpen(true) : undefined}>Aller à l’activité</a>
       {guide}
-      <VillageWorld unifiedWarehouse={!isTutorial} arenaDaily={!isTutorial && draftOwnerId ? arenaDaily.daily : undefined} activeNav={activeNav} locationLabel={menuLocation}
+      <VillageWorld worldLife={!isTutorial && view === "hub" && !room && !supportOpen && draftOwnerId && worldLife?.scope === JSON.stringify([draftOwnerId, gameGeneration ?? "initial"]) ? worldLife : null} unifiedWarehouse={!isTutorial} arenaDaily={!isTutorial && draftOwnerId ? arenaDaily.daily : undefined} activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
         onNavigateHref={openWorldHref} onOpenSupport={openSupport} supportOpen={supportOpen} restoreSupportView={params.get("supportReturn") === "1"}
         competitionControl={!isTutorial && draftOwnerId ? <KqRank shortLabel className={retro.sectionSign} onDuel={() => openView("arena")} onCompetition={() => openView("competition", { competitionSection: "duels" })} /> : null}

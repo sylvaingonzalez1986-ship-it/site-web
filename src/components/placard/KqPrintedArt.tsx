@@ -10,7 +10,7 @@ import { KQ_HARVEST_LOT_ART, KQ_HARVEST_COMMERCE_ART } from "./KqPostHarvestArtw
 export type KqPrintedArtKind = "school" | "quarter" | "culture" | "harvest" | "warehouse" | "commerce" | "social" | "accounts" | "staff" | "collection" | "missions" | "card-shop" | "buddies-pack" | "buddies-cards" | "album-rewards" | "achievements" | "mailbox"
   | "help-team" | "help-plan" | "help-time" | "help-culture" | "help-workshop" | "help-travel" | "help-social" | "help-accounts" | "help-training" | "help-rest" | "help-care" | "help-quality" | "producer-support" | "culture-desk" | "mission-levels" | "mission-rewards" | "staff-production" | "school-library"
   | "culture-tab-play" | "culture-tab-care" | "culture-tab-cards" | "culture-tab-harvest" | "culture-tab-journal" | "culture-tab-rules"
-  | "arena" | "menu" | "game-summary" | "field-guide" | "newspaper";
+  | "arena" | "menu" | "game-summary" | "field-guide" | "newspaper" | "village-farm";
 
 // Only enabled by the game. The shop and the account album keep their own art.
 // React context also follows help/dialog portals outside the world element.
@@ -50,6 +50,11 @@ export function KqPrintedArt({ kind, className = "", sizes = "(max-width: 600px)
   variant?: "menu" | "destination";
 }) {
   const estran = useContext(EstranArt);
+  // The validated harbour uses the existing potted hemp artwork, not the
+  // dice icon of the culture game's play tab.
+  if (kind === "village-farm") return <span className={`${styles.art} ${styles.menuArt} ${className}`} aria-hidden="true">
+    <Image src="/placard/ui/navigation/culture-v1.webp" alt="" width={112} height={112} unoptimized />
+  </span>;
   const harvestArt = kind === "harvest" ? KQ_HARVEST_LOT_ART : kind === "commerce" ? KQ_HARVEST_COMMERCE_ART : undefined;
   if (kind === "field-guide" || kind === "newspaper" || (variant === "destination" && destinationIllustrations.has(kind))) {
     return <span className={`${styles.art} ${styles.menuArt} ${className}`} aria-hidden="true">

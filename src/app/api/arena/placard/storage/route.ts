@@ -1,3 +1,4 @@
+import { kqObjectiveOwnerMatches, kqObjectiveOwnerHeaders } from "@/lib/kq-objective-owner";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
 import { NextResponse } from "next/server";
@@ -13,11 +14,12 @@ function failure(error: unknown) {
   const message = getKqPlayerWorkErrorMessage(error) ?? (error instanceof Error ? error.message : "Stockage indisponible.");
   return NextResponse.json({ error: message.startsWith("[supabase:") ? "Service momentanément indisponible." : message }, { status: message.startsWith("[supabase:") ? 503 : 400, headers });
 }
-export async function GET() {
+export async function GET(request: Request) {
   if (!await isKqGameRequestEnabled()) return NextResponse.json({ error: "Introuvable." }, { status: 404 });
   const session = await getCurrentCustomerSessionByBackend("identity");
   if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
-  try { return NextResponse.json(await getKqStorageSnapshot(session.customerId), { headers }); }
+  if (!kqObjectiveOwnerMatches(request, session.customerId)) return NextResponse.json({ error: "Compte changé." }, { status: 409 });
+  try { return NextResponse.json(await getKqStorageSnapshot(session.customerId), { headers: {...headers,...kqObjectiveOwnerHeaders(request, session.customerId)} }); }
   catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {

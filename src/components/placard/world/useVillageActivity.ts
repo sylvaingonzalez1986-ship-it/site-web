@@ -69,8 +69,14 @@ export function useVillageMotionPreference() {
   return { reduced, hidden };
 }
 
-export function villageBuildingStatus(id: string, snapshot: VillageSnapshot | null) {
+export function villageBuildingStatus(id: string, snapshot: VillageSnapshot | null, lang = "fr") {
   if (!snapshot) return null;
+  if (lang === "en") {
+    const n = snapshot.readyLotCount;
+    const curing = snapshot.curingFlowerCount;
+    if (id === "market") return n ? `${n} lot${n === 1 ? "" : "s"} to sell` : "No lots ready";
+    if (id === "warehouse") return snapshot.activeRun ? "Growing" : curing ? `${curing} lot${curing === 1 ? "" : "s"} curing` : "Start growing";
+  }
   if (id === "warehouse") return snapshot.activeRun ? "En culture" : snapshot.curingFlowerCount ? `${snapshot.curingFlowerCount} lot${snapshot.curingFlowerCount > 1 ? "s" : ""} en affinage` : "À cultiver";
   if (id === "market") return snapshot.readyLotCount ? `${snapshot.readyLotCount} lot${snapshot.readyLotCount > 1 ? "s" : ""} à vendre` : "Aucun lot prêt";
   return null;

@@ -196,9 +196,8 @@
   .stage[data-village-unavailable] { padding-top: calc(var(--hud-top) + 152px); }
 }
 @media (max-height: 540px) and (min-width: 621px) {
-  .root { --camera-rail: 105px; }
   .header { flex-direction: column; gap: 4px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px); }
-  .cameraControls { top: var(--hud-top); transform: none; grid-template-columns: repeat(2, 44px); }
+  .cameraControls { top: var(--hud-top); transform: none; }
   .cameraControls > span { display: none; }
 }
 
@@ -216,6 +215,10 @@
     text-align: center;
     white-space: nowrap;
   }
+}
+
+/* Use the compact compass in both mobile layouts. */
+@media (max-width: 620px), (max-height: 540px) {
   .cameraControls .orientationToggle { display: inline-grid; }
   .orientationToggle[aria-expanded="true"] { --game-control-art: var(--game-control-teal, url("/placard/ui/estran-control-teal.svg")); color: #fff5dc; }
   .orientationChoices { display: none; }
@@ -375,24 +378,6 @@
 .root .labels .label[data-crowded="true"]:not(:focus-visible) { opacity:0; pointer-events:none; }
 .root .labels .label[data-village-building] small { font-size:.75rem; }
 .root .headerActions > :is(button,a), .root .cameraControls .iconControl { min-inline-size:var(--kq-touch-min,44px);min-block-size:var(--kq-touch-min,44px); }
-.placeDirectory { position:static; min-inline-size:0; }
-.placeDirectory summary { list-style:none; cursor:pointer; }
-.placeDirectory summary::-webkit-details-marker { display:none; }
-.placeDirectory[open] > summary { --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
-.placeChoices {
-  position:absolute; inset-inline-end:calc(100% + 6px); inset-block-start:0; z-index:8;
-  width:min(17rem,calc(100vw - var(--camera-rail) - var(--hud-left) - var(--hud-right) - 12px));
-  max-block-size:calc(100dvh - var(--hud-top) - max(10px,env(safe-area-inset-bottom)));
-  overflow-y:auto; overscroll-behavior:contain;
-  display:grid; gap:4px; padding:8px;
-  background:#fff1d6; color:#213e35;
-  border:2px solid #213e35; box-shadow:0 6px 12px #11282255;
-}
-.placeDirectory:not([open]) .placeChoices { display:none; }
-.placeChoices h2 { margin:2px 6px 5px; font:850 1.4rem/1.1 var(--font-display),sans-serif; overflow-wrap:anywhere; }
-.placeChoices .control { min-block-size:var(--kq-touch-min,44px); min-inline-size:0; padding:8px 10px; text-align:start; justify-content:flex-start; font-size:.95rem; white-space:normal; overflow-wrap:anywhere; }
-.placeChoices .control > span { min-inline-size:0; }
-.placeChoices .control small { display:block; font-size:.8rem; font-weight:500; margin-block-start:2px; }
 .notice > .control { margin-block-end:6px; white-space:normal; }
 
 @media (max-width:620px) {
@@ -422,23 +407,6 @@
   .root .buildingBubble .activity > span { font-size:.875rem; overflow-wrap:anywhere; }
   .root .buildingBubble .activity small { font-size:.75rem; }
 }
-@media (prefers-reduced-motion:reduce) {
-  .root .placeDirectory * { transition:none; animation:none; }
-}
-.root .cameraControls:has(.placeDirectory[open]) { z-index:9; }
-
-/* A scrollable directory must start below the actual HUD, not underneath its
-   stacking context. Match the same measured top used by activity panels. */
-@media (max-width:760px), (pointer:coarse) and (max-height:540px) {
-  .placeChoices {
-    position:fixed;
-    inset-block-start:var(--kq-activity-top,calc(var(--hud-top) + 82px));
-    inset-inline-end:calc(var(--hud-right) + var(--camera-rail) + 6px);
-    max-block-size:calc(100dvh - var(--kq-activity-top,calc(var(--hud-top) + 82px)) - max(10px,env(safe-area-inset-bottom)));
-    scroll-padding-block:8px;
-  }
-}
-
 /* The fifth stable control remains in the same HUD, with no floating overlap. */
 .root[data-village-arena-hud] .headerActions > [data-village-arena-daily] { position:relative; }
 .dailyDot { position:absolute; inset-block-start:2px; inset-inline-end:2px; min-inline-size:16px; height:16px; display:grid;place-items:center; background:#fff4d8;color:#122f2c;border:1px solid #122f2c;border-radius:50%; font-size:12px;line-height:1; }
@@ -451,3 +419,220 @@
   .root[data-village-arena-hud] .headerActions { grid-template-columns:repeat(5,minmax(44px,1fr)); gap:1px; }
   .root[data-village-arena-hud] .headerActions > button[data-village-arena-daily] > span:not([aria-hidden]) { white-space:nowrap; }
 }
+/* A projected sign has room for one decision. The directory keeps the totals. */
+.root .labels .label[data-village-building] .evolutionSign {
+  display:block; font-size:12px; font-weight:650; line-height:1.15; white-space:normal;
+  max-width:124px; margin:2px auto 0;
+}
+.destinations .evolutionSign, .destinations .signExtra { display:block; font-size:12px; margin-top:3px; }
+@media (prefers-reduced-motion:no-preference) {
+  .root .labels .label[data-village-building] .evolutionSign[data-fresh] { animation:kqVillageReceipt 1.25s ease-out both; }
+}
+@keyframes kqVillageReceipt { 30% {color:#102c2b;background:#ffda80;} }
+
+/* The map keeps its measured anchors. Only three named landmarks compete
+   for space on a phone. Every name remains visible in the directory. */
+.root .signArt { width:36px; height:36px; flex:none; }
+.root .signArt > img { width:100%; height:100%; object-fit:contain; }
+.root .labels .label[data-village-building] {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-height:44px; padding:3px 8px; border-radius:12px 4px;
+  font:900 17px/1 var(--font-display),sans-serif; letter-spacing:.01em;
+  border-color:#102c32; box-shadow:inset 0 0 0 1px var(--sign-lip),0 2px 0 #092428,0 4px 8px #11282255;
+}
+.root .labels .label[data-village-building] .evolutionSign {
+  font:650 11.5px/1.1 var(--font-body),sans-serif; margin-top:1px;
+}
+.root .labels .label[data-village-building="shop"]:not([data-selected],[data-highlighted],:focus-visible,:active) {
+  --sign-face:#16364a; --sign-ink:#fff5da;
+}
+.root .labels .label[data-village-building="market"]:not([data-selected],[data-highlighted],:focus-visible,:active) {
+  --sign-face:#ffcc63; --sign-ink:#102f30; --sign-lip:#fff0b5;
+}
+.root .labels .label[data-village-building]:not([data-landmark]) {
+  --pin-size:34px;
+  border:none; background:none; box-shadow:none; width:44px; height:44px; padding:0;
+}
+.root .labels .label[data-village-building]:not([data-landmark])::before {
+  width:var(--pin-size); height:var(--pin-size); left:50%; top:50%;
+  border-radius:50% 50% 50% 6px; transform:translate(-50%,-50%) rotate(135deg);
+  background:#fff1cf; border:2px solid #163738;
+  box-shadow:inset 0 0 0 1px #e3b362,3px -3px 3px #14282566;
+}
+.root .labels .label[data-village-building]:not([data-landmark]):is(:focus-visible,:hover,[data-highlighted])::before {background:#ffc34f;}
+.root .labels .label[data-village-building] .signArt {position:relative;width:28px;height:28px;}
+.root .labels .label[data-landmark]:not([data-village-building="shop"]) .signArt {display:none;}
+.root .labels .label[data-village-building="shop"] {padding:2px 8px 2px 4px;}
+.root .labels .label[data-village-building="shop"] .signArt {width:27px;height:32px;}
+.root .labels .label[data-village-building]:not([data-landmark]) .signCaption {
+  display:none; position:absolute; top:100%; width:max-content; max-width:110px;
+  pointer-events:none; padding:6px; color:#fff5da; background:#0b3736; border:1px solid #ddb568; border-radius:6px;
+}
+.root .labels .label[data-village-building]:not([data-landmark]):focus-visible .signCaption {display:block;}
+@media (hover:hover) {
+  .root .labels .label[data-village-building]:not([data-landmark]):hover .signCaption {display:block;}
+  .root .labels .label[data-village-building]:hover {z-index:4;}
+}
+.root .labels .label[data-village-building]:focus-visible {z-index:4;opacity:1;}
+.root .stage:not([data-village-unavailable])::after {
+  content:""; position:absolute; inset:0; pointer-events:none; box-shadow:inset 0 -12px 46px #0024373d;
+}
+.root[data-village-visit] > .header, .root[data-village-visit] > [data-team-panel],
+.root[data-village-visit] .stage > :is(.notice,.labels,.destinations,.loading), .stage[inert] [data-village-visit-scene] {visibility:hidden;}
+.root[data-village-visit] .stage .label {visibility:hidden;}
+.root[data-village-visit] > .stage {z-index:30;}
+.root[data-village-visit] .stage::after {display:none;}
+.root .portView {
+  display:flex; align-items:end; min-height:clamp(110px,22dvh,230px); padding:14px; margin:4px 0 8px;
+  background:linear-gradient(transparent 46%,#042629cc),url("/placard/ui/escales/port.webp") center 48%/cover;
+  border-radius:10px;
+}
+.root .portView h2 {margin:0;color:#fff4d8;font:900 38px/1 var(--font-display),sans-serif;}
+.root .notice p {font-size:14px;margin:6px 0;}
+@media(max-width:355px) {
+  .root .labels .label[data-village-building][data-landmark] {padding-inline:6px;font-size:16px;}
+  .root .labels .label[data-village-building] .evolutionSign {font-size:11px;}
+}
+
+/* A low-profile instrument strip keeps the clock, purse and five shortcuts
+   together. Preserve both the DOM order and all touch targets. */
+.root .cameraControls {
+  --camera-key: var(--game-control-ink);
+  --camera-ink: var(--kq-paper);
+  gap: 2px;
+  padding: 0;
+  border: none;
+  border-image: none;
+  justify-content: end;
+}
+.root .cameraControls .iconControl:not([aria-pressed="false"], [aria-expanded="true"], :active) {
+  --game-control-art: var(--camera-key);
+  color: var(--camera-ink);
+}
+.root .cameraControls .iconControl:focus-visible { outline-color: #fff3be; }
+.root .cameraControls .orientationToggle[aria-expanded=true] { color: var(--kq-paper); }
+.root .cameraControls .iconControl svg { stroke-width: 2.3; }
+.root .cameraControls .orientationChoices[data-open] { border-image: var(--game-panel-paper) 48 fill / 12px; }
+@media (hover: hover) {
+  .root .cameraControls .iconControl:not(:disabled,:active):hover { filter: brightness(1.14); }
+}
+.root .header { align-items: stretch; }
+.root .headerActions > :is(button,a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  --game-control-edge: 12px;
+  gap: 4px;
+  padding: 4px 10px 6px;
+  font: 900 17px/1.05 var(--font-display), Impact, sans-serif;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.root .headerActions > [data-village-arena-daily] .dailyDot {
+  color: #281e0b;
+  background: #ffe091;
+  inset: 3px 4px auto auto;
+  font: 900 13px/1 var(--font-display), Impact, sans-serif;
+}
+.root .headerActions > :is(button,a) > [aria-hidden=true] {
+  --kq-menu-art-size: 30px;
+  filter: drop-shadow(0 1px 0 #092e3070);
+}
+.root:not([data-village-building-open]) .gameSummary:not([hidden]):has(.cash):has(.calendar) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  column-gap: clamp(5px, 1.8vw, 11px);
+  padding: 3px 5px 3px 10px;
+}
+.root .gameSummary:has(.calendar) .walletRow:has(.cash) { display: contents; }
+.root .gameSummary:has(.calendar) .walletRow:has(.cash) .lifeMenu { grid-column: 3; grid-row: 1; }
+.root .gameSummary:has(.calendar) .calendar {
+  padding: 0;
+  border: 0;
+  gap: 6px;
+  grid-column: 2;
+  grid-row: 1;
+}
+.root .gameSummary .cash {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: .73rem;
+  padding-inline: 5px 0;
+}
+.root .cash strong { font-size: 22px; }
+.root .calendarBody [data-tone] > div:first-child {
+  gap: 2px 6px;
+  font-size: .75rem;
+  line-height: 1.2;
+}
+.root .calendarDate { gap: 1px 5px; line-height: 1.3; }
+.root .calendarBody [role="meter"] { height: 4px; margin-top: 3px; border: 0; }
+.root .gameSummary .lifeMenu > summary { --game-control-edge: 10px; min-width: 44px; }
+@media (max-width: 1140px) {
+  .root { --camera-rail: 46px; }
+  .root .header { gap: 3px; max-width: calc(100% - var(--hud-left) - var(--hud-right) - var(--camera-rail) - 4px); }
+  .root .settingsText { display: none; }
+  .root .calendarBody { min-width: 0; flex: 1; }
+  .root .headerActions > :is(button,a) { padding-inline: 5px; font-size: 15px; }
+  .root .headerActions > :is(button,a) > [aria-hidden=true] { --kq-menu-art-size: 26px; }
+}
+@media (max-height: 269px) and (orientation: landscape) {
+  .root { --camera-rail: 92px; }
+  .root .cameraControls { grid-template-columns: repeat(2,44px); }
+  .root .cameraControls .orientationToggle { grid-column: 2; }
+}
+@media (min-width: 621px) and (max-width: 1140px) {
+  .root[data-village-stable-hud] .header { width: min(100%, 790px); flex-flow: row wrap; }
+  .root[data-village-stable-hud] .headerActions { flex: 1 1 240px; }
+  .root[data-village-stable-hud] .headerActions > :is(button,a) {
+    flex: 1 1 auto;
+    min-width: 44px;
+    max-width: 104px;
+    width: auto;
+  }
+  .root .gameSummary:has(.calendar) { flex: 1 1 255px; }
+}
+@media (min-width: 621px) and (max-width: 900px) {
+  .root[data-village-stable-hud][data-village-arena-hud]:not([data-village-building-open],[data-activity-open]) .header:has(.cash) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,253px),1fr));
+    width: min(100%, 690px);
+  }
+  .root[data-village-stable-hud] .headerActions > :is(button,a) { flex: 1 1 0; }
+}
+@media (max-width: 900px) {
+  .root[data-village-stable-hud] .headerActions > :is(button,a) {
+    flex-direction: column;
+    padding: 3px 1px 5px;
+    gap: 1px;
+    font-size: clamp(13px,3.75vw,14px);
+    line-height: 1;
+  }
+  .root[data-village-stable-hud] .headerActions > button[data-kq-rank-trigger]:not(:has(*))::before {
+    content: "";
+    width: 23px;
+    height: 23px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23122f2c' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M2 12h6.5v9H2Z' fill='%23d6e5ec'/%3E%3Cpath d='M15.5 15H22v6h-6.5Z' fill='%23f5bf8c'/%3E%3Cpath d='M8.5 9h7v12h-7ZM12 1l1.5 2.2 2.6.7-1.6 2 .1 2.5L12 7.5l-2.6.9.1-2.5-1.6-2 2.6-.7Z' fill='%23efbb4b'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  .root[data-village-stable-hud] .headerActions > button[data-kq-rank-trigger] {
+    font-size: clamp(13px,3.75vw,14px);
+  }
+  .root .gameSummary:has(.calendar) .lifeChoices {
+    max-height: calc(100dvh - var(--hud-top) - 135px - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 380px), (min-width: 621px) and (max-width: 770px) {
+  .root .calendarIcon { display: none; }
+  .root .calendarDate, .root .gameSummary .cash { font-size: .69rem; }
+  .root .gameSummary .walletRow .cash:has(strong) { border-inline-start: 0; padding: 0 2px; }
+  .root .calendarBody [data-tone] > div:first-child { font-size: .69rem; }
+  .root .calendarBody [data-tone] strong { font-size: .75rem; }
+  .root:not([data-village-building-open]) .gameSummary:not([hidden]):has(.cash):has(.calendar) { padding-inline-start: 6px; column-gap: 4px; }
+}
+@media (forced-colors: active) {
+  .root .cameraControls .iconControl { border-image: none; border: 2px solid ButtonText; }
+}
+.root .labels .label[data-sign-side="top"]::before {top:auto;bottom:-4px;left:70%;transform:rotate(225deg);}
+.root .labels .label[data-sign-side="left"]::before {top:48%; left:auto;right:-4px;transform:rotate(135deg);}
+.root .labels .label.korriganAccess {font:900 15px/1.1 var(--font-display),sans-serif;max-inline-size:96px;padding:4px 7px;}

@@ -5,6 +5,7 @@ vi.mock("@/lib/kanab-quest-player-request-access", () => ({ isKqGameRequestEnabl
 vi.mock("@/lib/security-rate-limit", () => ({ getRequestIp: () => "127.0.0.1", hitRateLimit: mocks.rate, logRateLimitRejection: mocks.log }));
 vi.mock("@/lib/supabase/kanab-quest-storage-backend", () => ({ getKqStorageSnapshot: mocks.snapshot, handleKqStorageAction: mocks.command }));
 import { GET, POST } from "./route";
+const readRequest = () => new Request("http://localhost/api/arena/placard/storage");
 const request = (body: unknown) => new Request("http://localhost/api/arena/placard/storage", { method: "POST", body: JSON.stringify(body) });
 describe("player storage route", () => {
   beforeEach(() => {
@@ -12,15 +13,24 @@ describe("player storage route", () => {
     mocks.session.mockResolvedValue({ customerId: "session-owner", customer: { email: "owner@example.test" } });
     mocks.snapshot.mockResolvedValue({ lots: [] }); mocks.command.mockResolvedValue({ lots: [] }); mocks.rate.mockResolvedValue({ allowed: true });
   });
+  it("binds the optional quarter reading to the authenticated owner, without calling the backend on mismatch", async () => {
+    const read = (owner:string) => GET(new Request("http://localhost/api/arena/placard/storage", {headers: {"X-Kq-Objective-Owner":owner}}));
+    expect((await read("other-owner")).status).toBe(409);
+    expect(mocks.snapshot).not.toHaveBeenCalled();
+    const accepted=await read("session-owner");
+    expect(accepted.status).toBe(200);
+    expect(accepted.headers.get("X-Kq-Objective-Owner")).toBe("session-owner");
+    expect(mocks.snapshot).toHaveBeenCalledTimes(1);
+  });
   it("requires access and an authenticated session", async () => {
-    mocks.enabled.mockResolvedValue(false); expect((await GET()).status).toBe(404); expect((await POST(request({}))).status).toBe(404);
+    mocks.enabled.mockResolvedValue(false); expect((await GET(readRequest())).status).toBe(404); expect((await POST(request({}))).status).toBe(404);
     expect(mocks.session).not.toHaveBeenCalled();
     mocks.enabled.mockResolvedValue(true); mocks.session.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401); expect((await POST(request({}))).status).toBe(401);
+    expect((await GET(readRequest())).status).toBe(401); expect((await POST(request({}))).status).toBe(401);
     expect(mocks.command).not.toHaveBeenCalled();
   });
   it("uses the session owner for reads and mutations", async () => {
-    expect((await GET()).status).toBe(200); expect(mocks.snapshot).toHaveBeenCalledWith("session-owner");
+    expect((await GET(readRequest())).status).toBe(200); expect(mocks.snapshot).toHaveBeenCalledWith("session-owner");
     await POST(request({ action: "buy", methodCode: "STORAGE-GROVE", userId: "forged" }));
     expect(mocks.command).toHaveBeenCalledWith("session-owner", expect.any(Object));
   });
@@ -33,7 +43,7 @@ describe("player storage route", () => {
     expect(mocks.log).toHaveBeenCalledTimes(1); expect(mocks.command).not.toHaveBeenCalled();
   });
   it("disables caches and masks private database errors", async () => {
-    expect((await GET()).headers.get("cache-control")).toContain("no-store");
+    expect((await GET(readRequest())).headers.get("cache-control")).toContain("no-store");
     mocks.command.mockRejectedValue(new Error("[supabase:storage] secret"));
     const response = await POST(request({}));
     expect(response.status).toBe(503); expect(await response.json()).toEqual({ error: "Service momentanément indisponible." });

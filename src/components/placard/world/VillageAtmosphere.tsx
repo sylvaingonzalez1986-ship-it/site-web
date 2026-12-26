@@ -5,7 +5,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { createVillageAnimation, type AnimatedVillageBuilding, type VillageActivityState } from "./village-animation";
 import type { VillageBuildingKind } from "./village-buildings";
-import { createVillageAnimals } from "./village-animals";
+import { createVillageEncounters } from "./village-encounters";
+import { updateVillageHarbour } from "./village-harbour";
 import { createVillageGulls } from "./village-gulls";
 import { createVillageSheep } from "./village-sheep";
 import { createVillageBreton } from "./village-breton";
@@ -31,7 +32,7 @@ export type VillageMotionProps = {
 };
 
 export function VillageAtmosphere({ terrain, surface, buildings, activity, motion, focusBuilding, reaction, korriganReaction = "idle", night, dragging, quality, onOpenGuide, labelNodes }: VillageMotionProps & { terrain: THREE.Group; surface: VillageGrazingSurface; buildings: readonly AnimatedVillageBuilding[]; night: boolean; dragging: boolean; quality: "low" | "high"; onOpenGuide: () => void; labelNodes: RefObject<Map<string, HTMLButtonElement>> }) {
-  const controller = useMemo(() => createVillageAnimation(buildings), [buildings]);
+  const controller = useMemo(() => createVillageAnimation(buildings, terrain), [buildings, terrain]);
   const seasonMotion = useMemo(() => createVillageSeasonMotion(terrain), [terrain]);
   const hydrangea = useMemo(() => controller.object.getObjectByName("motion-hydrangea"), [controller]);
   const daisies = useMemo(() => controller.object.getObjectByName("motion-daisies"), [controller]);
@@ -59,8 +60,9 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
       return { id, rig, contact, pigments, lastPoseTime: -1, limbDetail: "full" as CharacterLimbDetail, wasSeen: false, posePhase: index / rigs.length, routine: createVillageNpcRoutine(id, surface, terrain.userData.groundPaths, spawn, id === "fisherman" ? VILLAGE_FISHERMAN_YAW : rig.object.rotation.y,
         () => others.map(([, other]) => ({ x: other.object.position.x, z: other.object.position.z, radius: 0.4 }))) };
     });
-    return { life: [createVillageAnimals(surface), createVillageMarine(), createVillageGulls(), createVillageSheep(surface)], npcs: actors, korrigans: createVillageKorrigans(surface) };
+    return { life: [createVillageMarine(), createVillageGulls(), createVillageSheep(surface)], npcs: actors, korrigans: createVillageKorrigans(surface) };
   }, [terrain, surface]);
+  const encounters = useMemo(() => createVillageEncounters(npcs), [npcs]);
   const ownership = useMemo(() => {
     let leases = 0, disposed = false;
     return {
@@ -148,6 +150,7 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
     const step = running ? Math.min(delta, 0.05) : 0;
     time.current += step;
     controller.update(time.current, activity, motion.reduced);
+    updateVillageHarbour(terrain, time.current, motion.reduced);
     const season = getVillageSeason(terrain);
     if (hydrangea) hydrangea.visible = season === "summer";
     if (daisies) daisies.visible = season === "spring" || season === "summer";
@@ -167,13 +170,14 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
     const targets: Record<string, { x: number; y: number; visible: boolean }> | null =
       now >= diagnosticsAt.current || !running ? {} : null;
     const distantPoseRate = quality === "low" ? 20 : 24;
+    encounters.advance(frame, night);
     for (const actor of npcs) {
-      const { id, rig, contact, pigments, routine } = actor;
+      const { id, rig, contact, pigments } = actor;
       rig.object.visible = presence < 1;
       pigments.forEach(material => fadeVillageCharacter(material, 1 - presence));
       (contact.mesh.material as THREE.MeshBasicMaterial).opacity = .36 * (1 - presence);
       if (!rig.object.visible) { actor.wasSeen = false; continue; }
-      const state = routine.update(frame);
+      const state = encounters.update(actor, frame);
       rig.object.position.set(...state.position); rig.object.rotation.y = state.yaw;
       // Small figures keep a continuous trajectory while distant joints update in turns.
       const poseDue = Math.floor(frame.time * distantPoseRate + actor.posePhase) !== Math.floor(actor.lastPoseTime * distantPoseRate + actor.posePhase);
@@ -220,8 +224,8 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
     // Small bounded snapshots at 4 Hz, rather than serializing rigs every frame.
     if (targets) {
       diagnosticsAt.current = now + 250;
-      gl.domElement.setAttribute("data-life-animals", JSON.stringify(life[0].object.children.map(animal => ({ ...animal.userData, x: animal.position.x, z: animal.position.z }))));
-      const boat = life[1].object.getObjectByName("fishing-boat");
+      gl.domElement.setAttribute("data-life-animals", "[]");
+      const boat = life[0].object.getObjectByName("fishing-boat");
       gl.domElement.setAttribute("data-life-boat", JSON.stringify(boat?.userData ?? {}));
       gl.domElement.setAttribute("data-life-breton", JSON.stringify(npcs[0].rig.object.userData));
       gl.domElement.setAttribute("data-life-npcs", JSON.stringify(Object.fromEntries(npcs.map(({ id, rig }) => [id, { ...rig.object.userData, visible: rig.object.visible, x: rig.object.position.x, y: rig.object.position.y, z: rig.object.position.z }]))));

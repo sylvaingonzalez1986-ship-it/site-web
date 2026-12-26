@@ -22,6 +22,15 @@ describe("commerce endpoint boundaries", () => {
     mocks.action.mockResolvedValue({ action: "create-listing", cashAfterCents: 9000 });
   });
 
+  it("binds the optional quarter reading to the authenticated owner, without calling the backend on mismatch", async () => {
+    const read = (owner:string) => GET(new Request("http://localhost/api/arena/placard/commerce", {headers: {"X-Kq-Objective-Owner":owner}}));
+    expect((await read("other-owner")).status).toBe(409);
+    expect(mocks.snapshot).not.toHaveBeenCalled();
+    const accepted=await read("session-owner");
+    expect(accepted.status).toBe(200);
+    expect(accepted.headers.get("X-Kq-Objective-Owner")).toBe("session-owner");
+    expect(mocks.snapshot).toHaveBeenCalledTimes(1);
+  });
   it("refuses a restored payment bound to a different account", async () => {
     const response = await POST(request({ action: "pay-all-invoices", expectedCents: 8500, requestKey: "11111111-1111-4111-8111-111111111111", expectedOwnerId: "22222222-2222-4222-8222-222222222222" }));
     expect(response.status).toBe(409);

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseKqVillageCultureActivity, type KqVillageCultureActivity } from "@/lib/kanab-quest-village-activity";
 import { getKqPlacardResume } from "@/lib/kanab-quest-hub";
 import type { KqPlacardResumeAttention } from "@/lib/kanab-quest-hub";
@@ -18,6 +18,8 @@ import { KqVisitChanges } from "./KqVisitChanges";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import type { PlacardMapOpen } from "./KqPlacardMap";
 import styles from "./KqPlacardLobby.module.css";
+import { checkKqWorldRead, readKqWorldLife, type KqWorldReadVersion, type KqWorldLifeSource, type KqWorldLifeSnapshot } from "@/lib/kq-world-life";
+import { KQ_OBJECTIVE_OWNER_HEADER } from "@/lib/kq-objective-owner";
 
 type LobbySnapshot = {
   activeRun: boolean;
@@ -30,7 +32,7 @@ type LobbySnapshot = {
   cashCents: number;
 };
 
-export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective }: {
+export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective, worldOwnerId, gameGeneration, onWorldLife }: {
   visitOwnerId?: string;
   onOpen: PlacardMapOpen;
   workAvailability?: KqPlayerWorkAvailability;
@@ -38,9 +40,32 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   teamPanel?: ReactNode;
   objectiveHost?: HTMLDivElement | null;
   onFollowObjective?: () => void;
+  worldOwnerId?: string;
+  gameGeneration?: string;
+  onWorldLife?: (snapshot: KqWorldLifeSnapshot | null) => void;
 }) {
   const api = useKqTutorialApi();
   const tentNumber = useKqTentSelection();
+  const worldScope = worldOwnerId && !api.isTutorial ? JSON.stringify([worldOwnerId, gameGeneration ?? "initial"]) : null;
+  const [worldReads, setWorldReads] = useState<{scope: string | null; sequence: number; storage?: KqWorldLifeSource["storage"]; commerce?: KqWorldLifeSource["commerce"]}>({scope:null, sequence:0});
+  const lastVersion = useRef<KqWorldReadVersion | null>(null);
+  const acceptWorldRead = useCallback((patch: Partial<Pick<typeof worldReads, "storage"|"commerce">>, headers?: Headers) => {
+    if (!worldScope || !worldOwnerId) return;
+    if (patch.storage || patch.commerce) {
+      const version = checkKqWorldRead(lastVersion.current, worldScope, worldOwnerId,
+        headers?.get(KQ_OBJECTIVE_OWNER_HEADER) ?? null,
+        patch.storage ? { serverNow: patch.storage.serverNow } : { revision: patch.commerce?.revision });
+      if (!version) throw new Error("Lecture du quartier périmée ou non confirmée");
+      lastVersion.current = version;
+    }
+    setWorldReads(old => ({ ...(old.scope === worldScope ? old : {}), ...patch, scope:worldScope, sequence:old.sequence+1 }));
+  }, [worldScope, worldOwnerId]);
+  const ownerHeaders = useMemo(() => worldScope && worldOwnerId ? {[KQ_OBJECTIVE_OWNER_HEADER]: worldOwnerId} : undefined, [worldScope, worldOwnerId]);
+  const worldSnapshot = useMemo(() => worldScope && worldReads.scope === worldScope && !api.isTutorial ? readKqWorldLife({
+    scope: worldScope, sequence: worldReads.sequence, storage: worldReads.storage, commerce: worldReads.commerce,
+  }) : null, [worldScope, worldReads, api.isTutorial]);
+  useEffect(() => { onWorldLife?.(worldSnapshot); }, [onWorldLife, worldSnapshot]);
+  useEffect(() => () => { onWorldLife?.(null); }, [onWorldLife]);
   const [snapshot, setSnapshot] = useState<LobbySnapshot | null>(null);
   const [cultureState, setCultureState] = useState<{ api: typeof api; tent: number; value: KqVillageCultureActivity | null } | null>(null);
   const culture = cultureState?.api === api && cultureState.tent === tentNumber ? cultureState.value : null;
@@ -61,19 +86,22 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       try {
         // The existing snapshot applies the game's ordinary time-based settlements.
         // This advice issues no manual payment, purchase, listing or sale command.
-        const response = await api.request("/api/arena/placard/commerce?shop=1", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]) });
+        const response = await api.request("/api/arena/placard/commerce?shop=1", { cache: "no-store", headers:ownerHeaders, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]) });
         if (!response.ok) throw new Error("Suivi indisponible");
         const data: unknown = await response.json();
         const value = { finance: getKqHubFinanceAttention(data), sales: getKqHubSalesAttention(data), loading: false };
-        if (!controller.signal.aborted) setAttentionState({ api, value });
+        if (!controller.signal.aborted) {
+          acceptWorldRead({ commerce: data as KqWorldLifeSource["commerce"] }, response.headers);
+          setAttentionState({ api, value });
+        }
       } catch {
-        if (!controller.signal.aborted) setAttentionState({ api, value: { finance: null, sales: null, loading: false } });
+        if (!controller.signal.aborted) { setAttentionState({ api, value: { finance: null, sales: null, loading: false } }); acceptWorldRead({commerce:null}); }
       }
     }, 60_000);
     attentionPolling.current = polling;
     const unsubscribe = api.subscribe(["kq:commerce-updated", "kq:treasury-updated", "kq:equipment-updated"], () => void polling.refresh());
     return () => { controller.abort(); polling(); unsubscribe(); attentionPolling.current = null; };
-  }, [api]);
+  }, [api, ownerHeaders, acceptWorldRead]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,7 +143,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     let received = 0;
     const refresh = async () => {
       try {
-        const response = await api.request("/api/arena/placard/storage", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]) });
+        const response = await api.request("/api/arena/placard/storage", { cache: "no-store", headers:ownerHeaders, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]) });
         if (!response.ok) throw new Error("Stockage indisponible");
         const data = await response.json() as KqStorageSnapshot;
         if (!Array.isArray(data.lots) || typeof data.serverNow !== "string" || !Number.isFinite(Date.parse(data.serverNow)) || data.lots.some(lot => {
@@ -128,6 +156,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
               || (capacity.overflowDeadlineAt != null && (typeof capacity.overflowDeadlineAt !== "string" || !Number.isFinite(Date.parse(capacity.overflowDeadlineAt))))));
         })) throw new Error("Résumé du stockage incomplet");
         if (controller.signal.aborted) return;
+        acceptWorldRead({storage:data}, response.headers);
         latest = data;
         received = performance.now();
         setStorage(data);
@@ -135,6 +164,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
         if (controller.signal.aborted) return;
         latest = null;
         setStorage(null);
+        acceptWorldRead({storage:null});
       } finally {
         if (!controller.signal.aborted) setStorageLoaded(true);
       }
@@ -143,7 +173,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     storagePolling.current = polling;
     const unsubscribe = api.subscribe(["kq:storage-updated", "kq:equipment-updated", "arena:progress-updated"], () => void polling.refresh());
     return () => { controller.abort(); polling(); unsubscribe(); storagePolling.current = null; };
-  }, [api]);
+  }, [api, ownerHeaders, acceptWorldRead]);
 
   const resume = getKqPlacardResume(snapshot, storage, attention, workAvailability, culture);
   const nextAction = resume.primary;
