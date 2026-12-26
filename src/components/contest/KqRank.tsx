@@ -12,7 +12,7 @@ import { isArenaRewardSeasonOpen } from "@/lib/arena-reward-presentation";
 import type { ArenaCustomerRewardPool } from "./ArenaCustomerRewards";
 import css from "./KqRank.module.css";
 
-type Props = { snapshot?: ArenaCustomerRewardPool; inline?: boolean; onDuel?: () => void; onCompetition?: () => void; className?: string };
+type Props = { shortLabel?: boolean; snapshot?: ArenaCustomerRewardPool; inline?: boolean; onDuel?: () => void; onCompetition?: () => void; className?: string };
 const number = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits: 1});
 const grams = (n?: number | null) => n != null && Number.isFinite(n) ? number(n) + " g" : "Non disponible";
 const duels = (n:number) => n + (n === 1 ? " duel humain" : " duels humains");
@@ -73,7 +73,7 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
   </section>;
 }
 
-export function KqRank({inline, onDuel, onCompetition, snapshot, className}: Props) {
+export function KqRank({inline, onDuel, onCompetition, snapshot, className, shortLabel}: Props) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -114,11 +114,11 @@ export function KqRank({inline, onDuel, onCompetition, snapshot, className}: Pro
   };
   return <>
     <button className={className ?? css.action} ref={trigger} type="button" aria-haspopup="dialog"
-      aria-expanded={mounted} aria-controls={mounted ? `${id}-dialog` : undefined} data-kq-rank-trigger data-sylvain-target="general-rank" onClick={()=>{
+      aria-label="Mon rang et mes gains" aria-expanded={mounted} aria-controls={mounted ? `${id}-dialog` : undefined} data-kq-rank-trigger data-sylvain-target="general-rank" onClick={()=>{
         if (mounted) return;
         setMounted(true);
         void refresh();
-      }}>Mon rang et mes gains</button>
+      }}>{shortLabel ? "Rang" : "Mon rang et mes gains"}</button>
     {mounted && createPortal(<dialog className={css.modal} id={`${id}-dialog`} aria-labelledby={id} ref={attachDialog} data-kq-skin="estran"
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
       onCancel={event => { event.preventDefault(); event.stopPropagation(); history.close(); }}>

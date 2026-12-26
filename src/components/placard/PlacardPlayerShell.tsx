@@ -42,6 +42,7 @@ import { KqMissionFocusProvider, KqPinnedMission } from "./KqPinnedMission";
 import { KqPersonalObjectives } from "./KqPersonalObjectives";
 import { KQ_MISSION_TRACKS, type KqMissionTrack } from "@/lib/kanab-quest-missions";
 import { KqStaffRecoveryProvider } from "./KqStaffRecoveryContext";
+import { useKqArenaDaily } from "./useKqArenaDaily";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import type { FarmGuideDestination } from "@/lib/kanab-quest-guide-navigation";
 import { KqPlayerWorkAvailabilityContext, useKqPlayerWorkAvailability } from "./KqPlayerActionTime";
@@ -225,6 +226,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (legacyCollection) return "shop";
     return isPlacardView(requestedView) ? requestedView : "hub";
   }, [legacyStaffTrim, legacyEquipmentShop, legacySocial, legacyManagement, legacyCollection, requestedView]);
+  const arenaDaily = useKqArenaDaily(draftOwnerId, view === "competition" && guideSection !== "duels" && params.get("guide") !== "loic-dice");
   const supportOpen = !isTutorial && view === "hub" && !room && params.get("support") === "1";
   const quarterReturnHref = useMemo(() => {
     const query = new URLSearchParams(activityLocation);
@@ -727,7 +729,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           />}
           </>
         ) : view === "competition" ? (
-          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} onTutorialPracticeComplete={attemptId => {
+          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} daily={arenaDaily.daily} previousResult={arenaDaily.previousResult} weekDays={arenaDaily.weekDays} onRetryDaily={arenaDaily.retry} onReturn={isTutorial ? undefined : closeWorldActivity} onTutorialPracticeComplete={attemptId => {
             if (!draftOwnerId || !attemptId) return;
             try { window.localStorage.setItem(`kq:loic:dice:proof:v1:${encodeURIComponent(draftOwnerId)}`, attemptId); } catch { /* The game result remains available. */ }
           }} initialTab={guideSection === "duels" ? "duels" : "play"} />
@@ -824,10 +826,10 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     }}>
       <a className={styles.skipLink} href="#placard-content" onClick={!panelOpen ? () => setOverviewOpen(true) : undefined}>Aller à l’activité</a>
       {guide}
-      <VillageWorld unifiedWarehouse={!isTutorial} activeNav={activeNav} locationLabel={menuLocation}
+      <VillageWorld unifiedWarehouse={!isTutorial} arenaDaily={!isTutorial && draftOwnerId ? arenaDaily.daily : undefined} activeNav={activeNav} locationLabel={menuLocation}
         onNavigate={key => { if (key !== "hub" || view !== "hub" || room) navigate(key); else if (supportOpen) closeWorldActivity(); else setOverviewOpen(false); }}
         onNavigateHref={openWorldHref} onOpenSupport={openSupport} supportOpen={supportOpen} restoreSupportView={params.get("supportReturn") === "1"}
-        competitionControl={!isTutorial && draftOwnerId ? <KqRank className={retro.sectionSign} onDuel={() => openView("arena")} onCompetition={() => openView("competition", { competitionSection: "duels" })} /> : null}
+        competitionControl={!isTutorial && draftOwnerId ? <KqRank shortLabel className={retro.sectionSign} onDuel={() => openView("arena")} onCompetition={() => openView("competition", { competitionSection: "duels" })} /> : null}
         activityOpen={panelOpen} showActivityReturn={view === "competition" || !computerReturn && (!!room || view === "hub" || !warehouseView && (returnView !== "hub" || !!fromRoom))} onOpenOverview={() => openView("hub", {}, true)} onCloseActivity={closeWorldActivity} onObjectiveHost={setObjectiveHost}>
         {content}
         {view === "hub" && !panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} onTourSnapshot={setTourSnapshot} /> : null}

@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Component, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { List, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Settings } from "lucide-react";
 import { QuarterAppearanceEditorContext, QuarterCharacterContext } from "../../contest/QuarterCharacterContext";
+import { arenaDailyLabel, type ArenaDaily } from "@/lib/kq-arena-daily";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_FARM_GUIDE_OPEN_EVENT } from "@/lib/kanab-quest-guide-navigation";
 import type { KorriganReaction } from "@/lib/kanab-quest-korrigan";
@@ -57,7 +58,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, unifiedWarehouse, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, competitionControl, children }: {
+export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, unifiedWarehouse, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, competitionControl, arenaDaily, children }: {
   onNavigateHref?: (href: string) => void;
   onNavigate?: (key: PlacardNavKey) => void;
   activeNav?: PlacardNavKey;
@@ -71,6 +72,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   supportOpen?: boolean;
   restoreSupportView?: boolean;
   competitionControl?: ReactNode;
+  arenaDaily?: ArenaDaily;
   onObjectiveHost?: (node: HTMLDivElement | null) => void;
   children?: ReactNode;
 } = {}) {
@@ -261,7 +263,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   }, [activityOpen]);
 
   const stableHud = !!(unifiedWarehouse && onObjectiveHost && onOpenOverview);
-  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-kq-skin="estran" data-village-integrated={!!navigateGame || undefined} data-village-stable-hud={stableHud || undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
+  return <div className={`${styles.root} ${retro.surface}`} data-village-prototype data-kq-skin="estran" data-village-integrated={!!navigateGame || undefined} data-village-stable-hud={stableHud || undefined} data-village-arena-hud={arenaDaily ? true : undefined} data-activity-open={activityOpen || undefined} data-village-building-open={!activityOpen && !!selectedPlace || undefined} onKeyDown={event => {
     if (event.key === "Escape" && !event.defaultPrevented && !(event.target as Element).closest("dialog")) {
       if (activityOpen) { event.stopPropagation(); onCloseActivity?.(); }
       else if (selected) { event.stopPropagation(); closeActivities(); }
@@ -270,7 +272,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
     <header ref={headerNode} className={styles.header}>
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} data-kq-palette="choices" aria-label="Commandes du quartier">
-        <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} active={activeNav} locationLabel={locationLabel} onNavigate={key => { rememberMenu(); navigate(key); }} onHighlight={highlight} onOpenWorkshop={() => { rememberMenu(); openDestination("/arene/placard?view=workshop&section=processing"); }} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
+        <KqPlacardNavigation unifiedWarehouse={unifiedWarehouse} arenaDaily={arenaDaily} active={activeNav} locationLabel={locationLabel} onNavigate={key => { rememberMenu(); navigate(key); }} onHighlight={highlight} onOpenWorkshop={() => { rememberMenu(); openDestination("/arene/placard?view=workshop&section=processing"); }} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
           stableHud ? <>
             <button type="button" className={styles.contextCommand} data-village-toolbar-return={activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : "Recentrer le Quartier"} onClick={() => activityOpen ? navigate("hub") : reset()}>
               <KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span>
@@ -282,6 +284,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
             {activityOpen ? <KqPrintedArt kind="quarter" variant="destination" /> : <KqEmblem kind="missions" />}<span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
           </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="destination" /><span>Retour au jeu</span></Link>
         } />
+        {arenaDaily && <button type="button" className={styles.contextCommand} data-village-arena-daily data-arena-daily-state={arenaDaily.kind} aria-current={activeNav === "competition" ? "page" : undefined} aria-label={`${lang==="en"?"Arena":"Arène"} · ${lang==="en"?(arenaDaily.kind==="open"?"Daily match open":arenaDaily.kind==="deposited"?"Match submitted":arenaDaily.kind==="loading"?"Checking":"Status unavailable"):arenaDailyLabel(arenaDaily)}`} onClick={event=>{if(!activityOpen)opener.current=event.currentTarget;navigate("competition");}}><KqPrintedArt kind="arena" variant="destination"/><span>Arène</span>{(arenaDaily.kind==="open"||arenaDaily.kind==="deposited")&&<span className={styles.dailyDot} data-kq-palette-badge aria-hidden="true">{arenaDaily.kind==="deposited"?"✓":"!"}</span>}</button>}
         {(stableHud || !activityOpen && !selected && !marketOpen) && competitionControl}
       </nav>
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>

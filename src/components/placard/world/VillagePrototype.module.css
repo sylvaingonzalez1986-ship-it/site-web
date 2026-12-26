@@ -438,3 +438,16 @@
     scroll-padding-block:8px;
   }
 }
+
+/* The fifth stable control remains in the same HUD, with no floating overlap. */
+.root[data-village-arena-hud] .headerActions > [data-village-arena-daily] { position:relative; }
+.dailyDot { position:absolute; inset-block-start:2px; inset-inline-end:2px; min-inline-size:16px; height:16px; display:grid;place-items:center; background:#fff4d8;color:#122f2c;border:1px solid #122f2c;border-radius:50%; font-size:12px;line-height:1; }
+@media (max-width:620px) {
+  .root[data-village-arena-hud] .headerActions { grid-template-columns:repeat(5,minmax(44px,1fr));width:100%;gap:2px; }
+  .root[data-village-arena-hud] .headerActions > button { padding-inline:2px; min-width:44px; font-size:clamp(10px,2.9vw,13px); }
+  .root[data-village-arena-hud] .headerActions > button[data-kq-rank-trigger] { font-size:clamp(10px,2.8vw,13px);line-height:1.04; }
+}
+@media (max-width:350px) {
+  .root[data-village-arena-hud] .headerActions { grid-template-columns:repeat(5,minmax(44px,1fr)); gap:1px; }
+  .root[data-village-arena-hud] .headerActions > button[data-village-arena-daily] > span:not([aria-hidden]) { white-space:nowrap; }
+}

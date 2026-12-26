@@ -1,6 +1,7 @@
 "use client";
 
-import { KqLanguageSwitch } from "@/components/placard/KqLanguage";
+import { arenaDailyLabel, type ArenaDaily } from "@/lib/kq-arena-daily";
+import { KqLanguageSwitch, useKqLanguage } from "@/components/placard/KqLanguage";
 import { KqCut, KqEmblem } from "./KqEmblem";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -49,8 +50,9 @@ const activityGroups = [
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
-export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, unifiedWarehouse = false, onOpenWorkshop, onOpenPostHarvest }: {
+export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighlight, unavailable, localNavigation = false, showLearning = true, drawerOnly = false, contextAction, keepArenaInMenu = false, unifiedWarehouse = false, onOpenWorkshop, onOpenPostHarvest, arenaDaily }: {
   active: PlacardNavKey;
+  arenaDaily?: ArenaDaily;
   locationLabel?: string;
   onNavigate: (key: PlacardNavKey) => void;
   onHighlight: (building: string | null, menuTarget?: boolean) => void;
@@ -65,6 +67,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   onOpenPostHarvest?: (room: "drying" | "storage") => void;
 }) {
   const router = useRouter();
+  const {t}=useKqLanguage();
   const drawerId = useId();
   const drawer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -123,7 +126,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
     const item = destinations[key];
     const art = destinationArt[key];
     const reason = unavailable?.[key];
-    const detail = !quick && destinationDetail[key];
+    const detail = !quick && (key === "competition" && arenaDaily ? t(arenaDailyLabel(arenaDaily)) : destinationDetail[key]);
     const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || (onOpenPostHarvest && (locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"))));
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
@@ -131,7 +134,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       onClick={() => navigate(key)} onMouseEnter={() => onHighlight(item.building, true)} onMouseLeave={() => onHighlight(null)}
       onFocus={() => onHighlight(item.building, true)} onBlur={() => onHighlight(null)}>
       {art ? <KqPrintedArt kind={art} variant={key === "arena" ? "menu" : "destination"} className={styles.navArt} /> : <KqEmblem kind={key === "competition" ? "arena" : key} className={styles.navArt} />}
-      <span className={styles.navLabel}>{quick ? item.short : item.label}{detail && <small>{detail}</small>}</span>
+      <span className={styles.navLabel}>{key === "competition" && arenaDaily && !quick ? t("Arène du jour") : quick ? item.short : item.label}{detail && <small>{detail}</small>}</span>
       {current ? <KqCut kind="tick" className={styles.navState} size={16} />
         : reason ? <KqCut kind="lock" className={styles.navState} size={14} /> : null}
     </button>;
@@ -139,10 +142,11 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
 
   const directory = (mobile = false) => <div className={styles.directoryBody}>
     <nav aria-label={mobile ? "Toutes les activités de Kanab Quest" : "Navigation de Kanab Quest"}>
+      {arenaDaily && !localNavigation && <div data-arena-daily-destination className={styles.dailyDestination} data-kq-palette="choices">{destination("competition")}</div>}
       {destination("hub")}
       {activityGroups.map(group => <div className={styles.navGroup} data-kq-palette="choices" role="group" aria-label={group.label} key={group.label}>
         <p className={styles.navGroupLabel}>{group.label}</p>
-        {group.keys.filter(key => (key !== "arena" || !localNavigation) && (!unifiedWarehouse || key !== "game")).map(key => destination(key))}
+        {group.keys.filter(key => (key !== "arena" || !localNavigation) && (!unifiedWarehouse || key !== "game") && !(arenaDaily && !localNavigation && key === "competition")).map(key => destination(key))}
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
           aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>

@@ -154,3 +154,39 @@
 
 /* En paysage court, conserver les commandes en premier sans déplacer Loïc devant elles. */
 @media (orientation:landscape) and (max-height:450px) { .matchChoices { gap:.4rem; } .matchSecondary { grid-template-columns:repeat(4,minmax(0,1fr)); } .arena .matchSecondary button, .arena .matchSecondary button.cardsButton { min-block-size:54px; grid-template-columns:minmax(0,1fr); justify-items:center; } }
+
+/* Daily appointment front door: existing materials and illustrations, no new game. */
+.dailyTabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.38rem; }
+.dailyHero { display:grid; grid-template-columns:clamp(54px,22%,100px) minmax(0,1fr); align-items:center; gap:.3rem .6rem; padding:.45rem; color:var(--kq-paper); background:var(--kq-sea); border:2px solid #d5b66c; }
+.dailyHeroArt { align-self:center; justify-self:center; }
+.dailyHeroArt .matchStamp { width:100%;height:auto;max-width:90px; }
+.dailyHeroCopy { min-width:0; }
+.arena .dailyHeroCopy h3 { margin:.12rem 0; font-size:clamp(1.2rem,4.7vw,1.65rem); line-height:1.04; }
+.arena .dailyHeroCopy p { margin:.15rem 0; font-size:.88rem;line-height:1.25; }
+.dailyKicker { color:#f6d47f;font-weight:800; }
+.dailyStatus { color:#fff4d8;font-weight:800; }
+.dailyHero > button { grid-column:1/-1; min-height:48px; color:var(--kq-ink); }
+.previousResult { display:flex;flex-wrap:wrap; gap:.3rem; align-items:center;justify-content:space-between;background:#dce7cd;padding:.35rem;color:var(--kq-ink); }
+.arena .dailyBoard { display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px; }
+@media (max-width:380px) { .arena .dailyHeroCopy p { font-size:.83rem; } .arena .matchSecondary button { min-block-size:56px; } }
+@media (orientation:landscape) and (max-height:450px) { .dailyHero {grid-template-columns:64px minmax(0,1fr) minmax(9rem,33%);gap:.35rem; } .dailyHero > button {grid-column:3;grid-row:auto;} .dailyHeroArt .matchStamp {max-width:58px;} }
+
+.weekSummary { display:flex;align-items:center;justify-content:space-between;gap:.45rem;padding:.35rem .45rem;border:1px solid #6f8881;background:#fff4d8; }
+.weekSummary > div { min-width:0;display:grid;gap:.15rem; }
+.weekSummary strong { font-size:1rem; }
+.weekSummary small { font-size:.72rem;line-height:1.12; }
+.weekSummary > button { flex:none;max-width:45%; padding-inline:.25rem;font-size:.86rem; }
+.weekBar { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;max-width:16rem;height:.45rem; }
+.weekBar span { background:#e2d5b5;border:1px solid #9a8d70; }
+.weekBar span[data-filled] { background:#07594f;border-color:#07594f; }
+
+.arena [data-kq-chapter] { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem;padding:.2rem .55rem .35rem; }
+.arena [data-kq-chapter] > div { min-width:0; }
+.arena [data-kq-chapter] button { padding-inline:.45rem;min-height:44px;white-space:nowrap; }
+.arena [data-kq-chapter] h1,.arena [data-kq-chapter] h2 { font-size:clamp(23px,6.6vw,32px); }
+@media (min-height:700px) and (orientation:portrait) {
+  .dailyHero {grid-template-columns:minmax(0,1fr);padding:.35rem;}
+  .dailyHeroArt { width:100%;height:clamp(68px,11vh,96px);display:flex;align-items:flex-end;justify-content:flex-start;padding:.25rem;background:#204740 url("/placard/ui/competition/arene-estran-v1.webp") center 55% / cover no-repeat;border-bottom:1px solid #d5b66c; }
+  .dailyHeroArt .matchStamp { width:46px;height:46px; }
+  .dailyHeroCopy {padding-inline:.25rem;}
+}

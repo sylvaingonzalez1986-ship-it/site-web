@@ -12,11 +12,11 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
   const generatedAt = new Date().toISOString();
   const directory = resolve(output, generatedAt.replace(/[:.]/g, '-'));
   await mkdir(directory, { recursive: false });
-  const errors = [], blockedRequests = [], results = [];
+  const errors = [], blockedRequests = [], results = [], arenaDailyJourney = [];
   const report = { schema: SCHEMA, kind: 'private-fixture', runner: 'chromium-puppeteer', physicalDevice: false,
     scope: 'local-real-components-fixture', revision, generatedAt, browserVersion: await browser.version(),
-    localNetworkOnly: true, realApiCalls: 0, passed: false, results, errors, blockedRequests };
-  let context, page;
+    localNetworkOnly: true, realApiCalls: 0, passed: false, results, arenaDailyJourney, errors, blockedRequests };
+  let context, page;let expectedNavigation=null, observedNavigation=null;
   const menuSelector = 'button[aria-label="Ouvrir le menu du quartier"]';
   const save = async name => {
     const path = name + '.png';
@@ -24,15 +24,17 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
     return {path, sha256:captureDigest(resolve(directory,path))};
   };
   try {
-    for (const format of FORMATS) {
+    for (const format of [...FORMATS, "320x640"]) {
       const [width,height] = format.split('x').map(Number);
       context = await browser.createBrowserContext(); page = await context.newPage();
       page.setDefaultTimeout(45000); page.setDefaultNavigationTimeout(120000);
       page.on('pageerror', e => errors.push(String(e.message)));
+      await page.evaluateOnNewDocument(()=>{try{if(location.protocol==='http:')localStorage.setItem('kanab-quest.language.v1','fr');}catch{}});
       await page.setRequestInterception(true);
       page.on('request', request => {
         const url = new URL(request.url());
         if (['data:', 'blob:'].includes(url.protocol)) return void request.continue();
+        if (request.isNavigationRequest() && url.origin===origin && expectedNavigation===url.pathname+url.search) {observedNavigation=expectedNavigation;return void request.respond({status:200,contentType:'text/html',body:'<!doctype html><title>Destination fixture</title><p>Navigation locale enregistrée</p>'});}
         if (url.origin !== origin || url.pathname.startsWith('/api/') || request.method() !== 'GET') {
           blockedRequests.push({origin:url.origin, path:url.pathname, method:request.method()});
           return void request.abort();
@@ -75,11 +77,74 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       assert.deepEqual(errors,[]); assert.deepEqual(blockedRequests,[]);
       captures.push(await save('quartier-menu-'+format));
       const contrast = await auditMenuContrast(page);
+      // Real user entry into the new daily front door, from menu then stable HUD.
+      const tap=async selector=>{const el=await page.waitForSelector(selector,{visible:true});await el.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));assert.ok(await el.evaluate(node=>{const r=node.getBoundingClientRect();return r.width>=44&&r.height>=44&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),selector+' not reachable');await el.tap();};
+      const hud='[data-village-arena-daily]';
+      const dailyMenu='dialog[open] [data-arena-daily-destination] [data-placard-nav="competition"]';
+      assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.path.endsWith('/competition-v8')&&c.query==='?action=board').length),0,'Pas de lecture lourde avant entrée Arène');
+      assert.equal(await page.$eval(dailyMenu,el=>el.closest('nav').firstElementChild.contains(el)),true);
+      await tap(dailyMenu);
+      await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]',{visible:true});
+      assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
+      await page.waitForFunction(()=>!document.querySelector('[class*=navigationFeedback]'));
+      // Test the initial guide remains available and does not obstruct the primary CTA.
+      const initialCta=await page.$eval('[data-arena-station="competition-table"]',el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,visible:r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};});
+      assert.ok(initialCta.width>=44&&initialCta.height>=44&&initialCta.visible,`CTA initial visible ${format}: ${JSON.stringify(initialCta)}`);
+      if(await page.$('[data-sylvain-guide]:not([hidden]) button[aria-label="Fermer le guide"]')){await tap('[data-sylvain-guide]:not([hidden]) button[aria-label="Fermer le guide"]');await page.waitForFunction(()=>!document.querySelector('[data-sylvain-guide]:not([hidden])'));}
+      await page.waitForSelector('[data-arena-week] [role="progressbar"]');
+      const dailyCaptures=[await save('arena-daily-open-'+format)];
+      await tap('[data-kq-competition] [data-kq-chapter] button');
+      await page.waitForFunction(()=>!document.querySelector('[data-kq-competition]'));
+      const hudGeometry=await page.$$eval('[data-village-arena-hud] > header > nav > button',nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};}));
+      assert.equal(hudGeometry.length,5);assert.ok(hudGeometry.every(item=>item.w>=44&&item.h>=44&&item.hit&&item.x>=0&&item.x+item.w<=width&&item.y>=0&&item.y+item.h<=height),JSON.stringify(hudGeometry));
+      const cameraHit=await page.$$eval('[data-village-arena-hud] [class*=cameraControls] button',nodes=>nodes.filter(el=>el.getBoundingClientRect().width>0).map(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));assert.ok(cameraHit.every(Boolean));
+      const badge=await page.$eval(hud+' [data-kq-palette-badge]',el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor,text:el.textContent}));const rgb=v=>v.match(/\d+/g).map(Number);assert.equal(badge.text,'!');assert.ok(contrastRatio(rgb(badge.fg),rgb(badge.bg))>=4.5,'Readable badge');
+      dailyCaptures.push(await save('arena-daily-hud-'+format));
+      await tap(hud);
+      await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]',{visible:true});
+      await tap('[data-kq-competition] [role="tab"]:nth-child(2)');
+      await page.waitForSelector('[data-arena-season]');assert.ok(await page.$('[data-arena-season-ranking]'));
+      await tap('[data-kq-competition] [role="tab"]:nth-child(3)');
+      await page.waitForSelector('[data-arena-cards]');assert.equal(await page.$$eval('[data-arena-cards] button',nodes=>nodes.length),2);
+      await tap('[data-kq-competition] [role="tab"]:nth-child(1)');
+      if(format==='390x844'){
+        await tap(menuSelector);await page.waitForSelector('dialog[open] [data-kq-language-switch] button[lang="en"]');
+        await page.click('dialog[open] [data-kq-language-switch] button[lang="en"]');
+        await page.waitForFunction(()=>document.querySelector('[data-kq-language="en"]')&&document.querySelector('[data-arena-daily-destination]')?.textContent.includes('Daily Arena'));
+        await page.click('dialog[open] button[class*=drawerClose]');
+        await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Play or resume'));
+        dailyCaptures.push(await save('arena-daily-en-'+format));
+        await tap('button[data-placard-menu-trigger]');await page.click('dialog[open] [data-kq-language-switch] button[lang="fr"]');await page.waitForSelector('[data-kq-language="fr"]');
+        await page.click('dialog[open] button[aria-label="Fermer le menu"]');
+      }
+      await page.evaluate(()=>window.__control.arenaMode('unavailable'));
+      await page.waitForSelector('[data-kq-competition][data-arena-daily-state="unavailable"] [data-arena-daily-retry]');
+      await page.evaluate(()=>window.__control.arenaMode('deposited'));
+      await page.waitForSelector('[data-kq-competition][data-arena-daily-state="deposited"] [data-arena-result="available"]');
+      assert.equal(await page.$eval('[data-arena-week] [role="progressbar"]',el=>el.getAttribute('aria-valuenow')),'2');
+      dailyCaptures.push(await save('arena-daily-deposited-'+format));
+      assert.deepEqual(await page.evaluate(()=>window.__calls.filter(call=>call.method!=='GET')),[]);
+      assert.deepEqual(await page.evaluate(()=>window.__unexpected),[]);
+      // Observe a real click's intended static page URL without loading the
+      // separate game or issuing any real API call; solo iframe separately tested.
+      let action='[data-arena-station="competition-table"]';
+      expectedNavigation='/kanab-quest/arene-v9/index.html?vue=duels';
+      if(format==='390x844'){action='[data-arena-daily-challenge]';expectedNavigation='/kanab-quest/arene-v9/index.html?vue=defi';}
+      if(format==='844x390'){await page.evaluate(()=>window.__control.arenaMode('open'));await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]');expectedNavigation='/kanab-quest/arene-v9/index.html';}
+      if(format==='320x640'){action='[data-arena-result="available"] button';expectedNavigation='/kanab-quest/arene-v9/index.html?vue=duels&jour=2026-12-25';}
+      observedNavigation=null;
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),tap(action)]);
+      assert.equal(observedNavigation,expectedNavigation);expectedNavigation=null;
+      arenaDailyJourney.push({format,menuEntry:true,hudGeometry,badgeContrast:contrastRatio(rgb(badge.fg),rgb(badge.bg)),initialCta,seasonCards:true,unavailable:true,deposited:true,previousResult:true,staticDestination:observedNavigation,captures:dailyCaptures});
+      // Use Back for the original fixture invariants and account state checks.
+      await page.goBack({waitUntil:'domcontentloaded'});await page.waitForSelector('[data-placard-world]');
       assert.deepEqual(await page.evaluate(()=>window.__calls.filter(call=>call.method!=='GET')),[]);
       assert.deepEqual(errors,[]); assert.deepEqual(blockedRequests,[]);
-      results.push({format,width,height,contrast,startPath:'/arene',endPath:'/arene/placard',mutations:calls.mutations,captures,
-        checks:{entry:true,'touch-navigation':true,'game-shell':true,viewport:true,menu:true,'menu-contrast':menuContrastPassed(contrast),'no-unexpected-requests':true,'no-mutations':true}});
-      assert.ok(results.at(-1).checks['menu-contrast'], JSON.stringify(contrast.filter(c=>c.ratio<4.5)));
+      const row={format,width,height,contrast,startPath:'/arene',endPath:'/arene/placard',mutations:calls.mutations,captures,
+        checks:{entry:true,'touch-navigation':true,'game-shell':true,viewport:true,menu:true,'menu-contrast':menuContrastPassed(contrast),'no-unexpected-requests':true,'no-mutations':true}};
+      if(FORMATS.includes(format))results.push(row);
+      else report.extraSmallScreen=row;
+      assert.ok(row.checks['menu-contrast'], JSON.stringify(contrast.filter(c=>c.ratio<4.5)));
       await context.close(); context=null; page=null;
     }
     assert.deepEqual(checkoutRevision(root),revision,'Le commit et l’arbre ont changé pendant le test');

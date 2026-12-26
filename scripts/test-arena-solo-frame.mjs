@@ -48,8 +48,10 @@ const p=await browser.newPage(); await p.emulate({name:"iPhone",userAgent:"Mozil
 if(process.env.ARENA_REDUCED==="1")await p.emulateMediaFeatures([{name:"prefers-reduced-motion",value:"reduce"}]);
 const errors=[];p.on("console",m=>{if(m.type()==="error")errors.push(m.text())});p.on("pageerror",e=>errors.push(String(e)));
 await p.setRequestInterception(true);p.on("request",r=>r.url().startsWith(origin)||r.url().startsWith("data:")?r.continue():r.abort());
-await p.goto(origin+"/kanab-quest/arene-v9/index.html?vue=duels",{waitUntil:"domcontentloaded"});
-await p.waitForSelector('[data-act="solo120"]',{timeout:15000}); await p.click('[data-act="solo120"]');
+const direct=process.env.ARENA_DIRECT==="1";
+await p.goto(origin+"/kanab-quest/arene-v9/index.html?vue="+(direct?"defi":"duels"),{waitUntil:"domcontentloaded"});
+if(!direct){await p.waitForSelector('[data-act="solo120"]',{timeout:15000}); await p.click('[data-act="solo120"]');}
+else await p.waitForSelector("#solo120",{timeout:15000});
 await new Promise(r=>setTimeout(r,1500));const child=p.frames().find(f=>f.parentFrame());const result=child?await child.evaluate(()=>({url:location.href,text:document.body?.innerText?.slice(0,1000),buttons:[...document.querySelectorAll("button")].filter(b=>!b.disabled).length})):null;
 console.log(JSON.stringify({xfo,result,errors,posts}));if(process.env.ARENA_OUT)await p.screenshot({path:path.join(process.env.ARENA_OUT,"defis-"+xfo+"-"+(process.env.ARENA_WIDTH??390)+(day==="2026-12-25"?"":"-"+day)+".png")});
 if(xfo==="DENY"){assert.equal(result?.buttons,0);assert(errors.some(e=>e.includes("X-Frame-Options")))}

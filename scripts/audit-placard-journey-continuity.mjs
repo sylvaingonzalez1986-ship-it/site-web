@@ -61,6 +61,7 @@ const supportVivaTransaction = '22222222-2222-4222-8222-222222222222';
 const entry = `
 import React from'react';import{createRoot}from'react-dom/client';import'/src/app/globals.css';
 import{PlacardPlayerShell}from'/src/components/placard/PlacardPlayerShell';
+import{KqLanguageScope}from'/src/components/placard/KqLanguage';
 import{SupportPaymentReturn}from'/src/components/placard/SupportPaymentReturn';
 import{KqFinancialSupport}from'/src/components/placard/KqFinancialSupport';
 import{AdminSupportPanel}from'/src/components/admin/AdminSupportPanel';
@@ -294,7 +295,7 @@ if(${trimJourneyOnly}){
 const storageSnapshot=()=>({...baseStorage,...(scenario.startsWith('resume-care-return')?{serverNow:new Date(production.clock).toISOString()}:{}),...(${trimJourneyOnly}?{serverNow:staffRaw.serverNow}:{}),lots:storageScenario?lots.map(lot=>${trimJourneyOnly}?{...lot,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}:lot):[]});
 const journeyFlowers=()=>lots.map(lot=>({id:lot.flowerId,runId:lot.flowerId,varietyCode:'HH2026-001',varietyName:lot.varietyName,quality:12,traits:[],combos:[],stats:{appearance:65,aroma:70,vigor:62,mastery:66,regularity:68,cannabinoids:71},rulesVersion:2,status:lot.flowerStatus,createdAt:lot.projection.harvestedAt,queuedAt:lot.flowerStatus==='queued'?staffNow:null,lockedAt:lot.flowerStatus==='locked'?staffNow:null,burnedAt:null,storage:lot.projection,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}));
 let storageMode='known',collectionMode='known',heritageMode='known',staffMode='known',storageDelay=0,allowPlay=false,actionMode='known',careMode=new URLSearchParams(location.search).get('careMode')??'known',careMutationMode='known';
-const deferred=[];window.__calls=[];window.__unexpected=[];
+const deferred=[];window.__calls=[];window.__unexpected=[];window.__arenaPulseMode='open';
 const cultureWorkSteps=new Set();
 const cultureWorkReceipts=new Map();
 const pendingWorkQuotes=[];let nextWorkQuoteMode='known';
@@ -327,8 +328,18 @@ const projectSoloSession=payload=>{
 };
 const request=async(input,init={})=>{
  const url=new URL(typeof input==='string'?input:input.url,location.origin),path=url.pathname,method=init.method??'GET',body=init.body?JSON.parse(init.body):null;
- window.__calls.push({path,method,body,...(${cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
+ window.__calls.push({path,method,body,...(${releaseEntry || cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
  if(${releaseEntry}&&url.origin!==location.origin){window.__unexpected.push({path,method,status:403});return response({error:'Cible externe interdite dans la recette.'},403);}
+ if(method==='GET'&&path==='/api/arena/placard/competition-v8'){
+  const owner=new Headers(init.headers).get('X-Kq-Objective-Owner');
+  const headers={'X-Kq-Objective-Owner':'journey-local-fixture'};
+  if(owner!=='journey-local-fixture')return Response.json({error:'Compte changé'},{status:409,headers});
+  if(url.searchParams.get('action')==='pulse'){
+   if(window.__arenaPulseMode==='unavailable')return response({error:'État indisponible'},503);
+   return Response.json({day:'2026-12-26',now:Date.parse('2026-12-26T14:00:00Z'),total:window.__arenaPulseMode==='deposited'?3:null},{headers});
+  }
+  if(url.searchParams.get('action')==='board')return Response.json({day:'2026-12-26',liveDay:'2026-12-26',me:{id:5},history:window.__arenaPulseMode==='deposited'?[{day:'2026-12-25'},{day:'2026-12-23'}]:[]},{headers});
+ }
  if(${releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce')return response(getKqOperationsCommerce(createKqOperationsLesson('market')));
  if(method==='GET'&&path==='/api/arena/tutorial')return response({userId:'journey-local-fixture',chanvrier:null});
  if(${financialSupportOnly}&&method==='GET'&&path==='/api/arena/placard/equipment')return response({activeRun:true,cashCents:125000,readyLotCount:3,availableFlowerCount:2,curingFlowerCount:1,ownedCodes:[]});
@@ -602,7 +613,7 @@ const request=async(input,init={})=>{
 const originalFetch=window.fetch.bind(window);window.fetch=(input,init)=>new URL(typeof input==='string'?input:input.url,location.origin).pathname.startsWith('/api/')?request(input,init):originalFetch(input,init);
 const api=createKqTutorialApi(request,{nativeWarehouse:true});api.isTutorial=false;
 window.__fixture=()=>structuredClone({scenario,initial,production,lots,storageMode,collectionMode,heritageMode,staffRaw,...(${trimJourneyOnly}?{flowers:journeyFlowers(),storage:storageSnapshot(),trimEvidenceMode}:{}),...(${cultureRelayOnly}?{workReceipts:[...cultureWorkReceipts.values()],pendingWorkQuotes:pendingWorkQuotes.length}:{})});
-window.__control={allowPlay:value=>allowPlay=value,storageLot:(id,patch)=>Object.assign(lots.find(lot=>lot.flowerId===id).projection,patch),storage:mode=>storageMode=mode,storageDelay:value=>storageDelay=value,collection:mode=>collectionMode=mode,heritage:mode=>heritageMode=mode,staff:mode=>staffMode=mode,removeCopies:code=>{production.supportInventory[code]=0},launch:()=>act({type:'launch'}),resolve:()=>{storageDelay=0;collectionMode='known';if(staffMode==='pending')staffMode='known';deferred.splice(0).forEach(done=>done())},notify:name=>api.notify(name)};
+window.__control={arenaMode:mode=>{window.__arenaPulseMode=mode;api.notify("arena:progress-updated");},allowPlay:value=>allowPlay=value,storageLot:(id,patch)=>Object.assign(lots.find(lot=>lot.flowerId===id).projection,patch),storage:mode=>storageMode=mode,storageDelay:value=>storageDelay=value,collection:mode=>collectionMode=mode,heritage:mode=>heritageMode=mode,staff:mode=>staffMode=mode,removeCopies:code=>{production.supportInventory[code]=0},launch:()=>act({type:'launch'}),resolve:()=>{storageDelay=0;collectionMode='known';if(staffMode==='pending')staffMode='known';deferred.splice(0).forEach(done=>done())},notify:name=>api.notify(name)};
 window.__control.workHours=remaining=>{const day=projectKqStaffSnapshot(staffRaw).calendar.day;staffRaw.state.playerWorkDays[String(day)]={usedHours:12-remaining};api.notify('kq:staff-updated')};
 window.__control.employeeWorkHours=remaining=>{const task=staffRaw.state.tasks.find(task=>task.id==='relay-culture-task');task.cultureUsedHours=task.hours-remaining;api.notify('kq:staff-updated')};
 window.__control.workQuoteMode=mode=>nextWorkQuoteMode=mode;
@@ -637,7 +648,7 @@ if(${trimJourneyOnly}){
 }
 if(${financialSupportOnly})api.isTutorial=scenario==='financial-support-tutorial';
 const fixtureRoot=createRoot(document.getElementById('root'));
-const renderFixture=ownerId=>fixtureRoot.render(<KqTutorialApiProvider api={api}>{!${financialSupportOnly}&&<aside className="fixture-tools"><strong>Démo locale · retrouver sa préparation et sa récolte</strong><p>Choix, plan et lots fictifs en mémoire. Aucun compte réel.</p><label>Parcours <select value={scenario} onChange={event=>location.href='/?scenario='+event.target.value}>{['preparation','storage','storage-overflow'].map(value=><option key={value}>{value}</option>)}</select></label></aside>}<PlacardPlayerShell draftOwnerId={ownerId} initialGuideOpen={scenario==='financial-support-tutorial'}/></KqTutorialApiProvider>);
+const renderFixture=ownerId=>fixtureRoot.render(<KqTutorialApiProvider api={api}>{!${financialSupportOnly}&&<aside className="fixture-tools"><strong>Démo locale · retrouver sa préparation et sa récolte</strong><p>Choix, plan et lots fictifs en mémoire. Aucun compte réel.</p><label>Parcours <select value={scenario} onChange={event=>location.href='/?scenario='+event.target.value}>{['preparation','storage','storage-overflow'].map(value=><option key={value}>{value}</option>)}</select></label></aside>}{${releaseEntry}?<KqLanguageScope><PlacardPlayerShell draftOwnerId={ownerId} initialGuideOpen={scenario==='financial-support-tutorial'}/></KqLanguageScope>:<PlacardPlayerShell draftOwnerId={ownerId} initialGuideOpen={scenario==='financial-support-tutorial'}/>}</KqTutorialApiProvider>);
 window.__control.owner=renderFixture;
 const returnQuery=new URLSearchParams(location.search);
 if(location.pathname==='/soutenir/retour')fixtureRoot.render(<main style={{maxWidth:800,margin:'auto',padding:12}}><SupportPaymentReturn transactionId={returnQuery.get('t')??undefined} supportId={returnQuery.get('support')??undefined} orderCode={returnQuery.get('s')??undefined}/></main>);

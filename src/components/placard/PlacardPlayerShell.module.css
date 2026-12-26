@@ -467,3 +467,15 @@
   .navDrawer .navDestination { min-height: var(--kq-touch-min,44px); overflow-wrap: anywhere; }
   .navDrawer .drawerHeader h2 { overflow-wrap: anywhere; }
 }
+
+.dailyDestination { margin-block-end:.4rem; }
+.dailyDestination > button { width:100%; }
+@media (orientation:landscape) and (max-height:530px) and (min-width:621px) {
+  .navDrawer .dailyDestination { grid-column:1; }
+  .navDrawer .directoryBody:has(.dailyDestination) { grid-template-rows:auto auto auto 1fr; }
+  .navDrawer .directoryBody:has(.dailyDestination) nav > .navDestination { grid-row:2; }
+  .navDrawer .directoryBody:has(.dailyDestination) .navGroup:nth-of-type(2) { grid-area:1 / 2 / 5 / 3; }
+  .navDrawer .directoryBody:has(.dailyDestination) .navGroup:nth-of-type(3) { grid-area:1 / 3 / 5 / 4; }
+  .navDrawer .directoryBody:has(.dailyDestination) .navGroup:nth-of-type(4) { grid-area:3 / 1 / 4 / 2; }
+  .navDrawer .directoryBody:has(.dailyDestination) .learningEntry { grid-area:4 / 1 / 5 / 2; }
+}
