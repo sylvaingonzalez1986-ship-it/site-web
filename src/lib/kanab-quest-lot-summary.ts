@@ -3,6 +3,7 @@ import type { KqHarvestRow } from "./kanab-quest-harvests";
 import { getKqHarvestStep } from "./kanab-quest-harvests";
 import { getKqCommerceStockQuality, type KqCommerceRawLot, type KqCommerceStock } from "./kanab-quest-commerce";
 import { KQ_MARKET_ROUTES } from "./kanab-quest-market";
+import { readKqIndividualJuryReceipt } from "./kanab-quest-storage";
 import type { KqStorageProjection } from "./kanab-quest-storage";
 import type { KqFlowerTrim } from "./kanab-quest-flower-trim";
 import { getKqTrimPresentation } from "./kanab-quest-jury-readiness";
@@ -33,7 +34,7 @@ const score = (value: unknown): number | null => { const valid = amount(value); 
 const date = (value: unknown): string | null => typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : null;
 const grams = (units: unknown) => { const value = amount(units); return value === null ? null : value / 10; };
 
-function summary(input: { flowerId: string; name: string; status: string; storage?: KqStorageProjection; trim?: KqFlowerTrim; createdAt?: string; quantity?: KqLotSummary["quantity"] }): KqLotSummary {
+function summary(input: { flowerId: string; name: string; status: string; storage?: KqStorageProjection; trim?: KqFlowerTrim; createdAt?: string; quantity?: KqLotSummary["quantity"]; individualJuryAvailable?: boolean }): KqLotSummary {
   const { storage, status } = input;
   const judged = status === "burned";
   const beforeJury = status === "available" || status === "queued" || status === "locked";
@@ -55,7 +56,7 @@ function summary(input: { flowerId: string; name: string; status: string; storag
   else if (storage?.stage === "curing") { state = "Affinage en cours"; next = judged ? "Le grossiste peut proposer une reprise avant la fin, selon son quota." : beforeJury ? `L’affinage avance hors connexion. ${trim.status === "ready" ? "Trim validé ; le jury attend la fin de l’affinage." : trim.description}` : "L’affinage avance hors connexion. Le passage au jury reste à vérifier."; }
   else if (ready && status === "available") {
     state = trim.status === "ready" ? "Prêt pour le jury" : trim.label;
-    next = trim.status === "ready" ? "Affinage terminé et trim validé. Présente la Fleur d’Arène au jury ; ton stock récolté sera conservé." : `Affinage terminé. ${trim.description}`;
+    next = trim.status === "ready" ? input.individualJuryAvailable ? "Affinage terminé et trim validé. Obtiens la note de vente au jury individuel, sans duel ; ton stock et ta Fleur d’Arène seront conservés." : "Affinage terminé et trim validé. Présente la Fleur d’Arène au jury ; ton stock récolté sera conservé." : `Affinage terminé. ${trim.description}`;
   }
   else if (judged) {
     state = ready && quantity.grams !== null && quantity.grams > 0 && exposedGrams === 0 ? "Prêt à vendre" : "Après le jury";
@@ -86,7 +87,10 @@ export function getKqLotSummary(source: KqLotSummarySource): KqLotSummary {
   }
   if (source.kind === "storage") {
     const { lot } = source;
-    return summary({ flowerId: lot.flowerId, name: lot.varietyName, status: lot.individualJury ? "burned" : lot.flowerStatus, storage: lot.projection, trim: lot.trim });
+    const jury=readKqIndividualJuryReceipt(lot.individualJury);
+    const result=summary({ flowerId: lot.flowerId, name: lot.varietyName, status: jury ? "burned" : lot.flowerStatus, storage: lot.projection, trim: lot.trim, individualJuryAvailable: true });
+    if(jury)result.juryScore=jury.scoreTenths/10;
+    return result;
   }
   if (source.kind === "raw") {
     const { lot } = source;

@@ -5,6 +5,7 @@ import { KqEmblem } from "./KqEmblem";
 import { KqHempPrint } from "./KqHempPrint";
 import Image from "next/image";
 import styles from "./KqPrintedArt.module.css";
+import { KQ_HARVEST_LOT_ART, KQ_HARVEST_COMMERCE_ART } from "./KqPostHarvestArtwork";
 
 export type KqPrintedArtKind = "school" | "quarter" | "culture" | "harvest" | "warehouse" | "commerce" | "social" | "accounts" | "staff" | "collection" | "missions" | "card-shop" | "buddies-pack" | "buddies-cards" | "album-rewards" | "achievements" | "mailbox"
   | "help-team" | "help-plan" | "help-time" | "help-culture" | "help-workshop" | "help-travel" | "help-social" | "help-accounts" | "help-training" | "help-rest" | "help-care" | "help-quality" | "producer-support" | "culture-desk" | "mission-levels" | "mission-rewards" | "staff-production" | "school-library"
@@ -49,9 +50,10 @@ export function KqPrintedArt({ kind, className = "", sizes = "(max-width: 600px)
   variant?: "menu" | "destination";
 }) {
   const estran = useContext(EstranArt);
+  const harvestArt = kind === "harvest" ? KQ_HARVEST_LOT_ART : kind === "commerce" ? KQ_HARVEST_COMMERCE_ART : undefined;
   if (kind === "field-guide" || kind === "newspaper" || (variant === "destination" && destinationIllustrations.has(kind))) {
     return <span className={`${styles.art} ${styles.menuArt} ${className}`} aria-hidden="true">
-      <Image src={`/placard/ui/navigation/${kind}-v2.webp`} alt="" width={112} height={112} unoptimized />
+      <Image src={harvestArt ?? `/placard/ui/navigation/${kind}-v2.webp`} alt="" width={112} height={112} unoptimized />
     </span>;
   }
   if (estran && (kind === "culture-desk" || kind === "school-library" || kind === "staff-production")) {
@@ -65,7 +67,7 @@ export function KqPrintedArt({ kind, className = "", sizes = "(max-width: 600px)
   }
   if (kind === "arena" || kind === "menu" || kind === "game-summary" || (variant === "menu" && menuDestinations.has(kind))) {
     return <span className={`${styles.art} ${styles.menuArt} ${className}`} aria-hidden="true">
-      <Image src={kind === "help-workshop" ? "/placard/ui/help-workshop-v1.webp" : `/placard/ui/navigation/${kind}-v1.webp`} alt="" width={112} height={112} unoptimized />
+      <Image src={harvestArt ?? (kind === "help-workshop" ? "/placard/ui/help-workshop-v1.webp" : `/placard/ui/navigation/${kind}-v1.webp`)} alt="" width={112} height={112} unoptimized />
     </span>;
   }
   if (kind === "school-library") return <span className={`${styles.art} ${className}`} aria-hidden="true">
@@ -83,6 +85,6 @@ export function KqPrintedArt({ kind, className = "", sizes = "(max-width: 600px)
   const height = kind.startsWith("culture-tab-") ? 256 : 512;
   const width = kind === "culture-desk" || kind === "staff-production" ? 1536 : kind === "mission-levels" ? 768 : height;
   return <span className={`${styles.art} ${className}`} aria-hidden="true">
-    <Image src={`/placard/ui/${kind}-${kind === "school" ? "v4" : kind === "culture" || kind === "culture-desk" || kind === "mission-rewards" ? "v2" : "v1"}.webp`} alt="" width={width} height={height} sizes={sizes} />
+    <Image src={harvestArt ?? `/placard/ui/${kind}-${kind === "school" ? "v4" : kind === "culture" || kind === "culture-desk" || kind === "mission-rewards" ? "v2" : "v1"}.webp`} alt="" width={width} height={height} sizes={sizes} />
   </span>;
 }

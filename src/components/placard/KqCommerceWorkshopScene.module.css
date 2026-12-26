@@ -19,3 +19,12 @@
 @keyframes waitHand { to { transform: rotate(360deg); } }
 @media (max-width: 420px) { .scene { grid-template-columns: 64px minmax(0, 1fr); gap: 8px 10px; } .art, .art > img { height: 64px; } }
 @media (prefers-reduced-motion: reduce) { .scene[data-phase="pending"] .clockHand { animation: none; } }
+
+.worklight{position:absolute;inset:auto 10% 1px;height:7px;background:radial-gradient(ellipse,#ffe199b0,transparent 71%);opacity:0;pointer-events:none}
+.scene[data-working-prop] .worklight{opacity:.85}
+.scene[data-working-prop] .art > img{transform-origin:50% 90%;animation:work-prop 1.8s ease-in-out infinite paused}
+.scene[data-working-prop] .worklight{animation:work-light 1.8s ease-in-out infinite paused}
+.scene[data-working-prop][data-motion-enabled] :is(.art>img,.worklight){animation-play-state:running}
+@keyframes work-prop{0%,52%,100%{transform:none}60%{transform:translateY(-1px) scale(1.015,.985)}70%{transform:translateY(1px) scale(.99,1.01)}}
+@keyframes work-light{0%,52%,100%{opacity:.35}60%,70%{opacity:.95}}
+@media(prefers-reduced-motion:reduce){.scene[data-working-prop] :is(.art>img,.worklight){animation:none!important}}

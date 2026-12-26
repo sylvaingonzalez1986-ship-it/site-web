@@ -12,6 +12,7 @@ import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqHarvestStorage } from "./KqHarvestStorage";
 import { getKqDryingBalance } from "@/lib/kq-postharvest-balance";
 import { KqLotSummary } from "./KqLotSummary";
+import { postHarvestStage } from "./KqPostHarvestRibbon";
 import { KqAllocationBar } from "./KqVisuals";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { KqHelpDashboard, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
@@ -121,7 +122,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
       const balance = getKqDryingBalance(queuedLot, Date.parse(storage.serverNow), storage.capacity.freeUnits);
       return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={<Sprout size={24} />}
       journey={{
-        state: balance.label,
+        state: balance.label, stage: "drying",
         notice: <p data-harvest-next-step><strong>{balance.quantity}</strong> · {balance.detail}</p>,
         primary: onOpenDrying ? <div className={styles.actions}><button type="button" className={styles.primary} onClick={() => onOpenDrying(row.id)}>Voir le lot au Séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : undefined,
       }} />;
@@ -139,7 +140,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
     }
     return <KqLotSummary source={{ kind: "harvest", row }} selected={row.id === targetFlowerId} artwork={row.lot ? <PackageCheck size={24} /> : <Sprout size={24} />}
       journey={{
-        state,
+        state, stage: postHarvestStage(row.state),
         notice: reason || deadline ? <div className={styles.journeyCue} data-harvest-next-step>
           {reason && <p>{reason}</p>}
           {deadline && <p>{deadline.label} : <time dateTime={deadline.value}>{parisDate.format(Date.parse(deadline.value))}</time></p>}

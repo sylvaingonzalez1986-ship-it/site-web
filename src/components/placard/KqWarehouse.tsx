@@ -59,6 +59,8 @@ import { KqWarehouseCellMenu } from "./KqWarehouseCellMenu";
 import type { KqContextAction, KqContextSelection } from "./KqContextArc";
 import { KqWorkshopTrimDesk } from "./KqWorkshopTrimDesk";
 import { KqDryingBalance } from "./KqDryingBalance";
+import { postHarvestReference } from "@/lib/kq-postharvest-passport";
+import { KqPostHarvestActionScene } from "./KqPostHarvestActionScene";
 import { findKqDryingTransferReceipt } from "@/lib/kq-postharvest-balance";
 import { readKqDryingTransferIntent, writeKqDryingTransferIntent, type KqDryingTransferIntent } from "@/lib/kq-drying-transfer-intent";
 import { getKqDryerAppliance, getKqDryerAppliances, normalizeKqDryerSwitches } from "@/lib/kq-dryer-appliances";
@@ -111,6 +113,7 @@ import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import { isKqProductionReservation, type KqProductionReservation } from "@/lib/kanab-quest-production-reservation";
 import styles from "./KqWarehouse.module.css";
 import board from "./KqWarehousePilotage.module.css";
+import postHarvestStyles from "./KqWarehousePostHarvest.module.css";
 
 type Room = "culture" | "drying" | "processing" | "storage";
 import type { KqPostHarvestService } from "@/lib/kq-postharvest-service";
@@ -2724,8 +2727,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             : "Transfert non confirmé. Actualise le suivi du lot."}
     </p>}
     {storageError && <p role="status">Liste des transferts indisponible pour le moment.</p>}
-    {transferReceipt && <div>
-      <p role="status" tabIndex={-1} data-drying-transfer-confirmed data-guide-flower-id={transferReceipt.flowerId}><strong>{mass(transferReceipt.units / 10)} au Stockage.</strong> Affinage commencé.</p>
+    {transferReceipt && <div className={postHarvestStyles.transferReceipt} data-postharvest-transfer-receipt>
+      <KqPostHarvestActionScene key={transferIdentity ?? undefined} action="transfer" phase={confirmedTransfer ? "confirmed" : "recovered"} label="Lot transféré" />
+      <p role="status" tabIndex={-1} data-drying-transfer-confirmed data-guide-flower-id={transferReceipt.flowerId} data-passport-lot={transferReceipt.flowerId}><span><small>Lot {postHarvestReference(transferReceipt.flowerId)}</small><br/><strong>{mass(transferReceipt.units / 10)} au Stockage.</strong><br />Affinage commencé.</span></p>
       {onOpenPostHarvest && <button type="button" className={board.control} data-drying-see-received={transferReceipt.flowerId} data-sylvain-target="drying-receipt" onClick={() => {
         if (ownTransferHint?.flowerId === transferReceipt.flowerId) saveTransferHint(null);
         onOpenPostHarvest("storage", transferReceipt.flowerId);

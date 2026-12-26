@@ -17,6 +17,10 @@ import { getKqStoragePlacementAvailability } from "@/lib/kanab-quest-storage-pla
 import { KqProgressMeter } from "./KqVisuals";
 import { KqStoragePlacement } from "./KqStoragePlacement";
 import { KqLotSummary } from "./KqLotSummary";
+import { KqIndividualJuryScene, KqJuryPreparation } from "./KqIndividualJuryScene";
+import { readKqIndividualJuryReceipt } from "@/lib/kanab-quest-storage";
+import { readLotPreparation } from "@/lib/kq-postharvest-passport";
+import { postHarvestStage } from "./KqPostHarvestRibbon";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import styles from "./KqWarehouseHarvests.module.css";
 
@@ -31,6 +35,7 @@ const dateLabel = (value: string) => Number.isFinite(Date.parse(value))
 
 type Props = {
   storage: KqStorageSnapshot | null;
+  freshJury?:{flowerId:string;judgedAt:string}|null;
   stockGrams?: number | null;
   storageReservedGrams?: number | null;
   storageCapacityGrams?: number | null;
@@ -56,13 +61,14 @@ type Props = {
   showCapacityDetails?: boolean;
 };
 
-export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams, storageCapacityGrams, initialFlowerId, runByFlowerId, focusRequest = 0, onReturnToStorageCell, lotLocations, onLocateStorageCell, disabled = false, error, onRetry, onOpenWorkshop, onOpenArena, onIndividualJury, juryReturnView = "harvests", onSellOverflow, onPlace, onProtectOverflow, onOpenHarvests, warehouseHref, showOverviewLink = true, showCapacityDetails = true }: Props) {
+export function KqWarehouseHarvests({ freshJury, storage, stockGrams, storageReservedGrams, storageCapacityGrams, initialFlowerId, runByFlowerId, focusRequest = 0, onReturnToStorageCell, lotLocations, onLocateStorageCell, disabled = false, error, onRetry, onOpenWorkshop, onOpenArena, onIndividualJury, juryReturnView = "harvests", onSellOverflow, onPlace, onProtectOverflow, onOpenHarvests, warehouseHref, showOverviewLink = true, showCapacityDetails = true }: Props) {
   const api = useKqTutorialApi();
   const [juryOffer,setJuryOffer]=useState<string|null>(null);
   const section = useRef<HTMLElement>(null);
   const selectionNotice = useRef<HTMLDivElement>(null);
   const requestedFlower = useRef({ id: initialFlowerId, request: focusRequest });
   const focusedFlower = useRef<string | null>(null);
+  const focusedVerdict = useRef<string | null>(null);
   // Container reservations and global stock are different quantities. Neither
   // substitutes for a lot's remaining stock when that information is missing.
   const capacity = storage ? storage.capacity.totalUnits / 10 : storageCapacityGrams;
@@ -98,6 +104,20 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
     return () => cancelAnimationFrame(frame);
   }, [initialFlowerId, focusRequest, selection, storage]);
 
+  useEffect(() => {
+    if(!freshJury)return;
+    const key=`${freshJury.flowerId}:${freshJury.judgedAt}`;
+    if(focusedVerdict.current===key)return;
+    const frame=requestAnimationFrame(()=>{
+      const target=Array.from(section.current?.querySelectorAll<HTMLElement>("[data-individual-jury-receipt]")??[]).find(n=>n.dataset.individualJuryReceipt===freshJury.flowerId);
+      if(!target)return;
+      focusedVerdict.current=key;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"center",behavior:"instant"});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[freshJury,storage]);
+
   function retrySelection() {
     // An explicit retry may move back to the requested lot; routine polling
     // must never take focus away from a quantity, button or equipment choice.
@@ -128,11 +148,13 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
     <div className={styles.lots}>
       {lots.map(lot => {
         const { projection } = lot;
+        const juryReceipt=readKqIndividualJuryReceipt(lot.individualJury);
+        const juryPreparation=readLotPreparation(lot,storage?.serverNow);
         const ready = projection.stage === "ready";
-        const beforeJury = !lot.individualJury && isKqHarvestBeforeJury(lot);
-        const step = getKqHarvestStep(lot.individualJury?"burned":lot.flowerStatus, projection, lot.trim);
+        const beforeJury = !juryReceipt && isKqHarvestBeforeJury(lot);
+        const step = getKqHarvestStep(juryReceipt?"burned":lot.flowerStatus, projection, lot.trim);
         const trim = getKqTrimPresentation(lot.trim);
-        const needsTrim = !lot.individualJury && lot.flowerStatus === "available" && trim.status !== "ready";
+        const needsTrim = !juryReceipt && lot.flowerStatus === "available" && trim.status !== "ready";
         const inDuel = step === "duel" || step === "queued";
         const juryLabel = inDuel ? "Suivre le duel" : "Présenter au jury";
         const juryHref = `/arene/placard?view=arena&flower=${encodeURIComponent(lot.flowerId)}&from=${juryReturnView}&fromSection=storage&fromFlower=${encodeURIComponent(lot.flowerId)}`;
@@ -150,6 +172,24 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
 
         const lotReference = lotIdentities.get(lot.flowerId)?.reference;
         const selected = selection === "selected" && lot.flowerId === initialFlowerId;
+        const lotActions = <div className={styles.lotAction}>
+              {needsTrim && <>
+                {!api.isTutorial && <Link className={canChooseContainer ? styles.protect : styles.action} data-open-trim={lot.flowerId} href={getKqTrimHref(lot.flowerId, juryReturnView, "storage")} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }}><Scissors size={16} aria-hidden="true" />{trim.buttonLabel}<ArrowRight size={16} aria-hidden="true" /></Link>}
+                {trim.status === "unknown" && onRetry && <button type="button" className={styles.protect} data-refresh-trim={lot.flowerId} disabled={disabled} onClick={onRetry}><RefreshCw size={16} aria-hidden="true" />Actualiser</button>}
+              </>}
+              {step === "storage" ? onRetry ? <button type="button" className={styles.action} disabled={actionsDisabled} onClick={onRetry}>Vérifier le lot <RefreshCw size={16} aria-hidden="true" /></button> : <span>État du lot à vérifier</span> : beforeJury ? step === "jury" || inDuel ? <>
+                {!inDuel&&onIndividualJury&&!api.isTutorial ? <>
+                  {surplus>0 ? <p>Range tout le lot avant le jury individuel.</p> : juryOffer===lot.flowerId ? <>
+                    <KqIndividualJuryScene flowerId={lot.flowerId} />
+                    <button type="button" className={styles.protect} disabled={disabled} onClick={()=>setJuryOffer(null)}>Annuler</button>
+                    <button type="button" className={styles.action} data-confirm-individual-jury={lot.flowerId} disabled={actionsDisabled || !juryPreparation.eligible} onClick={async()=>{if(await onIndividualJury(lot.flowerId))setJuryOffer(null);}}>Calculer la note</button>
+                  </> : <button type="button" className={styles.action} data-open-individual-jury={lot.flowerId} data-sylvain-target="individual-jury" disabled={actionsDisabled || !juryPreparation.eligible} onClick={()=>setJuryOffer(lot.flowerId)}>Obtenir la note de vente <ArrowRight size={16} aria-hidden="true"/></button>}
+                </> : onOpenArena ? <button type="button" className={styles.action} data-open-jury={lot.flowerId} disabled={actionsDisabled} onClick={() => onOpenArena(lot.flowerId)}><Swords size={16} aria-hidden="true" />{juryLabel}<ArrowRight size={16} aria-hidden="true" /></button>
+                  : <Link className={styles.action} data-open-jury={lot.flowerId} href={juryHref} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }}><Swords size={16} aria-hidden="true" />{juryLabel}<ArrowRight size={16} aria-hidden="true" /></Link>}
+              </> : null : surplus > 0 ? null : <>
+                <button type="button" className={styles.action} data-open-workshop={lot.flowerId} data-open-commerce={lot.flowerId} disabled={actionsDisabled} onClick={() => onOpenWorkshop(lot.flowerId, step === "empty" ? "dashboard" : "sales")}><ShoppingBag size={16} aria-hidden="true" />{step === "empty" ? "Voir mon stock en vente" : ready ? "Préparer la vente" : "Voir l’offre grossiste"}<ArrowRight size={16} aria-hidden="true" /></button>
+              </>}
+            </div>;
         return <article key={lot.flowerId} className={styles.lot} data-conservation-lot={lot.flowerId} data-ready={ready && lotCapacity?.overflowUnits === 0}
           data-guide-flower-id={lot.flowerId} data-loic-lot-run={runByFlowerId?.[lot.flowerId]} data-loic-lot-zone={lot.origin?.zoneId} data-guide-storage-step={step} data-guide-storage-surplus={surplus > 0 || undefined}
           data-guide-curing-ready={ready || undefined}
@@ -167,7 +207,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
                 </button>)}
               </div>}
             <KqLotSummary source={{ kind: "storage", lot }} level={4} selected={selected} lotReference={lotReference} artwork={artwork ? <Image src={artwork.src} alt="" width={64} height={64} sizes="48px" /> : <Package size={30} />}
-              primaryAction={storage && onPlace && canChooseContainer ? <KqStoragePlacement storageError={error} snapshot={storage} flowerId={lot.flowerId} disabled={actionsDisabled} onPlace={onPlace} onRetry={onRetry} /> : null}>
+              postHarvest={{ stage: postHarvestStage(surplus > 0 ? "overflow" : step), state: step==="jury" && surplus===0 && onIndividualJury && !api.isTutorial && !juryPreparation.eligible ? "Protection à confirmer" : undefined, preparation: beforeJury && lot.flowerStatus==="available" && onIndividualJury && !api.isTutorial ? <KqJuryPreparation lot={lot} serverNow={storage?.serverNow}/> : undefined, result: juryReceipt ? <div data-individual-jury-receipt={lot.flowerId} role="status" tabIndex={-1}><KqIndividualJuryScene flowerId={lot.flowerId} receipt={juryReceipt} animate={freshJury?.flowerId===lot.flowerId && freshJury.judgedAt===juryReceipt.judgedAt}/></div> : undefined, action: lotActions, containerFirst: surplus > 0 || step !== "ready", container: storage && onPlace && canChooseContainer ? <KqStoragePlacement storageError={error} snapshot={storage} flowerId={lot.flowerId} disabled={actionsDisabled} onPlace={onPlace} onRetry={onRetry} /> : null }}>
             {lot.dryingTransfer && <p data-kq-storage-transfer-history>Transféré du Séchoir le {dateLabel(lot.dryingTransfer.transferredAt)} · {mass(lot.dryingTransfer.units / 10)}</p>}
             {known(projection.qualityLoss) && known(projection.terpeneRetentionPercent) && projection.terpeneRetentionPercent <= 100 && <details data-storage-lot-aging>
               <summary>Conservation du lot</summary>
@@ -175,28 +215,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
               <p><strong>{projection.terpeneRetentionPercent.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %</strong> de l’indice aromatique conservés
                 {projection.qualityLoss > 0 ? <> · Vieillissement : −{projection.qualityLoss.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} pt sur 10.</> : <> · Aucune perte de qualité comptabilisée pour l’instant.</>}</p>
             </details>}
-            {lot.individualJury&&<div data-individual-jury-receipt={lot.flowerId}>
-              <strong>Note du jury · {score(lot.individualJury.scoreTenths/10)} / 10</strong>
-              <p>{mass(lot.individualJury.units/10)} évalués · stock et Fleur d’Arène conservés au jury individuel.</p>
-            </div>}
-            <div className={styles.lotAction}>
-              {needsTrim && <>
-                {!api.isTutorial && <Link className={canChooseContainer ? styles.protect : styles.action} data-open-trim={lot.flowerId} href={getKqTrimHref(lot.flowerId, juryReturnView, "storage")} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }}><Scissors size={16} aria-hidden="true" />{trim.buttonLabel}<ArrowRight size={16} aria-hidden="true" /></Link>}
-                {trim.status === "unknown" && onRetry && <button type="button" className={styles.protect} data-refresh-trim={lot.flowerId} disabled={disabled} onClick={onRetry}><RefreshCw size={16} aria-hidden="true" />Actualiser</button>}
-              </>}
-              {step === "storage" ? onRetry ? <button type="button" className={styles.action} disabled={actionsDisabled} onClick={onRetry}>Vérifier le lot <RefreshCw size={16} aria-hidden="true" /></button> : <span>État du lot à vérifier</span> : beforeJury ? step === "jury" || inDuel ? <>
-                {!inDuel&&onIndividualJury&&!api.isTutorial ? <>
-                  {surplus>0 ? <p>Range tout le lot avant le jury individuel.</p> : juryOffer===lot.flowerId ? <>
-                    <p>Le jeu calcule la note de ce lot pour la vente, sans adversaire. Ton stock et ta Fleur d’Arène restent intacts.</p>
-                    <button type="button" className={styles.protect} disabled={disabled} onClick={()=>setJuryOffer(null)}>Annuler</button>
-                    <button type="button" className={styles.action} data-confirm-individual-jury={lot.flowerId} disabled={actionsDisabled} onClick={async()=>{if(await onIndividualJury(lot.flowerId))setJuryOffer(null);}}>Calculer la note</button>
-                  </> : <button type="button" className={styles.action} data-open-individual-jury={lot.flowerId} data-sylvain-target="individual-jury" disabled={actionsDisabled || !known(protectedGrams) || !total || protectedGrams!==total} onClick={()=>setJuryOffer(lot.flowerId)}>Faire noter ce lot <ArrowRight size={16} aria-hidden="true"/></button>}
-                </> : onOpenArena ? <button type="button" className={styles.action} data-open-jury={lot.flowerId} disabled={actionsDisabled} onClick={() => onOpenArena(lot.flowerId)}><Swords size={16} aria-hidden="true" />{juryLabel}<ArrowRight size={16} aria-hidden="true" /></button>
-                  : <Link className={styles.action} data-open-jury={lot.flowerId} href={juryHref} aria-disabled={actionsDisabled || undefined} onClick={event => { if (actionsDisabled) event.preventDefault(); }}><Swords size={16} aria-hidden="true" />{juryLabel}<ArrowRight size={16} aria-hidden="true" /></Link>}
-              </> : null : surplus > 0 ? null : <>
-                <button type="button" className={styles.action} data-open-workshop={lot.flowerId} data-open-commerce={lot.flowerId} disabled={actionsDisabled} onClick={() => onOpenWorkshop(lot.flowerId, step === "empty" ? "dashboard" : "sales")}><ShoppingBag size={16} aria-hidden="true" />{step === "empty" ? "Voir mon stock en vente" : ready ? "Préparer la vente" : "Voir l’offre grossiste"}<ArrowRight size={16} aria-hidden="true" /></button>
-              </>}
-            </div></KqLotSummary>
+            </KqLotSummary>
           </div>
 
           {surplus > 0 && <div className={styles.overflow}>
@@ -228,7 +247,7 @@ export function KqWarehouseHarvests({ storage, stockGrams, storageReservedGrams,
         </article>;
       })}
     </div>
-    {!lots.length && !initialFlowerId && <div className={styles.empty} role="status">{!storage && !error ? <KqLoadingSprout compact /> : <Package size={28} aria-hidden="true" />}<strong>{storage ? "Aucune récolte en conservation" : error ? "Les lots ne sont pas disponibles" : "Chargement des récoltes…"}</strong><p>{storage ? "Tes prochaines récoltes apparaîtront ici : choisis leurs contenants, suis leur affinage et leur trim, puis présente leur Fleur d’Arène au jury avant la vente." : error ? "Réessaie pour retrouver leur état de conservation." : "Le stock et l’avancement de chaque lot arrivent ici."}</p></div>}
+    {!lots.length && !initialFlowerId && <div className={styles.empty} role="status">{!storage && !error ? <KqLoadingSprout compact /> : <Package size={28} aria-hidden="true" />}<strong>{storage ? "Aucune récolte en conservation" : error ? "Les lots ne sont pas disponibles" : "Chargement des récoltes…"}</strong><p>{storage ? "Tes prochaines récoltes apparaîtront ici : choisis leurs contenants, suis leur affinage et leur trim, puis obtiens leur note de vente au jury individuel." : error ? "Réessaie pour retrouver leur état de conservation." : "Le stock et l’avancement de chaque lot arrivent ici."}</p></div>}
 
     {!showCapacityDetails && hasCapacity && reserved > capacity && <p role="status">Capacité dépassée : agrandis le stockage.</p>}
     {showCapacityDetails && <details className={styles.storageDetails} data-storage-summary-details>

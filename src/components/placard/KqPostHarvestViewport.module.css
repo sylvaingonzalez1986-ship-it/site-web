@@ -62,3 +62,9 @@
   .panel [data-orbit-tools] > span {font-size:.78rem}
   .wrap [data-room-stats] dt {font-size:.8rem}
 }
+
+/* A draft placement gets a floor-contact accent, never a server-confirmation mark. */
+.objectContact{opacity:0;pointer-events:none}
+.objectContact[data-motion]{animation:post-contact .66s cubic-bezier(.15,.7,.25,1) both}
+@keyframes post-contact{0%{opacity:0}18%{opacity:1}55%{opacity:.64}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.objectContact[data-motion]{animation:none}}

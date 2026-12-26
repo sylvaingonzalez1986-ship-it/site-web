@@ -13,6 +13,7 @@ import { getKqStoragePlacementAvailability } from "@/lib/kanab-quest-storage-pla
 import { KQ_STORAGE_CONTAINER_ARTWORK } from "@/lib/kanab-quest-storage-artwork";
 import { useKqPlayerActionTime } from "./KqPlayerActionTime";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
+import { KqPostHarvestActionScene } from "./KqPostHarvestActionScene";
 import styles from "./KqStoragePlacement.module.css";
 
 const quality = (value: number) => value.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "/10";
@@ -94,6 +95,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
   const [selectedCode, setSelectedCode] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [pending, setPending] = useState(false);
+  const [placementReceipt, setPlacementReceipt] = useState<{ code: string; key: number } | null>(null);
   const [error, setError] = useState("");
   const stale = failedSnapshot === snapshot;
   const message = storageError || (stale ? error || "Actualise le stockage avant de réessayer." : "")
@@ -146,10 +148,11 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
 
   async function confirmPlacement() {
     if (!confirmationCurrent || !container || !canPlace || inFlight.current) return;
-    inFlight.current = true; setPending(true); setError("");
+    inFlight.current = true; setPending(true); setError(""); setPlacementReceipt(null);
     try {
       const placed = await onPlace(flowerId, container.code);
       if (placed) {
+        setPlacementReceipt({ code: container.code, key: Date.now() });
         setConfirmation(null);
         if (details.current) {
           details.current.open = false;
@@ -165,7 +168,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
     } finally { inFlight.current = false; setPending(false); }
   }
 
-  return <details ref={details} className={styles.placement} data-storage-placement={flowerId} onToggle={event => { if (!event.currentTarget.open && !pending) { setConfirmation(null); setError(""); } }}>
+  return <><details ref={details} className={styles.placement} data-storage-placement={flowerId} onToggle={event => { if (!event.currentTarget.open && !pending) { setConfirmation(null); setError(""); } }}>
     <summary><PackageCheck size={18} aria-hidden="true" /><span className={styles.summaryCopy}><strong>{allocations?.length ? "Changer de contenant" : "Choisir un contenant"}</strong><small>{currentPlacement}</small></span><ChevronDown size={17} aria-hidden="true" /></summary>
     <div className={styles.editor}>
       {!lot || !knownUnits || !inventory ? <><p className={styles.notice}>La quantité du lot ou les réservations sont indisponibles. Actualise le stockage avant de choisir un contenant.</p>{onRetry ? <button type="button" disabled={pending} onClick={onRetry}>Actualiser les disponibilités</button> : null}</>
@@ -201,6 +204,7 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
               </div>
               {!confirmation ? <button type="button" className={styles.primary} disabled={!canPlace} onClick={() => { setError(""); setConfirmation({ code: container.code, units: units!, quantity, previousAllocation: allocationFingerprint }); requestAnimationFrame(() => { const panel = confirmationPanel.current; panel?.focus({ preventScroll: true }); panel?.scrollIntoView({ block: "nearest", behavior: "instant" }); }); }}>Ranger ce lot</button> : <section ref={confirmationPanel} className={styles.confirmation} aria-labelledby={`${id}-confirm`} tabIndex={-1}>
                 <h4 id={`${id}-confirm`}>Confirmer le rangement</h4>
+                <KqPostHarvestActionScene key={container.code} action="placement" phase="preview" containerArt={KQ_STORAGE_CONTAINER_ARTWORK[container.code]?.src} label="Aperçu du rangement" />
                 <p><strong>{grams(confirmation.units)}</strong> de {lot.varietyName} seront rangés dans <strong>{confirmation.quantity} × {getKqStorageContainer(confirmation.code)?.name ?? confirmation.code}</strong>.</p>
                 <p>{cost} · Aucun achat</p>
                 {recovery}
@@ -211,5 +215,5 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
               </section>}
             </> : null}
     </div>
-  </details>;
+  </details>{placementReceipt && currentCode === placementReceipt.code && !stale && !storageError && <div role="status" data-postharvest-placement-receipt><KqPostHarvestActionScene key={placementReceipt.key} action="placement" phase="confirmed" containerArt={KQ_STORAGE_CONTAINER_ARTWORK[currentCode]?.src} label="Rangement confirmé" /></div>}</>;
 }

@@ -1,6 +1,7 @@
 import { formatKqHarvestOrigin } from "@/lib/kq-harvest-origin";
 import { ArrowRight, CircleAlert, PackageCheck } from "lucide-react";
 import styles from "./KqDryingBalance.module.css";
+import { KqPostHarvestRibbon } from "./KqPostHarvestRibbon";
 import amounts from "./KqDryingInventorySummary.module.css";
 import { formatKqDryingGrams } from "@/lib/kq-drying-inventory";
 import { getKqStorageContainer } from "@/lib/kanab-quest-storage";
@@ -28,18 +29,12 @@ export function KqDryingBalance({ lot, lotNumber, now, freshGrams, reservedDryGr
       {readyAt && <small>Fin prévue le <time dateTime={lot.readyAt}>{readyAt}</time> (Paris)</small>}
       {lot.origin && <small>Zone d’origine : {formatKqHarvestOrigin(lot.origin)}</small>}
     </div>
+    <KqPostHarvestRibbon stage="drying" label={balance.label} flowerId={lot.flowerId} />
     <dl className={amounts.lotWeights} aria-label="Quantités du lot confirmé">
       <div><dt>Frais récolté</dt><dd>{formatKqDryingGrams(freshGrams, "Non enregistré")}</dd></div>
       <div><dt>Sec net confirmé</dt><dd>{balance.quantity}</dd></div>
       <div><dt>Réservé au séchoir</dt><dd>{formatKqDryingGrams(reservedDryGrams)}{reservedDryGrams !== undefined && <small> équiv. sec</small>}</dd></div>
     </dl>
-    {lot.confirmedMassBalance && <details>
-      <summary data-sylvain-target="drying-lot-details" aria-label={`Détail du séchage · ${identity}`}>Détail du séchage</summary>
-      <dl className={amounts.lotWeights}>
-        <div><dt>Eau évaporée</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.evaporatedWaterGrams)}</dd></div>
-        <div><dt>Sec écarté</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.spoiledDryGrams)}</dd></div>
-      </dl>
-    </details>}
     {capacity && <div className={styles.capacity} aria-label="Lot et place au Stockage">
       <dl>
         <div><dt>Lot à ranger</dt><dd>{balance.quantity}</dd></div>
@@ -60,5 +55,12 @@ export function KqDryingBalance({ lot, lotNumber, now, freshGrams, reservedDryGr
       aria-label={`Transférer au Stockage · ${identity}`} onClick={onTransfer}>Transférer au Stockage <ArrowRight size={16} aria-hidden="true" /></button>}
     {balance.kind === "blocked" && onOpenStorage && <button type="button" className={controlClass} data-drying-open-storage data-sylvain-target="transfer-space" disabled={locked}
       aria-label={`Faire de la place · ${identity}`} onClick={onOpenStorage}>Faire de la place <ArrowRight size={16} aria-hidden="true" /></button>}
+    {lot.confirmedMassBalance && <details>
+      <summary data-sylvain-target="drying-lot-details" aria-label={`Détail du séchage · ${identity}`}>Détail du séchage</summary>
+      <dl className={amounts.lotWeights}>
+        <div><dt>Eau évaporée</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.evaporatedWaterGrams)}</dd></div>
+        <div><dt>Sec écarté</dt><dd>{formatKqDryingGrams(lot.confirmedMassBalance.spoiledDryGrams)}</dd></div>
+      </dl>
+    </details>}
   </li>;
 }

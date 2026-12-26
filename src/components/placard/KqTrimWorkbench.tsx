@@ -15,6 +15,7 @@ import type { KqStaffSnapshot, KqStaffTrimLot, KqStaffTrimMode } from "@/lib/kan
 import type { KqStaffConfirmationDraft } from "./KqStaffOperations";
 import { KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { KqTrimScene } from "./KqTrimScene";
+import { KqPostHarvestRibbon } from "./KqPostHarvestRibbon";
 import { ChanvrierAvatar } from "../contest/ChanvrierAvatar";
 import { KqStaffPortrait } from "./KqStaffPortrait";
 import { KqWorkActorSelector } from "./KqWorkActorSelector";
@@ -139,6 +140,7 @@ export function KqTrimWorkbench({ snapshot, prepare, disabled, stale, snapshotRe
     <header className={styles.sectionHeader}><div><h2>Trim des récoltes</h2><p className={styles.muted}>Les récoltes compatibles sont traitées des plus anciennes aux plus récentes.</p></div></header>
     {followedLot ? <section className={styles.panel} data-trim-tracked={followedLot.flowerId} aria-label="Lot suivi">
       <header className={styles.sectionHeader}><div><p className={styles.muted}>Lot suivi</p><h3>{followedLot.name}</h3></div><span className={styles.status}>{stale || disabled ? "À vérifier" : finished(followedLot) ? "Trim terminé" : "File de trim commune"}</span></header>
+      <KqPostHarvestRibbon stage="storage" flowerId={followedLot.flowerId} label={stale || disabled ? "Trim à vérifier" : finished(followedLot) ? "Trim terminé" : "Préparer le lot"} />
       {hasWeight(followedLot) ? <KqProgressMeter label="Trim confirmé" value={followedLot.completedGrams!} max={followedLot.totalGrams!} valueLabel={`${grams(followedLot.completedGrams!)} / ${grams(followedLot.totalGrams!)}`} /> : <small>Quantité en grammes indisponible.</small>}
       {onOpenHarvests ? <div className={styles.actions}><button type="button" disabled={disabled} data-trim-return-lot={followedLot.flowerId} onClick={() => onOpenHarvests(followedLot.flowerId)}>Revenir à ce lot</button></div> : null}
     </section> : null}

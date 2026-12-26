@@ -3,16 +3,20 @@ import { getKqLotSummary, type KqLotSummarySource } from "@/lib/kanab-quest-lot-
 import { KqProgressMeter } from "./KqVisuals";
 import { KqBuddieFlavors } from "./KqBuddieFlavors";
 import styles from "./KqLotSummary.module.css";
+import { postHarvestPassport, postHarvestReference } from "@/lib/kq-postharvest-passport";
+import { KqPostHarvestRibbon, type KqPostHarvestStage } from "./KqPostHarvestRibbon";
 
 const number = (value: number) => value.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const dateLabel = (value: string) => new Date(value).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** A shared, unframed lot sheet. Screen-specific decisions stay beside their own costs. */
-export function KqLotSummary({ source, level = 3, artwork, selected = false, compact = false, lotReference, lead, primaryAction, children, journey }: {
+export function KqLotSummary({ source, level = 3, artwork, selected = false, compact = false, lotReference, lead, primaryAction, children, journey, postHarvest }: {
   source: KqLotSummarySource; level?: 3 | 4; artwork?: ReactNode; selected?: boolean; compact?: boolean; lotReference?: string; lead?: ReactNode; primaryAction?: ReactNode; children?: ReactNode;
-  journey?: { state?: string; notice?: ReactNode; primary?: ReactNode; alternatives?: ReactNode };
+  journey?: { state?: string; notice?: ReactNode; primary?: ReactNode; alternatives?: ReactNode; stage?: KqPostHarvestStage };
+  postHarvest?: { stage: KqPostHarvestStage; state?: string; action?: ReactNode; container?: ReactNode; containerFirst?: boolean; preparation?: ReactNode; result?: ReactNode };
 }) {
   const lot = getKqLotSummary(source);
+  const passport = postHarvestPassport(source);
   const varietyCode = source.kind === "product" ? source.stock.varietyCode : source.kind === "raw" ? source.lot.varietyCode : undefined;
   const Heading = level === 4 ? "h4" : "h3";
   const ordinary = source.kind === "harvest" && (!source.row.drying || !!source.row.lot);
@@ -31,6 +35,7 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
     </header>
     {ordinary && facts}
     </div>
+    {journey.stage && <KqPostHarvestRibbon stage={journey.stage} label={journey.state ?? lot.state} {...passport} />}
     <div className={styles.journeyStatus}>
       <strong className={styles.journeyState} data-lot-state data-curing-status>{journey.state ?? lot.state}</strong>
       {journey.notice}
@@ -51,10 +56,33 @@ export function KqLotSummary({ source, level = 3, artwork, selected = false, com
     {children ? <div className={styles.actions}>{children}</div> : null}
     {lot.juryScore !== undefined ? compact ? <p className={styles.next}>Note du jury : {number(lot.juryScore)} / 10 au verdict. La conservation peut faire évoluer la qualité actuelle.</p> : <details className={styles.details}><summary>Note du jury</summary><p>{number(lot.juryScore)} / 10 au verdict. La conservation peut faire évoluer la qualité actuelle.</p></details> : null}
   </>;
+  if (postHarvest) return <div className={styles.postHarvest} data-lot-summary={lot.flowerId} data-postharvest-lot>
+    <header className={styles.postIdentity}>
+      {artwork && <div className={styles.artwork} aria-hidden="true">{artwork}</div>}
+      <div><Heading>{lot.name}</Heading><span className={styles.state} data-lot-state data-curing-status>{postHarvest.state??lot.state}</span>{selected && <span className={styles.selected}>Lot sélectionné</span>}</div>
+    </header>
+    {postHarvest.containerFirst && postHarvest.container && <div className={styles.containerAction} data-postharvest-container>{postHarvest.container}</div>}
+    {facts}
+    <KqPostHarvestRibbon stage={postHarvest.stage} label={postHarvest.state??lot.state} {...passport} />
+    {!postHarvest.preparation && lot.progress !== null && <div className={styles.progress} data-curing-progress><KqProgressMeter label="Affinage" value={lot.progress} max={100} valueLabel={`${Math.floor(lot.progress)} %`} /></div>}
+    {postHarvest.preparation}
+    {postHarvest.result}
+    {lot.exposedGrams !== null && lot.exposedGrams > 0 && <p className={styles.warning}>{number(lot.exposedGrams)} g équiv. fleurs sans contenant · à ranger.</p>}
+    {postHarvest.action && <div className={styles.nextAction} data-postharvest-next-action>{postHarvest.action}</div>}
+    {!postHarvest.containerFirst && postHarvest.container && <div className={styles.containerAction} data-postharvest-container>{postHarvest.container}</div>}
+    {children && <div className={styles.postNotes}>{children}</div>}
+    <details className={styles.details}><summary>Informations du lot</summary>
+      <p>Lot {lotReference ?? lot.flowerId.slice(0, 8)}{lot.harvestedAt && <> · récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></>}</p>
+      {lot.quantity.equivalent && <p>Hors paquets déjà emballés dans Commerce.</p>}
+      {lot.readyAt && <p>Fin d’affinage le <time dateTime={lot.readyAt}>{dateLabel(lot.readyAt)}</time></p>}
+      <p>{lot.next}</p>
+    </details>
+  </div>;
   return <div className={styles.sheet} data-lot-summary={lot.flowerId}>
     <header className={styles.identity}>
       {artwork ? <div className={styles.artwork} aria-hidden="true">{artwork}</div> : null}
       <div><Heading>{lot.name}</Heading>{!compact ? <p className={styles.reference}>Lot {lotReference ?? lot.flowerId.slice(0, 8)}{lot.harvestedAt ? <> · récolté le <time dateTime={lot.harvestedAt}>{dateLabel(lot.harvestedAt)}</time></> : " · date de récolte à confirmer"}</p> : null}
+        {compact && <small className={styles.compactPassport} data-passport-lot={lot.flowerId}>Lot {postHarvestReference(lot.flowerId)}</small>}
         {lot.productName ? <p className={styles.product}>{lot.productName}{lot.productId ? ` · produit ${lot.productId.slice(0, 8)}` : ""}</p> : null}
         {selected ? <span className={styles.selected}>Lot sélectionné</span> : null}
       </div>

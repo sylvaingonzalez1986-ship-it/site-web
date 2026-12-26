@@ -8,6 +8,7 @@ import { getKqMarketReputationProgress, KQ_MARKET_REPUTATION_TIERS } from "@/lib
 import { KqBarChart, KqProgressMeter } from "./KqVisuals";
 import { KqSaleReceiptAmounts } from "./KqSaleReceiptAmounts";
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
+import { KqNetworkProgress } from "./KqCommercialProgress";
 import styles from "./KqCommerceOverview.module.css";
 
 const officeArt = "/placard/commerce-office-sylvain-v3.webp";
@@ -65,11 +66,11 @@ export function KqCommerceOverview({ data, onOpenShop }: {
 ] : [{ art: "help-social" as const, label: "Réputation", value: "Prix et demande améliorés", detail: "Les commandes restent limitées." }]} />
       </details>
       <div className={styles.audiences}>
-        <section aria-label="Clientèle en ligne"><Users size={28} aria-hidden="true" /><div><h3>Clients en ligne</h3>{data.online ? <div className={styles.visuals}><KqBarChart title="Ton audience" items={[{ label: "Abonnés", value: data.online.followers, displayValue: number(data.online.followers), tone: "gold" }, { label: "Clients fidèles", value: data.clients, displayValue: number(data.clients), tone: "teal" }]} /><KqProgressMeter label="Confiance commerciale" value={data.online.confidence} max={100} valueLabel={`${number(data.online.confidence)} / 100`} /></div> : <strong className={styles.stat}>{number(data.clients)} <span>fidèles</span></strong>}<details className={styles.explanation}><summary>Comment fidéliser</summary><KqHelpSteps steps={[
+        <section aria-label="Clientèle en ligne"><Users size={28} aria-hidden="true" /><div><h3>Clients en ligne</h3>{data.online ? <div className={styles.visuals}><KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" /><small>{number(data.online.followers)} abonnés</small><KqProgressMeter label="Confiance commerciale" value={data.online.confidence} max={100} valueLabel={`${number(data.online.confidence)} / 100`} /></div> : <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />}<details className={styles.explanation}><summary>Comment fidéliser</summary><KqHelpSteps steps={[
   { art: "help-social" as const, label: "Attirer les visiteurs", detail: "Visites ≠ commandes garanties." },
   { art: "help-quality" as const, label: "Livrer de la qualité", detail: "Elle fidélise ; décevoir peut faire partir les clients." },
 ]} /></details></div></section>
-        <section aria-label="Boutiques partenaires"><Store size={28} aria-hidden="true" /><div><h3>Boutiques partenaires</h3>{partners === undefined ? <p>Réseau indisponible</p> : <KqProgressMeter label="Ton réseau" value={partners} max={20} valueLabel={`${number(partners)} / 20 partenaires`} tone="gold" hint={nextNetwork ? `${nextNetwork - partners} avant le prochain bonus` : "Bonus réseau maximal"} />}<details className={styles.explanation}><summary>Tarifs et bonus du réseau</summary><KqHelpDashboard>{data.online ? <><KqBarChart title="Fleurs indoor · base hors demande temporaire" items={[
+        <section aria-label="Boutiques partenaires"><Store size={28} aria-hidden="true" /><div><h3>Boutiques partenaires</h3>{partners === undefined ? <p>Réseau indisponible</p> : <><KqNetworkProgress kind="shops" total={partners} label="Boutiques partenaires" /><small>{nextNetwork ? `${nextNetwork - partners} avant le prochain bonus` : "Bonus réseau maximal"}</small></>}<details className={styles.explanation}><summary>Tarifs et bonus du réseau</summary><KqHelpDashboard>{data.online ? <><KqBarChart title="Fleurs indoor · base hors demande temporaire" items={[
   { label: "Boutiques", value: 300, displayValue: "3 €/g", tone: "teal" },
   { label: "Grossistes", value: 210, displayValue: "2,10 €/g", tone: "gold" },
 ]} /><KqHelpNote>Le réseau développe les volumes de reprise. Les extraits gardent leurs propres barèmes.</KqHelpNote></> : <KqHelpGrid items={[{ art: "help-accounts" as const, label: "Bonus de reprise", value: networkBonus === null ? "Indisponible" : `+${networkBonus} points`, detail: "Sur cette période de 24 heures." }]} />}</KqHelpDashboard></details></div></section>

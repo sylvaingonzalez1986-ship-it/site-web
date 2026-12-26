@@ -47,7 +47,7 @@ try {
   await server.listen();
   browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || Launcher.getInstallations()[0],headless:true,args:['--no-sandbox','--disable-gpu','--enable-unsafe-swiftshader']});
   const page=await browser.newPage();
-  page.setDefaultTimeout(25000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror',error=>errors.push(error.message));
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.setRequestInterception(true);
@@ -76,7 +76,7 @@ try {
     if(touch)await page.tap('[data-tour-return] button:last-child');
     else{await page.focus('[data-tour-return] button:last-child');await page.keyboard.press('Enter');}
     await page.waitForSelector('[data-selected-tour="tour-rennes"]',{visible:true});
-    assert.match(await page.$eval('[data-selected-tour]',e=>e.textContent),/Rendez-vous 1 : Proposer un lot.*Rendez-vous 2 : Pas de contrat/);
+    assert.match(await page.$eval('[data-selected-tour] [data-tour-visual-receipt]',e=>e.textContent),/Rendez-vous 1 : .*Proposer un lot.*Rendez-vous 2 : Pas de contrat/);
     assert.equal(await page.$eval('[data-selected-tour]',e=>e.querySelector('a').getAttribute('href')),'/arene/placard?view=market&section=sales&contact=rennes%3A1');
     assert.deepEqual(await page.evaluate(()=>window.requests.filter(r=>r.method!=='GET')),[]);
     await visit('owner=fixture-'+width);

@@ -1,0 +1,29 @@
+.scene{min-width:0;margin:6px 0;padding:5px 8px 6px;border:1px solid #977b48;background:linear-gradient(180deg,#244c43 0%,#14342f 100%);color:#fff4d8;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);box-shadow:inset 0 0 0 2px #132d29,inset 0 0 0 3px #b1ac7455}
+.stage{height:clamp(62px,17vw,88px);position:relative;isolation:isolate;overflow:hidden}
+.bench{position:absolute;inset:auto 2% 0;height:32%;background:repeating-linear-gradient(90deg,transparent 0 22%,#543d293c 22% 23%),linear-gradient(180deg,#b6854b,#775335);border:1px solid #d5ab71;clip-path:polygon(8% 0,92% 0,100% 85%,98% 100%,2% 100%,0 85%);box-shadow:inset 0 -7px #533c25}
+.origin,.destination,.parcel{position:absolute;bottom:15%;display:grid;place-items:center;transform-origin:50% 88%;pointer-events:none}
+.origin{left:4%;width:30%;height:84%;filter:drop-shadow(0 5px 2px #091c18a0)}
+.destination{right:4%;width:33%;height:94%;filter:drop-shadow(0 5px 2px #091c18a0)}
+.origin img,.destination img,.parcel img{width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+.track{position:absolute;left:42%;right:42%;top:48%;display:grid;place-items:center;color:#ffdd85}
+.parcel{left:11%;bottom:16%;width:18%;height:64%;z-index:3;transform:translateX(265%) scale(.66);opacity:0;filter:drop-shadow(0 5px 2px #091c18a0)}
+.contact{position:absolute;right:5%;top:4%;z-index:4;display:grid;place-items:center;width:25px;height:25px;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%);background:#117567;color:#fff4d8;border:2px solid #ffdc80}
+.previewMark{position:absolute;right:5%;top:4%;display:grid;place-items:center;width:21px;height:21px;border:1px solid #e8c879;color:#ffdf91;background:#183c37;font-weight:800;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
+.labels{display:grid;grid-template-columns:1fr minmax(0,1.3fr) 1fr;gap:4px;align-items:center;text-align:center;font-size:.73rem;line-height:1.2;font-weight:750}
+.labels b{color:#ffdf91;font-size:.72rem;overflow-wrap:anywhere}
+.coins{position:absolute;right:18%;bottom:10%;width:31px;height:25px;z-index:5;transform:translateY(0)}.coins i{position:absolute;width:18px;height:10px;background:#d59a33;border:1px solid #ffdd79;border-radius:50%;box-shadow:0 2px #8d5b29;left:0;bottom:0}.coins i:nth-child(2){bottom:6px;left:6px}.coins i:nth-child(3){bottom:13px;left:11px}
+.scene[data-action-phase=preview] .destination{animation:decision-settle .42s cubic-bezier(.15,.65,.3,1) both paused}
+.scene[data-action-phase=confirmed] .parcel{animation:parcel-slide .84s cubic-bezier(.32,.08,.56,1) both paused}
+.scene[data-action-phase=confirmed] .destination{animation:contact-settle .32s .58s cubic-bezier(.12,.6,.35,1) both paused}
+.scene[data-action-phase=confirmed] .contact{animation:stamp .26s .70s ease-out both paused}
+.scene[data-action-phase=confirmed] .coins{animation:coins-in .36s .74s cubic-bezier(.15,.75,.3,1) both paused}
+.scene[data-motion-state=running] :is(.parcel,.destination,.contact,.coins){animation-play-state:running}
+@keyframes decision-settle{0%{transform:translateY(-5px) rotate(3deg)}72%{transform:translateY(1px) scale(1.02,.98)}100%{transform:none}}
+/* Anticipation, carrying arc, contact with destination, settle. No data are changed by this timeline. */
+@keyframes parcel-slide{0%{transform:translate(0,0) rotate(0) scale(.88);opacity:1}16%{transform:translate(-9%,-4%) rotate(-7deg) scale(.9);opacity:1}56%{transform:translate(150%,-24%) rotate(5deg) scale(.84);opacity:1}78%{transform:translate(251%,1%) rotate(-2deg) scale(.73);opacity:1}90%{transform:translate(265%,3%) scale(.78,.65);opacity:1}100%{transform:translateX(265%) scale(.66);opacity:0}}
+@keyframes contact-settle{0%{transform:none}36%{transform:translateY(2px) scale(1.035,.965)}72%{transform:translateY(-1px) scale(.99,1.01)}100%{transform:none}}
+@keyframes stamp{from{transform:scale(.7) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes coins-in{0%{transform:translateY(-12px) scale(.8);opacity:0}70%{transform:translateY(2px) scale(1.04,.96);opacity:1}100%{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.scene :is(.parcel,.destination,.contact,.coins){animation:none!important}.parcel{opacity:0}.contact,.coins{opacity:1;transform:none}}
+/* A confirmed move carries one crate; the departure position remains only as a faint guide. */
+.scene[data-action-phase=confirmed]:is([data-postharvest-action=placement],[data-postharvest-action=sale]) .origin{opacity:.22;filter:grayscale(.6)}

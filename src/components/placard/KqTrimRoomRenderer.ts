@@ -61,7 +61,7 @@ export function createKqTrimRoomRenderer(canvas: HTMLCanvasElement, onContextLos
 
   function positionStations(time: number, step: number) {
     actors.forEach((actor, index) => {
-      const { tray, scissors, sprig } = stations[index];
+      const { tray, scissors, sprig, flowersInTray } = stations[index];
       const x = (index - (actors.length - 1) / 2) * 1.31;
       const worker = workers.get(actor.id);
       const manual = actor.mode !== "machine";
@@ -76,6 +76,10 @@ export function createKqTrimRoomRenderer(canvas: HTMLCanvasElement, onContextLos
       }
       if (manual) {
         sprig.position.set(x - .03, trimTableHeight, .44);
+        // Brief, anchored response in the in-game prop after each tool contact.
+        // This is a decorative pose, not a measure of completed work.
+        sprig.rotation.z = actor.working ? -.045 * snip : 0;
+        sprig.rotation.y = actor.working ? .08 * Math.sin(cycle) * lift : 0;
         scissors.object.rotation.x = 0;
         scissors.object.position.set(x + .16, trimTableHeight + .036, .29);
         scissors.object.rotation.y = -.58;
@@ -88,6 +92,7 @@ export function createKqTrimRoomRenderer(canvas: HTMLCanvasElement, onContextLos
         scissors.open(actor.working && worker?.hand ? .10 + snip * .89 : .57);
       }
       tray.position.set(x - .39, trimTableHeight, .53);
+      flowersInTray.rotation.y = actor.working && manual ? .018 * snip * Math.sin(cycle) : 0;
     });
     if (machineWorking) machineAngle += step * 2.65;
     machine.rotor.rotation.y = machineAngle;

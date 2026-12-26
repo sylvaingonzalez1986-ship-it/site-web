@@ -31,7 +31,7 @@ export const BUILDING_TUTORIALS = {
   moves:[
    {label:"Voir le Stockage",tip:"Choisis un contenant qui couvre la quantité du lot, pas seulement son volume sur l’étiquette.",room:"storage-controls",href:href("view=workshop&section=storage")},
    {label:"Vérifier un lot",tip:"Lis sa quantité protégée et son état de trim ou d’affinage avant la suite.",target:"[data-open-trim], [data-conservation-lot]",href:href("view=harvests&section=storage")},
-   {label:"Présenter le lot au jury",tip:"Lorsque tout le lot est rangé et que le trim et l’affinage sont terminés, ouvre « Jury individuel ».",result:"Le reçu de note ouvre la vente du même lot. Il ne consomme ni le stock ni la Fleur d’Arène.",target:"[data-open-individual-jury], [data-individual-jury-receipt]",href:href("view=harvests&section=storage")},
+   {label:"Présenter le lot au jury",tip:"Lorsque tout le lot est rangé et que le trim et l’affinage sont terminés, ouvre « Obtenir la note de vente ».",result:"Le reçu de note ouvre la vente du même lot. Il ne consomme ni le stock ni la Fleur d’Arène.",target:"[data-open-individual-jury], [data-individual-jury-receipt]",href:href("view=harvests&section=storage")},
  ]},
  processing: {name:"L’Atelier",purpose:"Ici, l’équipe et les machines préparent tes lots.",
   moves:[

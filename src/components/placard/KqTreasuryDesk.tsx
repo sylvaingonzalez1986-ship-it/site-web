@@ -3,12 +3,13 @@
 import { KqGameLoading } from "./KqGameLoading";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarClock, ChartNoAxesCombined, Check, ChevronLeft, ChevronRight, FileText, ReceiptText, RefreshCw, Search, Wallet } from "lucide-react";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { getKqBusinessClock } from "@/lib/kanab-quest-business";
 import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { KQ_TREASURY_ACCOUNTS, KQ_TREASURY_EXPENSE_ACCOUNTS, KQ_TREASURY_REVENUE_ACCOUNTS, KQ_TREASURY_PERIODS, getKqTreasuryEntryLabel, getKqTreasuryReport, isKqTreasurySnapshot, type KqTreasuryAccount, type KqTreasuryEntry, type KqTreasuryLine, type KqTreasuryPeriod, type KqTreasurySnapshot } from "@/lib/kanab-quest-treasury";
+import { KqTreasuryVisual } from "./KqTreasuryVisual";
 import { KqTreasuryManagement } from "./KqTreasuryManagement";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { KqAllocationBar, KqBarChart } from "./KqVisuals";
@@ -18,7 +19,7 @@ import styles from "./KqTreasuryDesk.module.css";
 
 const TABS = [
   { id: "invoices", label: "Factures & échéances", icon: ReceiptText },
-  { id: "overview", label: "Synthèse", icon: ChartNoAxesCombined },
+  { id: "overview", label: "Synthèse · mes finances", icon: ChartNoAxesCombined },
   { id: "accounts", label: "Bilan et résultat", icon: FileText },
   { id: "journal", label: "Journal", icon: Wallet },
   { id: "chartOfAccounts", label: "Plan comptable", icon: BookOpen },
@@ -213,7 +214,12 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
     document.addEventListener("visibilitychange", resume);
     return () => { unsubscribe_kq_treasury_updated(); document.removeEventListener("visibilitychange", resume); };
   }, [api]);
-  function selectTab(next: Tab) { setTab(next); }
+  const focusPanel = useRef(false);
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focusPanel.current) { focusPanel.current = false; panelRef.current?.focus(); }
+  }, [tab]);
+  function selectTab(next: Tab, focus = false) { focusPanel.current = focus; setTab(next); }
   return <section className={embedded ? `${styles.page} ${styles.embedded}` : styles.page} aria-label="Comptabilité du personnel" data-staff-accounting>
     <KqChapterHeading title="Comptabilité" />
     <nav className={styles.financeNav} data-kq-palette="choices" aria-label="Dossiers comptables">
@@ -221,7 +227,7 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
       <button type="button" data-sylvain-target={tab === "invoices" ? "accounts-open" : undefined} aria-pressed={tab !== "invoices"} onClick={() => selectTab("overview")}><KqDeskStamp kind="overview" />Comptabilité détaillée</button>
     </nav>
     {tab !== "invoices" ? <label className={styles.dossierPicker} htmlFor="treasury-dossier"><span>Dossier comptable</span><select id="treasury-dossier" data-sylvain-target="accounts-read" value={tab} onChange={event => selectTab(event.target.value as Tab)} aria-controls={`treasury-panel-${tab}`}>{TABS.filter(item => item.id !== "invoices").map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : null}
-    <section id={`treasury-panel-${tab}`} data-loic-accounting-read={data && report && !stale && tab === "journal" ? "journal" : undefined} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>
+    <section ref={panelRef} tabIndex={-1} id={`treasury-panel-${tab}`} data-loic-accounting-read={data && report && !stale && tab === "journal" ? "journal" : undefined} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>
       {tab === "invoices" ? <KqTreasuryManagement key="invoices" onOpenShop={onOpenShop} section="invoices" /> : <>
         <div className={styles.toolbar}><label>Période comptable<select id="treasury-period" value={period} onChange={event => { setPeriod(event.target.value as KqTreasuryPeriod); setOffset(0); setRefresh(value => value + 1); }}>{(Object.keys(KQ_TREASURY_PERIODS) as KqTreasuryPeriod[]).map(value => <option key={value} value={value}>{KQ_TREASURY_PERIODS[value]}</option>)}</select></label>{matching && state.error ? null : <button type="button" className={styles.refresh} disabled={!matching} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={17} aria-hidden="true" /> Actualiser</button>}{data && !stale ? <TreasuryClock key={data.serverNow} startedAt={data.businessStartedAt} serverNow={data.serverNow} cutoverAt={data.gameClockCutoverAt ?? undefined} /> : null}</div>
         {!matching ? <KqGameLoading className={styles.loading}>Lecture de tes comptes…</KqGameLoading> : state.error ? <div className={styles.error} role="alert"><strong>{data ? "Actualisation impossible." : "Les comptes n’ont pas pu être chargés."}</strong><p>{state.error}</p><button type="button" className={styles.primary} onClick={() => setRefresh(value => value + 1)}>Réessayer</button></div> : null}
@@ -230,7 +236,8 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
           {period === "previous" && data.period.from === data.period.to ? <p className={styles.periodNote}>Le suivi comptable a commencé après cette période. Seule la situation d’ouverture est disponible.</p> : null}
           {report.reconciled === false ? <p className={styles.reconciliation} role="status">Les comptes présentent un écart avec les soldes du jeu. Actualise pour vérifier la situation.</p> : null}
           {tab === "overview" ? <>
-            <div className={styles.metrics}><article><small>Trésorerie disponible{stale || period === "previous" ? " à cette date" : ""}</small><strong>{money(report.cash.availableCents)}</strong><span>{signed(report.cash.changeCents)} sur la période</span></article><article><small>Ventes hors TVA</small><strong>{money(report.income.salesHtCents)}</strong><span>Chiffre d’affaires de la période</span></article><article data-negative={report.income.resultCents < 0}><small>Résultat de la période</small><strong>{signed(report.income.resultCents)}</strong><span>{report.income.resultCents < 0 ? "Perte après charges" : "Bénéfice après charges"}</span></article><article><small>Factures et paies à payer</small><strong>{money(report.cash.unpaidCents)}</strong><span>Factures {money(report.cash.invoiceDebtCents)} · Paies {money(report.cash.payrollDebtCents)}</span></article></div>
+            <KqTreasuryVisual data={data} stale={stale} onInvoices={() => selectTab("invoices", true)} onAccounts={() => selectTab("accounts", true)} onJournal={() => selectTab("journal", true)} onPayroll={onOpenPayroll}/>
+            <details className={styles.extraGraphs} data-treasury-details><summary>Graphiques et détails des comptes</summary>
             <div className={styles.chartColumns}><section className={styles.card}><KqAllocationBar label="Répartition des fonds et placements" items={[
               { label: "Disponible", value: report.cash.availableCents, displayValue: money(report.cash.availableCents), tone: "teal" },
               { label: "TVA réservée", value: report.cash.reservedVatCents, displayValue: money(report.cash.reservedVatCents), tone: "gold" },
@@ -244,7 +251,7 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
               { label: "Reste après factures et paies", value: report.cash.afterDebtCents, displayValue: money(report.cash.afterDebtCents), tone: report.cash.afterDebtCents < 0 ? "red" : "teal" },
             ]} /></section></div>
             <div className={styles.chartColumns}><CashChart key={`cash:${period}:${data.period.from}`} data={data} /><ExpenseChart key={`expenses:${period}:${data.period.from}`} rows={report.income.expenses} /></div>
-            <section className={styles.managementCallout}><ReceiptText size={26} aria-hidden="true" /><div><h2>Prochaines échéances</h2></div><div className={styles.ledgerActions}><button type="button" className={styles.primary} onClick={() => selectTab("invoices")}>Voir les factures <ArrowRight size={18} aria-hidden="true" /></button>{onOpenPayroll && period !== "previous" ? <button type="button" className={styles.inlineLink} onClick={onOpenPayroll}>Voir les paies <ArrowRight size={16} aria-hidden="true" /></button> : null}</div></section>
+            </details>
           </> : tab === "accounts" ? <Accounts data={data} report={report} /> : tab === "chartOfAccounts" ? <ChartOfAccounts data={data} /> : <section className={styles.card} aria-label="Journal comptable"><header className={styles.cardHeader}><div><h2>Journal des opérations</h2></div><span className={styles.journalCount}>{data.journal.total.toLocaleString("fr-FR")} écriture{data.journal.total > 1 ? "s" : ""}</span></header><p className={styles.explanation}>Ouvre une opération pour voir les comptes débités et crédités. Le montant affiché correspond à son effet sur la trésorerie disponible.</p>{data.journal.items.length ? <ul className={styles.journal}>{data.journal.items.map(entry => <JournalEntry key={entry.id} entry={entry} />)}</ul> : <p className={styles.empty}>Aucune écriture sur cette période.</p>}<nav className={styles.pagination} aria-label="Pages du journal"><button type="button" disabled={data.journal.offset === 0} onClick={() => setOffset(Math.max(0, data.journal.offset - data.journal.limit))}><ChevronLeft size={18} aria-hidden="true" /> Précédent</button><span>{data.journal.total ? `${data.journal.offset + 1}–${Math.min(data.journal.offset + data.journal.items.length, data.journal.total)} sur ${data.journal.total}` : "0 écriture"}</span><button type="button" disabled={data.journal.offset + data.journal.limit >= data.journal.total} onClick={() => setOffset(data.journal.offset + data.journal.limit)}>Suivant <ChevronRight size={18} aria-hidden="true" /></button></nav><button type="button" className={styles.inlineLink} onClick={() => selectTab("invoices")}>Consulter les prochaines échéances <ArrowRight size={16} aria-hidden="true" /></button></section>}
         </> : null}
       </>}

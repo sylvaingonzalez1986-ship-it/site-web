@@ -125,3 +125,8 @@
 .gameClock small { font-size:.72rem; line-height:1.35; }
 
 .shortcuts { display: grid; gap: 6px; min-width: 0; }
+.commercialNetwork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.commercialNetwork > [data-commercial-audience]{grid-column:1/-1}
+@media(min-width:700px){.commercialNetwork{grid-template-columns:repeat(3,minmax(0,1fr))}.commercialNetwork > [data-commercial-audience]{grid-column:auto}}
+@media(max-width:350px){.commercialNetwork{grid-template-columns:1fr}}
+@media(max-width:550px){.commercialNetwork{grid-template-columns:1fr}}

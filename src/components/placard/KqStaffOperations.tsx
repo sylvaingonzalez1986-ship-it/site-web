@@ -16,6 +16,7 @@ import { KQ_PROSPECTING_DEPARTMENTS } from "@/lib/kanab-quest-prospecting";
 import type { KqStaffCommand, KqStaffSnapshot, KqStaffTask } from "@/lib/kanab-quest-staff-types";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { kqStaffRecoveryStorage, useKqStaffRecoveryOwner } from "./KqStaffRecoveryContext";
+import { KqContactArt } from "./KqCommercialProgress";
 import styles from "./KqStaffDesk.module.css";
 
 const money = formatKqCash;
@@ -381,7 +382,7 @@ export function KqStaffTaskList({ snapshot, tasks, title = "Travaux & résultats
     }
     return <li key={task.id}><div><strong>{task.employeeId === "player" ? "Toi" : snapshot.state.employees.find(employee => employee.id === task.employeeId)?.name ?? "Ancien employé"} · {task.tour ? `${label} · jour ${task.tour.part}/${task.tour.parts}` : label}</strong>{task.department ? <small>{KQ_PROSPECTING_DEPARTMENTS.find(item => item.code === task.department)?.name ?? task.department}</small> : null}<small>{task.hours.toLocaleString("fr-FR")} h réservées · {task.status === "completed" ? "Terminée" : "Fin prévue"} le {dateTime(task.completesAt)}</small>{queued ? <small>Début prévu le {dateTime(task.startedAt)}</small> : null}{task.successChance !== undefined && task.status === "running" ? <small>Chance estimée{task.kind === "countryside" ? " par contact" : ""} : {Math.round(task.successChance)} %</small> : null}</div><span className={styles.status}>{task.status === "completed" ? "Terminé" : queued ? "À venir" : "En cours"}</span>{task.outcome ? <p>{task.outcome}</p> : null}{task.result?.tourVisits?.length ? <ul>{task.result.tourVisits.map(visit => {
       const shop = getKqProspectedShopName(visit.shopId);
-      return <li key={visit.number}>Rendez-vous {visit.number} : {shop ? <Link prefetch={false} href={`/arene/placard?view=market&section=sales&contact=${encodeURIComponent(visit.shopId!)}`}>Proposer un lot · {shop}</Link> : visit.success ? "Réseau développé" : "Pas de contrat"}</li>;
+      return <li key={visit.number}><KqContactArt success={visit.success}><strong>Rendez-vous {visit.number} : </strong>{shop ? <Link prefetch={false} href={`/arene/placard?view=market&section=sales&contact=${encodeURIComponent(visit.shopId!)}`}>Proposer un lot · {shop}</Link> : visit.success ? "Réseau développé" : "Pas de contrat"}</KqContactArt></li>;
     })}</ul> : null}</li>;
   };
   return <section className={styles.panel}><header className={styles.sectionHeader}><h2>{title}</h2><Clock3 size={20} aria-hidden="true" /></header><ul className={styles.taskList}>{sorted.slice(0, 12).map(row)}</ul>{sorted.length > 12 ? <details><summary>{sorted.length - 12} autres travaux</summary><ul className={styles.taskList}>{sorted.slice(12).map(row)}</ul></details> : null}</section>;

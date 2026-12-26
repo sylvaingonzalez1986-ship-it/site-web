@@ -278,3 +278,24 @@
   .confirm[open] { display:block; }
   .confirmBody { overflow:visible; min-height:0; }
 }
+
+/* Receipt art lands once with the authoritative result, independent of price or motion preference. */
+.postHarvestSaleArt{display:flex;justify-content:center;align-items:center;margin:0 auto 2px;min-height:60px}.postHarvestSaleArt>span{width:62px;height:62px;flex-basis:62px}.postHarvestSaleArt>span img{width:59px;height:59px}.confirmBody>[data-postharvest-pending]{margin:4px 0}.confirmBody>p{margin:6px 0;line-height:1.38}.confirmBody [data-preparation-summary] dl>div:last-child{padding-inline:7px}.confirmBody [data-preparation-summary] .terms{margin:0}.confirmBody [data-preparation-summary] dt,.confirmBody [data-preparation-summary] dd{font-size:.875rem}.confirmBody [data-preparation-summary] dd{font-weight:800}
+.customerFeedback{gap:7px;margin-block:12px;padding-block:10px;border-block:1px solid #9a8b61}
+.customerFeedback > div:first-child{gap:8px}
+.customerFeedback > div[data-commercial-network]{display:block;padding:8px}
+.customerFeedback > div[data-commercial-network] strong{color:#f4c561;font-size:1.55rem;line-height:1}
+.customerFeedback > div[data-commercial-network] small{color:inherit}
+.customerFeedback details summary{min-height:44px;display:flex;align-items:center;font-size:.8rem;cursor:pointer}
+.confirmBody .quoteHighlights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.5rem),1fr));gap:5px;margin:6px 0}
+.confirmBody .quoteHighlights>div{display:grid;justify-items:start;gap:3px;padding:7px;background:#dce7d7;border:1px solid #718a71}
+.confirmBody .quoteHighlights>div:last-child{background:#ffdf91;border-color:#bb985b}
+.confirmBody .quoteHighlights dt{font-size:.77rem;line-height:1.2}
+.confirmBody .quoteHighlights dd{font-size:1.1rem;text-align:left}
+.quoteBreakdown{border-block:1px solid #b5a16e}
+.quoteBreakdown>summary{display:flex;align-items:center;min-height:44px;font-weight:750;font-size:.81rem;cursor:pointer}
+.quoteBreakdown>summary::before{content:"▸";margin-right:7px}
+.quoteBreakdown[open]>summary::before{content:"▾"}
+.confirmBody .quoteBreakdown dl{margin:0 0 7px}
+.confirmBody .quoteBreakdown dl>div{padding-block:5px;background:none;border-bottom:1px solid #b5a16e}
+.receiptPassport{display:block;color:#455748;font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums;margin:5px 0}

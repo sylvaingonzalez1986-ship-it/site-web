@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, RefreshCw, Warehouse } from "lucide-react";
 import type { KqStorageLotLocation } from "@/lib/kq-storage-cell-view";
 import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
+import { confirmedIndividualJury } from "@/lib/kq-postharvest-passport";
 import { createClientRequestKey } from "@/lib/client-request-key";
 import { startArenaVisiblePolling } from "@/lib/arena-visible-polling";
 import { getKqStorageRefreshDelay, KQ_STORAGE_REFRESH_MS } from "@/lib/kanab-quest-storage-refresh";
@@ -52,6 +53,7 @@ export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest,
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [freshJury,setFreshJury] = useState<{flowerId:string;judgedAt:string}|null>(null);
   const poll = useRef<ReturnType<typeof startArenaVisiblePolling> | null>(null);
   const current = useRef<{ storage: KqStorageSnapshot; received: number } | null>(null);
   const failed = useRef(false);
@@ -95,12 +97,14 @@ export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest,
   }, [api]);
 
   async function act(action: { action: "individual-jury"; flowerId: string } | { action: "place"; flowerId: string; containerCode: string }): Promise<boolean> {
-    const lot = current.current?.storage.lots.find(lot => lot.flowerId === action.flowerId);
-    if (disabled || mutation.current || failed.current || !lot) return false;
+    const before = current.current?.storage;
+    const lot = before?.lots.find(lot => lot.flowerId === action.flowerId);
+    if (disabled || mutation.current || failed.current || !lot || !before) return false;
     mutation.current = true; version.current += 1;
     callbacks.current.onBusyChange?.(true);
     setPending(true); setError(""); setNotice("");
     const fingerprint = JSON.stringify(action);
+    const retry = request.current?.fingerprint === fingerprint;
     if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, key: createClientRequestKey() };
     try {
       const response = await api.request("/api/arena/placard/storage", {
@@ -110,7 +114,16 @@ export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest,
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "La modification du stockage est indisponible.");
       if (!isStorageSnapshot(body)) throw new Error("Le reçu est incomplet. Actualise le stockage avant de réessayer.");
-      if (mounted.current) { accept(body); setNotice(action.action === "place" ? `${lot.varietyName} : rangement enregistré. Les autres lots restent dans leurs contenants.` : "Note du jury enregistrée. Le lot et ta Fleur d’Arène sont conservés."); }
+      const jury = action.action === "individual-jury" ? confirmedIndividualJury(before,body,action.flowerId,retry) : null;
+      if(action.action==="individual-jury"&&!jury) {
+        if(mounted.current) accept(body);
+        throw new Error("Note de ce lot non reçue. Actualise le stockage avant de réessayer.");
+      }
+      if (mounted.current) {
+        accept(body);
+        if(jury) setFreshJury(jury.fresh?{flowerId:action.flowerId,judgedAt:jury.receipt.judgedAt}:null);
+        setNotice(action.action === "place" ? `${lot.varietyName} : rangement enregistré. Les autres lots restent dans leurs contenants.` : "");
+      }
       if (mounted.current && request.current && action.action === "place") onStored?.(request.current.key);
       request.current = null;
       api.notify("kq:storage-updated"); api.notify("kq:equipment-updated");
@@ -156,7 +169,7 @@ export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest,
     </div>
     {notice ? <p className={styles.storageNotice} role="status">{notice}</p> : null}
     {sale.dialog}
-    <KqWarehouseHarvests storage={storage} initialFlowerId={initialFlowerId} runByFlowerId={runByFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
+    <KqWarehouseHarvests freshJury={freshJury} storage={storage} initialFlowerId={initialFlowerId} runByFlowerId={runByFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
       onRetry={() => void poll.current?.refresh()} onOpenHarvests={onOpenOverview}
       onOpenWorkshop={onOpenMarket} onOpenArena={onOpenArena} onIndividualJury={flowerId => act({ action: "individual-jury", flowerId })} juryReturnView={juryReturnView} onSellOverflow={sale.review}
       onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })}

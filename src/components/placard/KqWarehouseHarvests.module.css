@@ -113,3 +113,6 @@
   .overflow .action { width: 100%; }
 }
 .protect:hover:not(:disabled) { --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg")); }
+
+/* Keep the selected lot below the enclosing sticky chapter, never under it. */
+.section{padding-top:8px;scroll-margin-block-start:88px}.heading{margin-bottom:8px}.lot,.selectionNotice{scroll-margin-block-start:88px}.lotSheet{padding:10px 12px}.lotAction{gap:4px}.lotAction .action{width:100%;font-size:.875rem;min-height:44px}.lotAction .protect{font-size:.82rem}.lot [data-individual-jury-receipt]{display:block;width:100%;min-width:0}.lot [data-individual-jury-receipt]:focus-visible{outline:2px solid #08786b;outline-offset:3px}.lot [data-ready=true]{color:inherit}@media(max-width:600px){.lotSheet{padding:10px}.heading h3{font-size:clamp(1.05rem,5vw,1.35rem)}.counts{margin-top:3px}.counts>span{font-size:.75rem}}

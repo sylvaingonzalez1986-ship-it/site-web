@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { KqPrintedArt, KqEstranArt } from "./KqPrintedArt";
+import { KQ_HARVEST_LOT_ART, KQ_HARVEST_COMMERCE_ART } from "./KqPostHarvestArtwork";
 
 describe("Atelier dans le menu du Quartier", () => {
   it("utilise le format compact des autres destinations sans changer les illustrations d’aide", () => {
@@ -44,7 +45,7 @@ describe("Illustrations du menu Destinations", () => {
     "utilise le dessin original pour %s même avec le thème Estran", kind => {
       const game = renderToStaticMarkup(createElement(KqEstranArt, null,
         createElement(KqPrintedArt, { kind, variant: "destination" })));
-      expect(game).toContain(`/placard/ui/navigation/${kind}-v2.webp`);
+      expect(game).toContain(kind === "harvest" ? KQ_HARVEST_LOT_ART : kind === "commerce" ? KQ_HARVEST_COMMERCE_ART : `/placard/ui/navigation/${kind}-v2.webp`);
       expect(game).toContain('alt=""');
       expect(game).toContain('aria-hidden="true"');
       expect(game).not.toContain("data-kq-emblem");

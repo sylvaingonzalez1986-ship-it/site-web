@@ -1744,7 +1744,7 @@ try {
     const showScene = () => page.$eval(scene, node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
     // Crop the rotor when the machine is in the center slot.
     const rotor = [0.454, 0.475, 0.064, 0.04];
-    for (const width of sharedTrimEdgeOnly ? [] : [320, 390, 1440]) {
+    for (const width of sharedTrimEdgeOnly ? [] : process.env.KQ_POSTHARVEST_RECORD === '1' ? [390] : [320, 390, 1440]) {
       await page.setViewport({ width, height: width < 500 ? 844 : 1000, hasTouch: width < 500 });
       await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
       await page.goto(origin, { waitUntil: 'networkidle0' }); await page.evaluate(() => document.fonts.ready);
@@ -1797,6 +1797,12 @@ try {
         await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
         await page.$eval(scene, node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
         await page.waitForFunction(() => document.querySelector('[data-trim-scene]')?.dataset.motionState === 'running');
+        if (process.env.KQ_POSTHARVEST_RECORD === '1') {
+          await page.$eval(canvas, node => node.scrollIntoView({block:'center',behavior:'instant'}));
+          const recorder = await page.screencast({path:resolve(output,'shared-trim-motion-390.webm'),fps:24});
+          await wait(2600);
+          await recorder.stop();
+        }
         const fixedArt = () => painted([.45, .85, .23, .08]);
         const fixedBefore = await fixedArt(), beforeMotion = await painted();
         await wait(400);

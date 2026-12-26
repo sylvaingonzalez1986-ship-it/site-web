@@ -1,0 +1,43 @@
+.network,.audience {min-width:0;padding:9px 10px 8px;color:#fff4d8;background:#153b35;box-shadow:inset 0 0 0 1px #b4a779,inset 0 -3px #102e2a;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);text-align:left}
+.headline,.audienceHeader{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.88rem}
+.headline strong{font:900 1.65rem/1 var(--font-display),Impact,sans-serif;color:#f4c561;font-variant-numeric:tabular-nums}
+.street{position:relative;display:flex;justify-content:center;align-items:end;gap:3px;min-height:62px;padding:7px 0 5px;background:linear-gradient(180deg,transparent 77%,#b49a5e55 78%,#b49a5e55 84%,transparent 85%);}
+.piece,.emptySlot{width:clamp(35px,15%,64px);height:52px;position:relative;display:grid;place-items:center;transform-origin:50% 92%;filter:drop-shadow(0 3px 1px #0e2925);}
+.piece img,.emptySlot img{width:100%;height:100%;object-fit:contain}
+.network[data-commercial-network=shops] .piece img,.network[data-commercial-network=shops] .emptySlot img{object-fit:cover;border:1px solid #d5b97c;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% 100%,0 100%,0 4px)}
+.emptySlot{opacity:.42;filter:grayscale(1)}
+.mark{position:absolute;right:-2px;top:-3px;display:grid;place-items:center;width:22px;height:22px;background:#f3be52;color:#173b34;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%);box-shadow:inset 0 0 0 1px #fff4d8;}
+.piece[data-piece=loss]{filter:grayscale(.85);opacity:.55}
+.piece[data-piece=loss] .mark{background:#e8a398;color:#57291f}
+.remaining{color:#e8d4a0;align-self:center;font-weight:800;font-size:.85rem;white-space:nowrap}
+.delta{display:block;color:#ffdc81;font-size:1.13rem;line-height:1.2;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.delta small{font-size:.77rem;font-weight:700}
+.delta[data-sign=negative]{color:#ffb4a5}
+.network[data-fresh=true] .piece[data-piece=gain]{animation:arrive .65s calc(var(--order)*65ms) cubic-bezier(.16,.68,.26,1) both paused}
+.network[data-fresh=true] .piece[data-piece=loss]{animation:depart .6s calc(var(--order)*55ms) ease-out both paused}
+.network[data-fresh=true][data-motion-state=running] .piece[data-piece]{animation-play-state:running}
+@keyframes arrive{0%{opacity:0;transform:translateY(-13px) scale(.8)}60%{opacity:1;transform:translateY(2px) scale(1.05,.94)}82%{transform:translateY(-1px) scale(.99,1.02)}100%{transform:none;opacity:1}}
+@keyframes depart{0%{opacity:1;transform:none}40%{opacity:.9;transform:translateY(-3px) rotate(-4deg)}100%{opacity:.55;transform:none}}
+.audienceHeader small{color:#f4dbae;font-size:.72rem}
+.funnel{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;gap:6px;text-align:center;padding-top:7px}
+.funnel>div{display:grid;justify-items:center;grid-template-rows:49px auto auto;gap:0;min-width:0}
+.funnel img{object-fit:contain;max-width:100%;max-height:49px}
+.visitors{display:flex;align-items:end;justify-content:center;max-width:100%;overflow:hidden}
+.visitors img{width:37px;max-width:36%;height:43px;object-fit:contain;margin-inline:-3px}
+.funnel>svg{color:#f4c561}
+.funnel strong{font-size:1.4rem;line-height:1.2;color:#f4c561;font-variant-numeric:tabular-nums}
+.funnel small{font-size:.72rem;line-height:1.2}
+.contactArt{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:9px;min-width:0;flex:1}
+.contactIllustration{height:60px;position:relative}
+.contactIllustration>img{width:100%;height:100%;object-fit:cover;border:1px solid #6b7965;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% 100%,0 100%,0 5px)}
+.contactIllustration span{display:grid;place-items:center;position:absolute;right:-4px;bottom:-3px;width:25px;height:25px;background:#b9d1a7;border:1px solid #245047;color:#245047;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
+.contactIllustration span[data-success=false]{background:#e4c4ae;color:#773e2c}
+.contactArt[data-contact-result=miss] img{filter:grayscale(.75)}
+.contactCopy{min-width:0;overflow-wrap:anywhere;display:grid;gap:3px}
+.contactCopy a{min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){.network .piece{animation:none!important}}
+.delta[data-sign=stable]{color:#e6d9bb;font-size:.8rem}
+.delta{font-size:.9rem}
+.street{min-height:72px}
+.piece,.emptySlot{width:clamp(34px,22%,76px);height:60px;flex-shrink:1}
+.piece:only-child,.emptySlot:only-child{width:82px;height:64px}

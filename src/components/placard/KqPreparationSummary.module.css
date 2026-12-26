@@ -16,3 +16,5 @@
 .sources p { margin-block: 8px; }
 .sources a { color: #076c61; text-underline-offset: 3px; }
 @media (max-width: 400px) { .summary .terms dd { flex-basis: 120px; } }
+
+.summary .quantities{margin:8px 0;gap:8px}.summary .terms{margin:0 0 6px}.summary .terms>div{padding-block:7px}.summary .terms dd{font-weight:800}.summary .terms small{margin-top:0;font-size:.72rem}.summary .quantities>div{background:#ffdf91;padding:6px 8px;border-left:3px solid #bc892d}.summary .quantities dd{font-size:clamp(1.3rem,4vw,1.8rem)}

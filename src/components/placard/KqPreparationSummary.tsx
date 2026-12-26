@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react";
+import { KqPostHarvestActionScene } from "./KqPostHarvestActionScene";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import type { KqMarketQuote } from "@/lib/kanab-quest-market";
 import { KqProcessingWorkSummary } from "./KqProcessingWorkSummary";
@@ -12,6 +13,7 @@ export function KqPreparationSummary({ quote, costCents }: KqPreparationReview) 
   const transformed = quote.family === "hash" || quote.family === "rosin";
   const duration = quote.processingDurationSeconds;
   return <div className={styles.summary} data-preparation-summary>
+    <KqPostHarvestActionScene key={quote.route} action="preparation" phase="preview" transformed={transformed} label={transformed ? "Aperçu atelier" : "Aperçu vente"} />
     <dl className={styles.quantities}>
       {transformed ? <><div><dt>Fleurs utilisées</dt><dd>{grams(quote.processedInputGrams)}</dd></div><ArrowRight aria-hidden="true" size={20} /></> : null}
       <div><dt>{transformed ? "Produit prévu" : quote.route === "raw" ? "Fleurs entières" : "Biomasse"}</dt><dd>{grams(quote.productGrams)}</dd></div>

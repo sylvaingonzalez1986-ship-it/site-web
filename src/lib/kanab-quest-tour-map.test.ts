@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyKqStaffCommand, advanceKqStaff, type KqStaffRawSnapshot } from "./kanab-quest-staff";
 import { KQ_STAFF_CITIES } from "./kanab-quest-prospecting";
-import { groupKqTours, kqTourMapPosition, kqTourMapRoute, kqTourMapViewport, projectKqTourMap } from "./kanab-quest-tour-map";
+import { groupKqTours, kqTourMapPosition, kqTourMapRoute, kqTourMapViewport, kqTourMapFrame, projectKqTourMap } from "./kanab-quest-tour-map";
 
 const start = "2026-12-01T08:00:00.000Z";
 function reserved() {
@@ -67,6 +67,8 @@ describe("suivi cartographique des tournées", () => {
       expect(curve.end.x).toBeLessThan(frame.width);
       expect(curve.end.y).toBeGreaterThan(frame.minY);
       expect(curve.end.y).toBeLessThan(frame.minY + frame.height);
+      const crop=kqTourMapFrame(city.id);
+      for(const point of [curve.start,curve.control,curve.end]){expect(point.x).toBeGreaterThan(crop.minX);expect(point.x).toBeLessThan(crop.minX+crop.width);expect(point.y).toBeGreaterThan(crop.minY);expect(point.y).toBeLessThan(crop.minY+crop.height);}
     }
     expect(kqTourMapRoute("inconnue")).toBeNull();
   });

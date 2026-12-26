@@ -25,3 +25,50 @@
 @media(prefers-reduced-motion: reduce) {
   .board[data-moving="true"] .marker { display: none; transition: none; }
 }
+
+/* Estran : le combi est un pictogramme de carte et non une position GPS. */
+.board { border-radius: 0; border: 2px solid #305e57; background: #d3ebe6; overflow: hidden; }
+.marker { width: 58px; height: 39px; border:0; border-radius:0; background:none; overflow:visible; transform:translate(-50%,-88%); filter:drop-shadow(0 3px 1px #18382c55); }
+.marker svg { width:100%;height:100%;overflow:visible; }
+.marker[data-direction="right"] svg { transform:scaleX(-1); }
+.marker canvas { display:none; }
+.traveller { display:flex;align-items:center;gap:8px; }
+.travellerPortrait { flex:0 0 42px;width:42px;height:42px;position:relative;border:1px solid #426b63;overflow:hidden;background:#faedce;display:grid;place-items:center; }
+.travellerPortrait canvas {position:absolute;inset:0;width:100%!important;height:100%!important;}
+.travellerPortrait:has(canvas[data-avatar-state="ready"]) .fallback { visibility:hidden; }
+.routeProgress { stroke:#bb7828;stroke-width:6;fill:none;stroke-linecap:round; }
+.phaseStrip { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:6px 0 0;padding:0;list-style:none; }
+.phaseStrip li { display:grid;justify-items:center;align-content:center;gap:2px; min-height:46px;color:#466058;border-bottom:3px solid #b5c3ad;text-align:center;font-size:.73rem; }
+.phaseStrip li[data-active="true"] { border-color:#c98829;color:#18382c;background:#f8e4ae;font-weight:800; }
+.phaseStrip li[data-past="true"] { border-color:#1b6c58;color:#1b6c58; }
+.mapNetwork { position:absolute;display:flex;align-items:center;gap:2px; transform:translate(-50%,9px);background:#fff2cf;border:1px solid #30695a;padding:2px 4px;color:#174e43;font:bold .75rem system-ui; z-index:2; }
+.receipt {display:grid;gap:8px;background:#fcf1d6;border-block:1px solid #36594f;padding:10px 0;color:#153a33;}
+.receiptHeadline {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;padding:4px 8px;background:#e4ecd7;border:1px solid #889e82; }
+.receiptHeadline img{width:100%;height:auto;max-height:90px;object-fit:contain}
+.receiptHeadline>div{display:grid;gap:1px;}
+.receiptHeadline strong{font-size:clamp(1.3rem,5vw,2rem);line-height:1.04;color:#174e43}
+.receiptHeadline strong span{font-size:.8rem}
+.receiptHeadline small{font-size:.75rem;line-height:1.2}
+.visits{list-style:none;margin:0;padding:0;display:grid;gap:6px;}
+.visits li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;padding:5px 8px;border-bottom:1px solid #9fa58c;}
+.visitArt{position:relative;display:grid;place-items:center;min-height:62px;}
+.visitArt img{width:100%;height:64px;object-fit:contain;}
+.visitArt>span{display:grid;place-items:center;position:absolute;bottom:2px;right:0;width:25px;height:25px;border:2px solid #fff3d4;border-radius:50%;background:#52695d;color:white;}
+.visitArt>span[data-result="success"]{background:#176c55}
+.visitArt>span[data-result="miss"]{background:#8c4742}
+.visitArt>i{position:absolute;top:3px;left:2px;background:#edbd57;color:#184137;border:1px solid #184137;border-radius:50%;height:21px;width:21px;display:grid;place-items:center;}
+.visits li[data-visit-status="pending"] img,.visits li[data-visit-status="awaiting"] img{opacity:.55;}
+.visitCopy{display:grid;gap:3px;overflow-wrap:anywhere;line-height:1.15;}
+.visitCopy small{font-size:.75rem;color:#486459}
+.visitCopy strong{font-size:.93rem}
+.contactLink{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;background:transparent;color:#fff4d8;border:2px solid transparent;border-image:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg")) 40 fill / 12px / 0 stretch;padding:5px 9px;font-weight:800;font-size:.84rem;text-align:center;text-decoration:none;}
+.contactLink:focus-visible {outline:3px solid #dca539;outline-offset:-5px;}
+.receipt[data-motion-state="running"] li[data-fresh="true"] .visitArt {animation:shop-arrival .68s cubic-bezier(.15,.7,.35,1) both;}
+@keyframes shop-arrival{0%{opacity:.3;transform:translateY(7px) scale(.86)}70%{opacity:1;transform:translateY(-2px) scale(1.04)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.board[data-moving="true"] .marker{display:grid;transition:none}.receipt *{animation:none!important}}
+.board[data-moving="true"][data-motion-state="running"] .marker { animation:combi-suspension 1.25s ease-in-out infinite; }
+@keyframes combi-suspension{0%,100%{transform:translate(-50%,-88%) rotate(0)}40%{transform:translate(-50%,-91%) rotate(-1deg)}70%{transform:translate(-50%,-88%) rotate(.65deg)}}
+@media(prefers-reduced-motion:reduce){.board .marker{animation:none!important}}
+/* Frame the approved vehicle itself; exclude the incidental flowers and cottage from the receipt. */
+.vanPortrait{display:grid;place-items:center;overflow:hidden;}
+.receiptHeadline .vanPortrait img{width:128%;max-width:none;max-height:none;transform:translateX(4%);clip-path:polygon(15% 77%,17% 58%,21% 39%,24% 29%,28% 22%,34% 17%,45% 14%,57% 16%,65% 20%,71% 28%,75% 37%,78% 72%,76% 93%,68% 99%,62% 96%,59% 88%,46% 88%,46% 99%,33% 100%,29% 92%,24% 88%,17% 85%);}

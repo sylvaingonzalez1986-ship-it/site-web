@@ -94,7 +94,7 @@ try{
  const text=()=>page.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
  const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Page has no horizontal overflow');
  const shot=async name=>{await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished));});await page.screenshot({path:resolve(output,name+'.png'),fullPage:true});};
- const selectTab=async id=>{if(id==='invoices'){await click('Factures & disponible');}else{if(!await page.$('#treasury-dossier'))await click('Comptabilité détaillée');await page.select('#treasury-dossier',id);}await page.waitForSelector('#treasury-panel-'+id);};
+ const selectTab=async id=>{if(id==='invoices'){await click('Factures & disponible');}else{if(!await page.$('#treasury-dossier'))await click('Comptabilité détaillée');await page.select('#treasury-dossier',id);}await page.waitForSelector('#treasury-panel-'+id);if(id==='overview'){await page.waitForSelector('[data-treasury-details], #treasury-panel-overview [role="alert"]',{timeout:24000});if(await page.$('[data-treasury-details]'))await page.$eval('[data-treasury-details]',e=>{if(!e.open)e.open=true;});}};
  const assertBankSeparated = async () => {
   assert.equal(await page.$('[data-staff-accounting], #treasury-dossier, [data-guide-invoices-tab]'), null);
   await assertBankService(page, 'loans');

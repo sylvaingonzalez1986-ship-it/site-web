@@ -25,6 +25,7 @@ export function KqCommerceWorkshopScene({ quote, stock, now }: Props) {
   const hasClock = now !== undefined && Number.isFinite(now);
   const validDeadline = readyAt !== undefined && Number.isFinite(readyAt) && new Date(readyAt).getUTCFullYear() < 9999;
   const phase = quote ? "preview" : job ? !hasClock ? "unknown" : job.status === "completed" ? "ready" : job.status === "blocked" ? "blocked" : "pending" : !validDeadline || !hasClock ? "unknown" : readyAt > now! ? "pending" : "ready";
+  const workingProp = phase === "pending" && job?.status === "running" && validDeadline && readyAt! > now!;
   const minutes = phase === "pending" && validDeadline ? Math.max(0, Math.ceil((readyAt! - now!) / 60000)) : null;
   // A route illustration, never a claim that this particular machine is installed or running.
   const illustrationCode = definition.family === "rosin" ? "PRESS-0600" : route === "static-sift" ? "STATIC-PLASMA" : route === "ice-water-hash" || route === "hash-signature" ? "WASHER-25L" : "SIFT-TRAY";
@@ -32,10 +33,10 @@ export function KqCommerceWorkshopScene({ quote, stock, now }: Props) {
   const equipment = equipmentCodes.map(code => getKqEquipmentArtwork(code)).filter(item => item !== null).slice(0, 3);
   if (!transformed) return null;
 
-  return <aside ref={ref} className={styles.scene} data-commerce-workshop-scene data-phase={phase} data-processing-status={job?.status} data-motion-state={status} data-motion-enabled={motionEnabled || undefined} aria-label={quote ? "Aperçu de la transformation" : "Disponibilité du produit transformé"}>
+  return <aside ref={ref} className={styles.scene} data-commerce-workshop-scene data-phase={phase} data-processing-status={job?.status} data-working-prop={workingProp || undefined} data-motion-state={status} data-motion-enabled={motionEnabled || undefined} aria-label={quote ? "Aperçu de la transformation" : "Disponibilité du produit transformé"}>
     <div key={route} className={styles.art} aria-hidden="true">
       {equipment.map(item => <Image key={item.src} src={item.src} alt="" width={160} height={160} sizes="88px" />)}
-      <span className={styles.signal}>
+      <span className={styles.worklight}/><span className={styles.signal}>
         {phase === "ready" ? <Check size={22} /> : <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /><path d="M20 7v3M33 20h-3M20 33v-3M7 20h3" /><path className={styles.clockHand} data-commerce-waiting-hand d="M20 20V12M20 20h7" /><circle cx="20" cy="20" r="1.5" /></svg>}
       </span>
     </div>

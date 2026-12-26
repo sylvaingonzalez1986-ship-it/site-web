@@ -14,6 +14,7 @@ import { formatKqCommerceGameMinutes, formatKqCommerceWorkRemaining, getKqCommer
 import { getKqOnlineListingViewState, type KqOnlineListingViewState } from "@/lib/kanab-quest-online-listing-state";
 import { KqMerchActivity } from "./KqMerchActivity";
 import { KqOnlineSalesJournal } from "./KqOnlineSalesJournal";
+import { KqShopSaleScene } from "./KqLivingShop";
 import { KqChapterHeading } from "./KqChapterHeading";
 import { KqPriceSlider } from "./KqPriceSlider";
 import { hasKqPriceLoyaltyRisk } from "./kq-price-slider";
@@ -282,6 +283,7 @@ export function KqOnlineDashboard({ data, busy, onAsk, onOpenBusiness, onOpenMer
     <KqChapterHeading title="Mon stock en vente" titleId={`${id}-title`} compact />
     {!online.site.active ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><div><p>{online.site.createdAt ? "Boutique suspendue : tes paquets sont conservés, les commandes sont à l’arrêt." : data.computerOwned ? "Ouvre gratuitement ta boutique pour commencer les ventes en ligne." : "Il te faut un ordinateur avant d’ouvrir ta boutique."}</p>{!data.computerOwned ? <button type="button" data-online-computer-link className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur · {formatKqCash(KQ_COMPUTER_PRICE_CENTS)}</button> : <Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}><Settings2 size={16} aria-hidden="true" />{online.site.createdAt ? "Voir la réactivation" : "Ouvrir ma boutique"}<ArrowRight size={15} aria-hidden="true" /></Link>}</div></div> : null}
 
+    <KqShopSaleScene data={data}/>
     <KqOnlineSalesJournal revision={`${online.stats.orders}:${online.merch?.stats.unitsSold ?? ""}`} latestPayoutCents={activity.receipts[0]?.netPayoutCents} />
 
     {showRayons ? <div className={styles.filters} role="group" data-kq-palette="choices" aria-label="Choisir un rayon"><button type="button" aria-pressed={rayon === "flowers"} onClick={() => { setRayonsOpened(true); setRayon("flowers"); }}>Fleurs et extraits<span>{number(remainingPackets, 0)} paquets</span></button><button ref={merchTab} type="button" data-online-rayon="merch" aria-pressed={rayon === "merch"} onClick={() => { setRayonsOpened(true); setRayon("merch"); }}>Produits dérivés<span>{activity.merch.remainingUnits === null ? "—" : number(activity.merch.remainingUnits, 0)} articles</span></button></div> : null}

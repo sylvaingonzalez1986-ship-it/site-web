@@ -8,6 +8,7 @@ import { KqShopPackage } from "./KqShopLabelArtwork";
 import { type KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { getKqOnlinePackaging, type KqOnlineListing, type KqOnlineSnapshot } from "@/lib/kanab-quest-online";
 import { getKqOnlineListingViewState } from "@/lib/kanab-quest-online-listing-state";
+import { KqShopSaleScene } from "./KqLivingShop";
 import styles from "./KqShopShowcase.module.css";
 
 const copy = {
@@ -116,6 +117,7 @@ export function KqShopShowcase({ data, listingId, onSelectListing, onPrepare }: 
       </ul>
       {onPrepare && !customer && <button type="button" className={styles.button} onClick={onPrepare}><Plus size={16} aria-hidden="true" />{t.prepare}</button>}
     </div>}
+    {!customer && <KqShopSaleScene data={data}/>}
     <section className={styles.basket} id={trialId} hidden={!customer} aria-label={t.trial} data-shop-test-cart>
       <h3><ShoppingBag size={18} aria-hidden="true" />{t.trial}</h3>
       {lines.length ? <ul>

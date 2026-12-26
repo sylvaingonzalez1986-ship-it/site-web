@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KqPostHarvestRibbon } from "./KqPostHarvestRibbon";
 import { KqDryingSupport } from "./KqDryingSupport";
 import type { KqDryingLiveLoss } from "@/lib/kq-drying-live-loss";
 import { formatKqCultureRealDelay } from "./KqCultureTimeline";
@@ -9,8 +10,8 @@ import styles from "./KqWarehousePilotage.module.css";
 import amounts from "./KqDryingInventorySummary.module.css";
 import { formatKqDryingGrams } from "@/lib/kq-drying-inventory";
 
-export function KqActiveDryingLot({ name, zone, runId, zoneId, cycle, now, href, onOpen, locked, loss, freshGrams, expectedDryGrams, provisional, campaign, grossDryGrams, showLotHumidity = true }: {
-  loss?: KqDryingLiveLoss; freshGrams?: number; expectedDryGrams?: number; grossDryGrams?: number; provisional?: boolean; campaign?: boolean; runId?: string; zoneId?: string; showLotHumidity?: boolean; name: string; zone?: string; cycle: KqCultureCycle; now: number; href: string; onOpen?: (href: string) => void; locked?: boolean;
+export function KqActiveDryingLot({ name, zone, runId, flowerId, zoneId, cycle, now, href, onOpen, locked, loss, freshGrams, expectedDryGrams, provisional, campaign, grossDryGrams, showLotHumidity = true }: {
+  loss?: KqDryingLiveLoss; freshGrams?: number; expectedDryGrams?: number; grossDryGrams?: number; provisional?: boolean; campaign?: boolean; runId?: string; flowerId?: string; zoneId?: string; showLotHumidity?: boolean; name: string; zone?: string; cycle: KqCultureCycle; now: number; href: string; onOpen?: (href: string) => void; locked?: boolean;
 }) {
   const view = getKqDryingRunProgress(cycle, now);
   const mass = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits:1});
@@ -24,6 +25,7 @@ export function KqActiveDryingLot({ name, zone, runId, zoneId, cycle, now, href,
     </svg>}<strong>{name}{zone && ` · ${zone}`}</strong>
       <small>{state}{view?.phase === "drying" && ` · ${view.percent} %`}{!!view?.remaining && <> · Encore {formatKqCultureRealDelay(view.remaining)}{cycle.dryingReadyAt &&
         <> · <time dateTime={cycle.dryingReadyAt}>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(cycle.dryingReadyAt))}</time></>}</>}</small>
+      <KqPostHarvestRibbon stage="drying" label={state} flowerId={flowerId} runId={runId} />
       <dl className={amounts.lotWeights} aria-label="Quantités du lot">
         <div><dt>Frais récolté</dt><dd>{formatKqDryingGrams(freshGrams, "Non enregistré")}</dd></div>
         <div><dt>Sec net attendu</dt><dd>{formatKqDryingGrams(expectedDryGrams)}{expectedDryGrams !== undefined && provisional && <small> · provisoire</small>}</dd></div>

@@ -429,7 +429,7 @@ try {
    await page.waitForFunction(()=>[...document.querySelectorAll('[aria-label="Mon commerce"] img')].every(img=>img.complete&&img.naturalWidth>0));
    assert.equal(await page.$eval('[aria-label="Ta réputation"] progress',e=>e.value),28);
    const overviewText=await page.$eval('[aria-label="Mon commerce"]',e=>e.innerText);
-   assert(overviewText.includes('288 points'));assert(overviewText.includes('Signature locale'));assert(overviewText.includes('0 fidèles'));
+   assert(overviewText.includes('288 points'));assert(overviewText.includes('Signature locale'));assert.equal(await page.$eval('[aria-label="Mon commerce"] [aria-label="Clientèle en ligne"]',e=>e.innerText.includes('0')),true);
    assert.equal(await page.$$eval('[aria-label="Dernières ventes"] > ul > li',rows=>rows.length),3);
    const panel=await page.$('[aria-label="Mon commerce"]');await panel.screenshot({path:resolve(output,'mon-commerce-'+width+'.png')});
    await page.$eval('[aria-label="Mon commerce"] details > summary',e=>e.click());

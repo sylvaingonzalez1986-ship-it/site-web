@@ -25,3 +25,8 @@
   .field { font-size:.9375rem; }
   .field select { font-size:1rem; }
 }
+.register > ul > li > :is(button,a[href]){min-width:120px;max-width:100%}
+@media(max-width:440px){.register > ul > li{display:grid;grid-template-columns:1fr;gap:6px}.register > ul > li > :is(button,a[href]){width:100%;min-height:44px}}
+.register > details > summary{min-height:44px;display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:650;font-size:.86rem;}
+.register > details > summary::before{content:"▸";font-size:.85em}
+.register > details[open] > summary::before{content:"▾"}

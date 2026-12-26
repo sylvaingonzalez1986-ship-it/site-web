@@ -64,6 +64,7 @@ export function KqDryerAirPlan({ state, actions, failed, installedState = state,
   const inspected = inspecting ? storageView?.cells.find(cell => cell.id === inspectedId) : undefined;
   const [pickedObject, setPickedObject] = useState<string | null>(null);
   const [lastMoved, setLastMoved] = useState<string>();
+  const [placementGesture, setPlacementGesture] = useState(0);
   const [target, setTarget] = useState<KqDryerCell | null>(null);
   const [message, setMessage] = useState("");
   const svg = useRef<SVGSVGElement>(null);
@@ -143,7 +144,7 @@ export function KqDryerAirPlan({ state, actions, failed, installedState = state,
     if (!canMove) return;
     if (!cell) { setMessage("Choisis un emplacement dans la pièce."); setTarget(null); return; }
     if (!onMove?.(zoneId, cell)) { setMessage("Emplacement occupé ou hors du plan."); setTarget(cell); return; }
-    setLastMoved(zoneId); stopSelecting(); focusObject(zoneId);
+    setLastMoved(zoneId); setPlacementGesture(n=>n+1); stopSelecting(); focusObject(zoneId);
   }
   const shared = kind === "drying" && roomForecast?.status === "forecast" ? roomForecast : undefined;
   const shownCells = shared ? cells : cells.filter(cell => cell.method === method);
@@ -235,7 +236,12 @@ export function KqDryerAirPlan({ state, actions, failed, installedState = state,
         return <g key={zone.id} data-dryer-fitting={zone.deviceCode} data-storage-fitting={kind === "storage" ? zone.deviceCode : undefined} data-dryer-grid={`${zone.x}:${zone.y}`} className={inspecting ? styles.storageInspectFigure : undefined}
           pointerEvents="none">
           <title>{storeFixture?.label ?? zone.name}</title>
-          {zone.id === pickedObject && <polygon points={cellShape(zone, zone.width, zone.height)} fill="#efcb68" fillOpacity=".45" stroke="#6e6035" strokeWidth="1.3" />}
+          {zone.id === pickedObject && <g aria-hidden="true" data-postharvest-object-focus>
+            <polygon points={cellShape(zone, zone.width, zone.height)} fill="#efcb68" fillOpacity=".45" stroke="#ffdf91" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          </g>}
+          {zone.id === lastMoved && !active && placementGesture > 0 && <g key={placementGesture} aria-hidden="true" data-postharvest-object-contact data-motion={motionEnabled || undefined} className={ui.objectContact}>
+            <polygon points={cellShape(zone,zone.width,zone.height)} fill="none" stroke="#ffd978" strokeWidth="4" vectorEffect="non-scaling-stroke" />
+          </g>}
           {!webgl && (appliance ? <g transform={`translate(${mid.x},${mid.y}) scale(${scale/20})`}>
             <KqDryerMachineDrawing code={zone.deviceCode} running={running.has(zone.id)} animate={motionEnabled}/>
           </g> : <>

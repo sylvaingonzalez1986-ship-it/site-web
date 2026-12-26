@@ -11,3 +11,5 @@
 .detail svg { flex:none; }
 .row[data-drying-balance="blocked"] .detail { color:#7f3b23; }
 .row [data-transfer-preview] { display:grid; gap:.3rem; overflow-wrap:anywhere; }
+
+.row[data-drying-transfer-row]>dl[aria-label="Quantités du lot confirmé"]{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px 0}.row[data-drying-transfer-row]>dl[aria-label="Quantités du lot confirmé"]>div{border:0;border-left:2px solid #6c907a;padding:3px 4px;line-height:1.28}.row[data-drying-transfer-row]>dl dt{font-size:.77rem;line-height:1.2}.row[data-drying-transfer-row]>dl dd{font-size:1.02rem;line-height:1.2}.row[data-drying-transfer-row]>dl small{font-size:.7rem;line-height:1.1}.row[data-drying-transfer-row]>button{justify-self:stretch;width:100%;min-height:44px}.row[data-drying-transfer-row] [data-transfer-preview]{font-size:.76rem;gap:2px}.row[data-drying-transfer-row] > details > summary{min-height:44px;align-content:center;cursor:pointer}

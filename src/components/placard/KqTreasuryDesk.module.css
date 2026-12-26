@@ -227,3 +227,11 @@
 }
 .page .financeNav > button[aria-pressed=true] { background:transparent; border-color:transparent; box-shadow:none; --game-control-art:var(--game-control-gold,url('/placard/ui/estran-control-gold.svg')); }
 @media (max-width:440px) { .page .financeNav > button { flex-basis:9rem; } }
+
+/* The first read is the visual statement; full accounting remains one touch away. */
+.extraGraphs { margin-top:12px; border-block:1px solid #9aab94; min-width:0; }
+.extraGraphs > summary { min-height:44px; display:flex; align-items:center; font-weight:750; font-size:.95rem; cursor:pointer; padding:8px 4px; }
+.extraGraphs > summary::before { content:"▸"; margin-right:8px; }
+.extraGraphs[open] > summary::before { content:"▾"; }
+.page .financeNav > button:not([aria-pressed=true]) { --game-control-art:var(--game-control-blue,url('/placard/ui/estran-control-blue.svg'));color:#fff4d8 }
+.page .financeNav > button[aria-pressed=true] { color:#172923 }

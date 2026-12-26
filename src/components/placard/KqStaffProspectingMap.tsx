@@ -3,11 +3,12 @@
 import { KqHelpDashboard, KqHelpGrid, KqHelpNote } from "./KqHelpDashboard";
 import Image from "next/image";
 import { useEffect, useId, useRef } from "react";
-import { Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MapPin, Store } from "lucide-react";
 import { KQ_BRITTANY_DEPARTMENTS, KQ_BRITTANY_MAP_SOURCE } from "@/data/kq-brittany-map";
 import { KQ_FLAVORS, type KqFlavorCode } from "@/lib/kanab-quest-buddie-flavors";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_PROSPECTING_DEPARTMENTS, KQ_PROSPECTING_INTEREST_LABELS, KQ_STAFF_CITIES, type KqProspectingProduct } from "@/lib/kanab-quest-prospecting";
+import { getKqProspectedShops } from "@/lib/kanab-quest-prospected-shops";
 import { kqTourMapPoint } from "@/lib/kanab-quest-tour-map";
 import styles from "./KqStaffProspectingMap.module.css";
 import { KqTourQuotePreview, type KqTourPreviewProps } from "./KqTourQuotePreview";
@@ -53,6 +54,8 @@ export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, 
   const mapViewportRef = useRef<HTMLDivElement>(null);
   const mapBoardRef = useRef<HTMLDivElement>(null);
   const city = KQ_STAFF_CITIES.find(item => item.id === cityId);
+  const named = getKqProspectedShops(prospecting, []);
+  const namedCount = (id:string) => named.filter(shop=>shop.id.startsWith(id+":")).length;
   const department = city ? KQ_PROSPECTING_DEPARTMENTS.find(item => item.code === city.department) : undefined;
   const { width, height, north } = mapBounds;
   useEffect(() => {
@@ -97,12 +100,12 @@ export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, 
               <g className={styles.north} transform="translate(831 66)"><path d="M0 35V5M-5 13L0 5L5 13" /><text x="0" y="0" textAnchor="middle">N</text></g>
             </svg>
             {mapCities.map(entry => {
-              const item = entry.city, selected = item.id === cityId;
+              const item = entry.city, selected = item.id === cityId, count = namedCount(item.id);
               return <button key={item.id} type="button" className={styles.mapPin} data-prospecting-map-pin={item.id}
                 style={{ left: entry.x / width * 100 + "%", top: (entry.y - north) / height * 100 + "%" }}
-                aria-label={item.name + " · " + item.departmentName} aria-pressed={selected} disabled={disabled}
+                aria-label={item.name + " · " + item.departmentName + (count ? " · "+count+" contact(s) nommé(s)" : "")} aria-pressed={selected} disabled={disabled}
                 onClick={() => selectCity(item.id)}>
-                {selected ? <Check size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}<span>{item.name}</span>
+                {selected ? <Check size={12} aria-hidden="true" /> : <MapPin size={12} aria-hidden="true" />}<span>{item.name}</span>{count>0&&<span className={styles.pinContact} data-map-contact-count={count} aria-hidden="true"><Store size={11}/>{count}</span>}
               </button>;
             })}
           </div>
@@ -116,7 +119,7 @@ export function KqStaffProspectingMap({ cityId, onCityChange, disabled = false, 
         </figcaption>
       </figure>
       {city ? <>
-        <div className={styles.selection}><header className={styles.cityHeading}><MapPin size={22} aria-hidden="true" /><div><h5>{city.name}</h5><p>{city.department} · {city.departmentName}</p></div></header>{bookingOnly ? <Image className={styles.tourArt} src="/placard/ui/prospection-tournee.webp" alt="" width={148} height={73} sizes="(max-width: 500px) 118px, 148px" /> : <dl className={styles.numbers}><div><dt>Frais de déplacement</dt><dd>{formatKqCash(city.travelCents)}</dd></div></dl>}</div>
+        <div className={styles.selection}><header className={styles.cityHeading}><MapPin size={22} aria-hidden="true" /><div><h5>{city.name}</h5><p>{city.department} · {city.departmentName}</p>{namedCount(city.id)>0&&<span className={styles.cityContacts}><Store size={16}/> {namedCount(city.id)} contact{namedCount(city.id)>1?"s":""} nommé{namedCount(city.id)>1?"s":""}</span>}</div></header>{bookingOnly ? <Image className={styles.tourArt} src="/placard/ui/prospection-tournee.webp" alt="" width={148} height={73} sizes="(max-width: 500px) 118px, 148px" /> : <dl className={styles.numbers}><div><dt>Frais de déplacement</dt><dd>{formatKqCash(city.travelCents)}</dd></div></dl>}</div>
         {tourPreview ? <KqTourQuotePreview cityId={city.id} onCityChange={selectCity} initiallyOpen={bookingOnly} {...tourPreview} /> : null}
         <details className={styles.marketProfile} data-prospecting-profile><summary>Connaître le marché local</summary><div className={styles.profileContent}>
           <dl className={styles.network}><div><dt>Partenariats signés ici</dt><dd>{(prospecting[city.id] ?? 0).toLocaleString("fr-FR")}</dd></div><div><dt>Réseau actuel de la ferme</dt><dd>{networkPartners.toLocaleString("fr-FR")} boutique{networkPartners > 1 ? "s" : ""}</dd></div></dl>

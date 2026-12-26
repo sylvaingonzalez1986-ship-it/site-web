@@ -2,7 +2,6 @@
 
 import { KqGameLoading } from "./KqGameLoading";
 import { KqCounterArt } from "./KqCounterArt";
-import Image from "next/image";
 import Link from "next/link";
 import { useId, type ReactNode, type RefObject } from "react";
 import { ArrowRight, ChevronRight, Leaf, Package, RefreshCw, ShoppingBag, Store, TrendingUp, Wallet, Clock3, MapPin } from "lucide-react";
@@ -10,7 +9,6 @@ import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { kqGameElapsedMs, KQ_LEGACY_GAME_DAY_MS, KQ_FAST_GAME_DAY_MS } from "@/lib/kanab-quest-game-clock";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
-import { getKqOnlinePackaging } from "@/lib/kanab-quest-online";
 import { getKqCommerceWorkOrders, formatKqCommerceWorkRemaining, formatKqCommerceGameMinutes } from "@/lib/kanab-quest-commerce-work";
 import { getKqShopDashboard } from "@/lib/kanab-quest-shop-strategy";
 import { getKqShopActivity } from "@/lib/kanab-quest-shop-activity";
@@ -18,6 +16,8 @@ import { hasKqCommerceProfessionalLot } from "@/lib/kanab-quest-commerce-guidanc
 import { KqAllocationBar, KqProgressMeter } from "./KqVisuals";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
+import { KqAudienceProgress, KqNetworkProgress } from "./KqCommercialProgress";
+import { KqLivingShop } from "./KqLivingShop";
 import styles from "./KqShopOverview.module.css";
 
 type Props = {
@@ -129,10 +129,18 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
       </section>
 
       <div className={styles.metrics} aria-label="Les chiffres de ma boutique">
-        <Destination href="/arene/placard?view=staff&section=accounting" onNavigate={onOpenTreasury} className={styles.metric}><span className={styles.metricLabel}><Wallet size={18} aria-hidden="true" />Trésorerie</span><strong>{formatKqCash(data.cashCents)}</strong><small>Disponible dans le jeu<ChevronRight size={14} aria-hidden="true" /></small></Destination>
+        <Destination href="/arene/placard?view=staff&section=accounting" onNavigate={onOpenTreasury} className={styles.metric}><span className={styles.metricLabel}><Wallet size={18} aria-hidden="true" />Trésorerie</span><strong>{formatKqCash(data.cashCents)}</strong><small>Entrées, sorties et comptes<ChevronRight size={14} aria-hidden="true" /></small></Destination>
         <button type="button" className={styles.metric} onClick={onPrepareStock}><span className={styles.metricLabel}><Leaf size={18} aria-hidden="true" />Lots à vendre</span><strong>{number(rawLots.length + stocks.length)}</strong><small>Récoltes et produits préparés<ChevronRight size={14} aria-hidden="true" /></small></button>
         {merchOnly ? <button type="button" className={styles.metric} data-open-merch onClick={onOpenMerch ?? onOpenBusiness ?? (() => onViewSales())}><span className={styles.metricLabel}><ShoppingBag size={18} aria-hidden="true" />Produits dérivés</span><strong>{activity?.merch.activeUnits == null ? "—" : number(activity.merch.activeUnits)}</strong><small>{activity?.merch.activeUnits == null ? "Stock indisponible" : !online?.site.active ? "Ventes en ligne à l’arrêt" : "En rayon"}<ChevronRight size={14} aria-hidden="true" /></small></button> : <button type="button" className={styles.metric} onClick={() => onViewSales()}><span className={styles.metricLabel}><Package size={18} aria-hidden="true" />Paquets en rayon</span><strong>{activity?.flowers.activePackets == null ? "—" : number(activity.flowers.activePackets)}</strong><small>{!online ? "Suivi indisponible" : !online.site.active ? "Ventes en ligne à l’arrêt" : `${listings.length} annonce${listings.length > 1 ? "s" : ""} active${listings.length > 1 ? "s" : ""}`}<ChevronRight size={14} aria-hidden="true" /></small></button>}
       </div>
+
+      {online ? <KqLivingShop data={data} onSelect={onViewSales} onMerch={onOpenMerch ?? onOpenBusiness ?? (()=>onViewSales())} onSales={()=>onViewSales()}/> : null}
+
+      <section className={styles.commercialNetwork} aria-label="Mon réseau commercial">
+        <KqNetworkProgress kind="shops" total={data.shopPartners} label="Boutiques partenaires" />
+        <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />
+        {online && dashboard ? <KqAudienceProgress visits={dashboard.visitorsPerDay} orders={dashboard.ordersPerDay} /> : null}
+      </section>
 
       {online && (workOrders.length > 0 || online.site.paidUntil || marketing) ? <section className={styles.register} aria-labelledby={`${id}-work`} data-commerce-work-overview>
         <div className={styles.sectionHeading}><h2 id={`${id}-work`}>Travaux et échéances</h2></div>
@@ -147,11 +155,6 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
         <TrendingUp size={22} aria-hidden="true" /><span><strong>Demandes clients</strong><small>{!demand ? "Suivi indisponible · réessayer" : activeDemands.length ? `${activeDemands.length} demande${activeDemands.length > 1 ? "s" : ""} avec une prime · ${hoursRemaining} h restantes environ` : "Voir les prochains besoins"}</small></span><ArrowRight size={18} aria-hidden="true" />
       </button>
       </div>
-
-      {listings.length > 0 ? <section className={styles.register} aria-labelledby={`${id}-shelf`}>
-        <div className={styles.sectionHeading}><h2 id={`${id}-shelf`}>En vente</h2><button type="button" className={styles.textButton} onClick={() => onViewSales()}>Mon stock en vente<ArrowRight size={15} aria-hidden="true" /></button></div>
-        <ul className={styles.shelf}>{listings.slice(0, 3).map(({ listing }) => <li key={listing.id}><button type="button" onClick={() => onViewSales(listing.id)}><Image src={getKqOnlinePackaging(listing.packagingCode)?.image ?? "/placard/equipment-sylvain-v1/packaging-kraft.webp"} alt="" width={58} height={68} /><span><strong>{listing.name}</strong><small>{number(listing.remainingPackets)} paquets · {listing.formatGrams} g</small><b>{formatKqCash(listing.packetPriceCents)}<small> / paquet</small></b></span><ChevronRight size={16} aria-hidden="true" /></button></li>)}</ul>
-      </section> : null}
 
       {activity && (activity.merch.inventory === null || (activity.merch.inventory?.length ?? 0) > 0) ? <Destination href="/arene/placard?view=market&section=management&business=merch" onNavigate={onOpenMerch ?? onOpenBusiness} className={styles.merchShortcut}><ShoppingBag size={22} aria-hidden="true" /><span><strong>Mes produits dérivés</strong><small>{activity.merch.activeUnits === null ? "Stock indisponible · vérifier mon atelier" : `${number(activity.merch.activeUnits)} articles en rayon`}{activity.merch.paused?.length ? ` · ${activity.merch.paused.length} référence${activity.merch.paused.length > 1 ? "s" : ""} hors vitrine` : ""}{activity.merch.soldOut?.length ? ` · ${activity.merch.soldOut.length} épuisée${activity.merch.soldOut.length > 1 ? "s" : ""}` : ""}</small></span><ArrowRight size={18} aria-hidden="true" /></Destination> : null}
 

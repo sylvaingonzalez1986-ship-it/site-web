@@ -85,3 +85,16 @@ export function projectKqTourMap(legs: readonly KqStaffTask[], clock: number) {
   }
   return view("arrived", last.status === "completed" ? "De retour à la ferme" : "Retour prévu à la ferme", 0, last.tour.part, null);
 }
+
+/** Frame both endpoints at a readable scale, including short local journeys.
+ * The curve is schematic, not GPS: the crop never changes its geometry. */
+export function kqTourMapFrame(cityId:string) {
+  const route=kqTourMapRoute(cityId);
+  if(!route) return {minX:0,minY:0,width:770,height:445};
+  const points=[route.start,route.control,route.end];
+  const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+  const minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
+  const height=Math.max(140,maxY-minY+100,(maxX-minX+100)/1.8);
+  const width=height*1.8;
+  return {minX:(minX+maxX-width)/2,minY:(minY+maxY-height)/2,width,height};
+}

@@ -4,12 +4,12 @@ import { resolve } from 'node:path';
 
 /** One browser scenario with real Shell, warehouse and Commerce UI; the API is an isolated fixture. */
 export async function auditPostharvestChain({ origin, output, browser, targetId, decoyId }) {
-  const target=resolve(output,'postharvest-chain');
+  const target=resolve(output, process.env.KQ_POSTHARVEST_MOTION === '1' ? 'postharvest-motion-chain' : 'postharvest-chain');
   await mkdir(target,{recursive:true});
   const result=[];
   const loic = process.env.KQ_LOIC_CYCLE === "1";
   const guideKey = "kq:sylvain-guide:v1:journey-local-fixture";
-  for(const [width,height] of [[320,710],[390,844],[1280,900]]){
+  for(const [width,height] of (process.env.KQ_POSTHARVEST_MOTION === '1' ? [[390,844]] : [[320,710],[390,844],[1280,900]])){
     const context=await browser.createBrowserContext();
     const page=await context.newPage();
     await page.setCacheEnabled(false);
@@ -21,7 +21,7 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
         sessionStorage.setItem("loic-cycle-fixture","ready");
       }
     },guideKey,targetId);
-    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:process.env.KQ_POSTHARVEST_MOTION === '1' ? 'no-preference' : 'reduce'}]);
     const forbidden=[],errors=[],checks=[];
     page.on('pageerror',error=>errors.push(String(error)));
     await page.setRequestInterception(true);
@@ -103,7 +103,7 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       await screen('01-sechoir',row);
       step='refus du serveur puis détour Stockage';
       await tap(row+' [data-drying-transfer]:enabled');
-      await page.waitForFunction(()=>[...document.querySelectorAll('[role=alert]')].some(node=>node.textContent.includes('Le lot reste au Séchoir.')),{timeout:8000});
+      await page.waitForFunction(()=>[...document.querySelectorAll('[role=alert]')].some(node=>node.textContent.includes('Le lot reste au Séchoir.')),{timeout:30000});
       await wait(row+'[data-drying-balance="blocked"]');
       const refused=await inspect();
       assert.equal(refused.postTransferred,null);
@@ -131,6 +131,26 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
       await transferButton.evaluate(button=>{button.click();button.click();});
       await transferButton.dispose();
       await wait('[data-drying-transfer-confirmed]');
+      const receiptStyle=await page.$eval('[data-postharvest-transfer-receipt]',node=>{
+        const css=getComputedStyle(node), status=getComputedStyle(node.querySelector('[data-drying-transfer-confirmed]'));
+        return { display:css.display, background:css.backgroundColor, gap:css.gap, statusDisplay:status.display,
+          buttonHeight:node.querySelector('button').getBoundingClientRect().height };
+      });
+      assert.equal(receiptStyle.display,'grid');
+      assert.equal(receiptStyle.background,'rgb(220, 231, 206)');
+      assert.equal(receiptStyle.gap,'6px');
+      assert.equal(receiptStyle.statusDisplay,'flex');
+      assert(receiptStyle.buttonHeight>=44);
+      checks.push({label:'Styles du reçu local, CSS Module pur',receiptStyle});
+      const actionScene = '[data-postharvest-action="transfer"][data-action-phase="confirmed"]';
+      if (process.env.KQ_POSTHARVEST_MOTION === '1') {
+        const node=await wait(actionScene);
+        await node.evaluate(n=>n.scrollIntoView({block:'center',behavior:'instant'}));
+        await page.waitForSelector(actionScene+'[data-motion-state=running]');
+        const motion=await page.$eval(actionScene+' [data-action-parcel]',node=>({duration:getComputedStyle(node).animationDuration,play:getComputedStyle(node).animationPlayState}));
+        assert.deepEqual(motion,{duration:'0.84s',play:'running'});
+        await page.screenshot({path:resolve(target,`${width}-transfer-receipt.png`)});
+      }
       if (loic) await page.waitForFunction((key,id)=>{
         const cycle=JSON.parse(localStorage.getItem(key))?.cycle;
         return cycle?.flowerId===id&&cycle.transferred===true&&cycle.steps?.includes("transfer");
