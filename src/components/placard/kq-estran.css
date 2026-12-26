@@ -77,7 +77,9 @@
   border-inline-start: 3px double var(--kq-pine);
   font-weight: 650;
 }
-[data-kq-skin="estran"] [data-village-prototype] > header nav > button:not([aria-controls]):not(:active):not(:hover) {
+/* The header toolbar is not the nested Destinations dialog. Keep the
+ * current destination’s teal face paired with its light label. */
+[data-kq-skin="estran"] [data-village-prototype] > header > nav > button:not([aria-controls]):not(:active):not(:hover) {
   --game-control-art: var(--game-control-paper);
 }
 [data-kq-skin="estran"] [data-village-prototype][data-activity-open]::after {

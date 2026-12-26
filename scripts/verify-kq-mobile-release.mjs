@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { assessMobileRelease, checkoutRevision } from './lib/kq-mobile-release-evidence.mjs';
+const arg = name => process.argv.find(item=>item.startsWith('--'+name+'='))?.slice(name.length+3);
+const load = name => arg(name) ? JSON.parse(readFileSync(resolve(arg(name)),'utf8')) : undefined;
+if (!arg('fixture')) throw Error('Usage: node scripts/verify-kq-mobile-release.mjs --fixture=output/.../fixture-report.json [--manual=...] [--exception=...] [--deployment=...] [--production=...]');
+const candidate = checkoutRevision(process.cwd());
+const artifactRoot = dirname(resolve(arg('fixture')));
+const result = assessMobileRelease({candidate, fixture:load('fixture'), manual:load('manual'),exception:load('exception'),deployment:load('deployment'),production:load('production'),artifactRoot});
+console.log(JSON.stringify(result,null,2));
+if (!result.mobileFoundationReady) process.exitCode = 1;

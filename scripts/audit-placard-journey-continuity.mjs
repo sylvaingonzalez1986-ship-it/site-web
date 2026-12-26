@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const releaseEntry = process.argv.includes('--release-entry');
 const checkoutSql = process.argv.includes('--checkout-sql');
 const postharvestChain = process.argv.includes('--postharvest-chain');
 const harvestRestart = process.argv.includes('--harvest-restart');
@@ -30,8 +31,8 @@ const loicWelcome = process.argv.includes('--loic-welcome');
 const loicZoneChoice = process.argv.includes('--loic-zone-choice');
 const loic = loicCleaning || loicWelcome || loicZoneChoice || process.argv.includes('--loic');
 const prizeDelivery = process.argv.includes('--arena-prize-delivery');
-const root = process.cwd(), output = resolve(root, loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
-const port = Number(process.env.KQ_JOURNEY_PORT ?? (loic || prizeDelivery || returningVisit || leagueReport || harvestRestart ? 0 : 3426));
+const root = process.cwd(), output = resolve(root, releaseEntry ? 'output/kq-mobile-release' : loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
+const port = Number(process.env.KQ_JOURNEY_PORT ?? (releaseEntry || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart ? 0 : 3426));
 let origin = `http://127.0.0.1:${port}`;
 const preview = process.argv.includes('--preview');
 const preparationOnly = process.argv.includes('--preparation-only'), storageOnly = process.argv.includes('--storage-only');
@@ -49,7 +50,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = healthInBedOnly ? 'health-in-bed-report.json' : farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : bedDashboardOnly ? 'bed-dashboard-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayRestOnly ? 'cutaway-water-rest-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = releaseEntry ? 'fixture-report.json' : healthInBedOnly ? 'health-in-bed-report.json' : farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : bedDashboardOnly ? 'bed-dashboard-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayRestOnly ? 'cutaway-water-rest-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -118,7 +119,7 @@ const reserveDeliveryAt='2030-01-02T13:00:00Z';
 const reserveRows=()=>reserveOrderKey?[{productCode:'CARE-ORGANIC-FEED',quantity:reserveOrderArrived?1:0,...(reserveOrderArrived?{}:{deliveryAt:reserveDeliveryAt})}]:[];
 
 const workshopScenario=scenario==='workshop',staffGuideScenario=scenario==='staff-guide',staffPlanScenario=scenario==='staff-plan',storageScenario=${trimJourneyOnly}||scenario.startsWith('storage')||workshopScenario||staffPlanScenario;
-if(!${financialSupportOnly}&&!new URLSearchParams(location.search).has('view'))history.replaceState(null,'','?scenario='+scenario+'&view='+(storageScenario?'harvests':'game&campaign=1'));
+if(!${financialSupportOnly}&&!new URLSearchParams(location.search).has('view'))history.replaceState(null,'','?scenario='+scenario+'&view='+(${releaseEntry}?'hub':storageScenario?'harvests':'game&campaign=1'));
 let production=createKqReleveProduction();const act=action=>production=applyKqReleveProductionAction(production,action);
 if(${healthInBedOnly}){
  const inputs={"CARE-COMPOST-TEA":20,"CARE-TERRALBA-FRASS-N":10,"CARE-TERRALBA-EPSOM":10,"CARE-TERRALBA-K51":10};
@@ -327,6 +328,8 @@ const projectSoloSession=payload=>{
 const request=async(input,init={})=>{
  const url=new URL(typeof input==='string'?input:input.url,location.origin),path=url.pathname,method=init.method??'GET',body=init.body?JSON.parse(init.body):null;
  window.__calls.push({path,method,body,...(${cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
+ if(${releaseEntry}&&url.origin!==location.origin){window.__unexpected.push({path,method,status:403});return response({error:'Cible externe interdite dans la recette.'},403);}
+ if(${releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce')return response(getKqOperationsCommerce(createKqOperationsLesson('market')));
  if(method==='GET'&&path==='/api/arena/tutorial')return response({userId:'journey-local-fixture',chanvrier:null});
  if(${financialSupportOnly}&&method==='GET'&&path==='/api/arena/placard/equipment')return response({activeRun:true,cashCents:125000,readyLotCount:3,availableFlowerCount:2,curingFlowerCount:1,ownedCodes:[]});
  if(path==='/api/support'){
@@ -643,6 +646,10 @@ else if(location.pathname==='/soutenir')fixtureRoot.render(<main style={{maxWidt
 else renderFixture('journey-local-fixture');
 `;
 const modules = {
+  ...(releaseEntry ? { 'arena-release-entry': `import React from 'react';import{createRoot}from'react-dom/client';
+    import'/src/app/globals.css';import'/src/components/placard/kq-estran.css';
+    import{ContestArenaHub}from'/src/components/contest/ContestArenaHub';
+    createRoot(document.getElementById('root')).render(<ContestArenaHub activitiesLocked={false} notebookOpen={true} gameOpen={true} publicBeta={true}/>);` } : {}),
   entry: loic || prizeDelivery ? await readFile(resolve(root, prizeDelivery ? 'scripts/fixtures/arena-prize-delivery.jsx' : 'scripts/fixtures/loic-journey.jsx'), 'utf8') : entry,
   ...(financialSupportOnly ? { 'support-audit-scene': 'export { _roots as fiberRoots } from "@react-three/fiber"; export { Vector3 } from "three";' } : {}),
   'warehouse-assets': `export default ${await readFile(resolve(root, 'public/placard/warehouse-v2/manifest.json'), 'utf8')};`,
@@ -656,13 +663,13 @@ const modules = {
 const fonts = `@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#fff1d6}.fixture-tools{padding:12px 18px;font:12px Body;background:#182b24;color:#fff1d6}.fixture-tools p{margin:5px 0}.fixture-tools select{max-width:100%;margin-left:8px;color:#182b24}`;
 const server = await createServer({ root, configFile: false, envDir: false, cacheDir: resolve(output, 'vite-cache', loicZoneChoice ? 'loic-zone-choice' : reportName), publicDir: resolve(root, 'public'),
   define: { "process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW": loic ? "undefined" : JSON.stringify("0") },
-  optimizeDeps: { ...(storageOnly || loic || postharvestChain || checkoutSql ? { noDiscovery: true } : {}), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react',
+  optimizeDeps: { ...(releaseEntry || storageOnly || loic || postharvestChain || checkoutSql ? { noDiscovery: true } : {}), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react',
     'cannon-es', 'three', '@react-three/fiber', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/controls/OrbitControls.js',
     ...(loicWelcome ? ['gsap'] : [])] },
   resolve: { alias: { '@': resolve(root, 'src') }, dedupe: ['react', 'react-dom'] }, css: { postcss: { plugins: [tailwindcss({ base: root })] } },
   plugins: [{ name: 'journey-continuity-audit', enforce: 'pre', resolveId(id) { if (/\/CookieConsentProvider(?:\.tsx)?$/.test(id.replaceAll('\\', '/'))) return '\0@/components/cookies/CookieConsentProvider'; if (/\/src\/context\/CartContext(?:\.tsx)?$/.test(id.replaceAll('\\', '/'))) return '\0@/context/CartContext'; if (id.endsWith('/public/placard/warehouse-v2/manifest.json')) return '\0warehouse-assets'; if (id in modules) return '\0' + id; },
     async load(id) { if (id.startsWith('\0') && modules[id.slice(1)]) return (await transformWithOxc(modules[id.slice(1)], id + '.tsx', { lang: 'tsx', jsx: { runtime: 'automatic' } })).code; },
-    configureServer(vite) { vite.middlewares.use((req, res, next) => { if (req.url?.startsWith('/api/')) { res.statusCode = 403; res.end('Real API disabled'); return; } if (!['/', '/arene', '/arene/lots', '/arene/placard', '/soutenir', '/soutenir/retour'].includes(req.url?.split('?')[0])) return next(); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Démo locale du Quartier</title><style>${fonts}</style><div id="root"></div><script type="module" src="/@id/__x00__entry"></script></html>`); }); },
+    configureServer(vite) { vite.middlewares.use((req, res, next) => { if (req.url?.startsWith('/api/')) { res.statusCode = 403; res.end('Real API disabled'); return; } if (!['/', '/arene', '/arene/lots', '/arene/placard', '/soutenir', '/soutenir/retour'].includes(req.url?.split('?')[0])) return next(); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Démo locale du Quartier</title><style>${fonts}</style><div id="root"></div><script type="module" src="/@id/__x00__${releaseEntry && req.url?.split('?')[0] === '/arene' ? 'arena-release-entry' : 'entry'}"></script></html>`); }); },
   }], server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null },
 });
 const results = [], errors = [], forbiddenRequests = [];
@@ -677,10 +684,11 @@ function mockSupportRedirect(provider, contributionId) {
 let browser, page;
 await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-if ((checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
+if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
-    if (checkoutSql) await (await import('./audit-placard-checkout-sql.mjs')).auditCheckoutSql({ origin, output, browser });
+    if (releaseEntry) await (await import('./audit-kq-mobile-release-entry.mjs')).auditMobileReleaseEntry({ origin, output, browser, root });
+    else if (checkoutSql) await (await import('./audit-placard-checkout-sql.mjs')).auditCheckoutSql({ origin, output, browser });
     else if (postharvestChain) await (await import('./audit-placard-postharvest-chain.mjs')).auditPostharvestChain({ origin, output, browser, targetId, decoyId });
     else if (harvestRestart) await (await import('./audit-harvest-restart.mjs')).auditHarvestRestart({ origin, output, browser });
     else if (leagueReport) await (await import('./audit-league-report.mjs')).auditLeagueReport({ origin, output, browser });

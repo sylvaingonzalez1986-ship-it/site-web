@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import sharp from 'sharp';
+import { contrastRatio, paintedTextContrast } from './lib/kq-rendered-contrast.mjs';
+import { SCHEMA, FORMATS, checkoutRevision, captureDigest, menuContrastPassed } from './lib/kq-mobile-release-evidence.mjs';
+
+/** Called by the existing isolated journey harness; no remote account, no requests to real APIs. */
+export async function auditMobileReleaseEntry({ origin, output, browser, root }) {
+  assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+$/);
+  const revision = checkoutRevision(root);
+  const generatedAt = new Date().toISOString();
+  const directory = resolve(output, generatedAt.replace(/[:.]/g, '-'));
+  await mkdir(directory, { recursive: false });
+  const errors = [], blockedRequests = [], results = [];
+  const report = { schema: SCHEMA, kind: 'private-fixture', runner: 'chromium-puppeteer', physicalDevice: false,
+    scope: 'local-real-components-fixture', revision, generatedAt, browserVersion: await browser.version(),
+    localNetworkOnly: true, realApiCalls: 0, passed: false, results, errors, blockedRequests };
+  let context, page;
+  const menuSelector = 'button[aria-label="Ouvrir le menu du quartier"]';
+  const save = async name => {
+    const path = name + '.png';
+    await page.screenshot({path:resolve(directory,path)});
+    return {path, sha256:captureDigest(resolve(directory,path))};
+  };
+  try {
+    for (const format of FORMATS) {
+      const [width,height] = format.split('x').map(Number);
+      context = await browser.createBrowserContext(); page = await context.newPage();
+      page.setDefaultTimeout(45000); page.setDefaultNavigationTimeout(120000);
+      page.on('pageerror', e => errors.push(String(e.message)));
+      await page.setRequestInterception(true);
+      page.on('request', request => {
+        const url = new URL(request.url());
+        if (['data:', 'blob:'].includes(url.protocol)) return void request.continue();
+        if (url.origin !== origin || url.pathname.startsWith('/api/') || request.method() !== 'GET') {
+          blockedRequests.push({origin:url.origin, path:url.pathname, method:request.method()});
+          return void request.abort();
+        }
+        void request.continue();
+      });
+      await page.setViewport({width,height,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+      await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+      await page.goto(origin+'/arene',{waitUntil:'domcontentloaded'});
+      assert.equal(new URL(page.url()).pathname,'/arene');
+      const place = '[data-arena-place="jouer"]';
+      assert.equal(await (await page.waitForSelector(place)).evaluate(el=>el.getAttribute('href')),'/arene/placard');
+      await page.waitForFunction(()=>document.querySelector('[data-arena-scene] > img')?.naturalWidth > 0);
+      await page.evaluate(()=>document.fonts.ready);
+      // Tap the real map's label, only after confirming it's reachable by hit test.
+      const label = place+' [data-arena-label]';
+      await page.$eval(label, el=>el.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+      const position = await page.$eval(label, el=>{
+        const r=el.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;
+        return {x,y,inside:x>=0&&x<innerWidth&&y>=0&&y<innerHeight,hit:document.elementFromPoint(x,y)?.closest('[data-arena-place]')?.getAttribute('data-arena-place')};
+      });
+      assert.equal(position.inside,true,format+' : libellé Jouer hors écran');
+      assert.equal(position.hit,'jouer',format+' : libellé Jouer masqué');
+      const captures = [await save('arene-'+format)];
+      await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.touchscreen.tap(position.x,position.y)]);
+      assert.equal(new URL(page.url()).pathname,'/arene/placard');
+      await page.waitForSelector('[data-placard-world][data-kq-skin="estran"]',{visible:true});
+      const menu = await page.waitForSelector(menuSelector,{visible:true});
+      assert.equal(await menu.evaluate(el=>{
+        const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+        return r.width>=44&&r.height>=44&&x>=0&&y>=0&&x<innerWidth&&y<innerHeight&&el.contains(document.elementFromPoint(x,y));
+      }),true,format+' : menu non accessible au toucher (44 px)');
+      await menu.tap();
+      await page.waitForFunction(s=>document.querySelector(s)?.getAttribute('aria-expanded')==='true',{},menuSelector);
+      const viewport = await page.evaluate(()=>({width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth+1}));
+      assert.deepEqual(viewport,{width,height,overflow:false});
+      const calls = await page.evaluate(()=>({mutations:window.__calls.filter(call=>call.method!=='GET').length,unexpected:window.__unexpected.map(({path,method,status})=>({path,method,status}))}));
+      assert.equal(calls.mutations,0,'Aucune mutation même fictive attendue');
+      assert.deepEqual(calls.unexpected,[],'Appels inattendus dans la fixture');
+      assert.deepEqual(errors,[]); assert.deepEqual(blockedRequests,[]);
+      captures.push(await save('quartier-menu-'+format));
+      const contrast = await auditMenuContrast(page);
+      assert.deepEqual(await page.evaluate(()=>window.__calls.filter(call=>call.method!=='GET')),[]);
+      assert.deepEqual(errors,[]); assert.deepEqual(blockedRequests,[]);
+      results.push({format,width,height,contrast,startPath:'/arene',endPath:'/arene/placard',mutations:calls.mutations,captures,
+        checks:{entry:true,'touch-navigation':true,'game-shell':true,viewport:true,menu:true,'menu-contrast':menuContrastPassed(contrast),'no-unexpected-requests':true,'no-mutations':true}});
+      assert.ok(results.at(-1).checks['menu-contrast'], JSON.stringify(contrast.filter(c=>c.ratio<4.5)));
+      await context.close(); context=null; page=null;
+    }
+    assert.deepEqual(checkoutRevision(root),revision,'Le commit et l’arbre ont changé pendant le test');
+    assert.ok(results.every(item=>item.checks['menu-contrast']), JSON.stringify(results.flatMap(item=>item.contrast.filter(c=>c.ratio<4.5).map(c=>({...c,format:item.format})))));
+    report.passed=true;
+  } catch (error) {
+    errors.push(String(error.stack ?? error));
+    if(page) await save('failure').catch(()=>{});
+    throw error;
+  } finally {
+    await context?.close();
+    await writeFile(resolve(directory,'fixture-report.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
+    console.log(JSON.stringify({passed:report.passed,formats:results.map(r=>r.format),report:resolve(directory,'fixture-report.json')}));
+  }
+}
+
+/** Inspect actual painted text on the real nine-slice material, not transparent CSS backgrounds.
+ * Disabled is exercised on an existing destination as an isolated presentation state,
+ * without triggering navigation or modifying the fixture model. */
+async function auditMenuContrast(page) {
+  const checks=[];
+  const session=await page.createCDPSession();
+  await session.send('DOM.enable'); await session.send('CSS.enable');
+  const {root}=await session.send('DOM.getDocument');
+  const scope='dialog[open][aria-label="Menu de Kanab Quest"]';
+  const destinations=await page.$$eval(scope+' :is([data-placard-nav],[data-placard-nav-workshop])',els=>els.map(el=>el.getAttribute('data-placard-nav')??'atelier'));
+  assert.ok(destinations.includes('hub')&&destinations.includes('market'));
+  const measure=async(key,state,classes=[],sub=false)=>{
+    const selector=scope+(key==='atelier'?' [data-placard-nav-workshop]':` [data-placard-nav="${key}"]`);
+    await page.$eval(selector,el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+    const {nodeId}=await session.send('DOM.querySelector',{nodeId:root.nodeId,selector});
+    await session.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:classes});
+    const label=await page.$(selector+' > span:not([aria-hidden])'+(sub?' > small':''));
+    const meta=await label.evaluate(el=>{
+      const r=el.getBoundingClientRect(),button=el.closest('button'); const style=getComputedStyle(el),buttonStyle=getComputedStyle(button);
+      // Resolve the actual winning border-image source, not a custom property
+      // which another selector might have overridden. For this stencil the
+      // central face is the second filled path; panels have just one fill.
+      const rgb=value=>{const m=value.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);return m?m.slice(1).map(Number):null;};
+      let backgroundRgb=null,material=null;
+      for(let node=button;node&&!backgroundRgb;node=node.parentElement){
+        const cs=getComputedStyle(node),source=cs.borderImageSource;
+        if(source!=='none'){
+          const svg=decodeURIComponent(source).match(/<svg\b[\s\S]*<\/svg>/)?.[0];
+          if(svg){const doc=new DOMParser().parseFromString(svg,'image/svg+xml');const fills=[...doc.querySelectorAll('path[fill]')].map(p=>p.getAttribute('fill')).filter(fill=>/^#[0-9a-f]{6}$/i.test(fill));const face=fills[doc.documentElement.getAttribute('width')==='204'?1:0];if(face){material=face;backgroundRgb=face.slice(1).match(/../g).map(hex=>parseInt(hex,16));break;}}
+          throw Error('Matière non reconnue (pas de mesure CSS fiable)');
+        }
+        const solid=rgb(cs.backgroundColor);if(solid){backgroundRgb=solid;material=cs.backgroundColor;}
+      }
+      let foregroundRgb=rgb(style.color);
+      // Shared choice hover uses brightness on the whole control. Resolve it
+      // for both foreground and face; actual pixel sampling checks the hub.
+      const brightness=buttonStyle.filter.match(/^brightness\(([\d.]+)\)$/);
+      if(brightness&&foregroundRgb&&backgroundRgb){const apply=values=>values.map(v=>Math.min(255,Math.round(v*Number(brightness[1]))));foregroundRgb=apply(foregroundRgb);backgroundRgb=apply(backgroundRgb);}
+      return {text:el.textContent,foreground:style.color,foregroundRgb,backgroundRgb,material,hoverMedia:matchMedia('(hover: hover)').matches,hoverBranchRules:window.__kqHoverProbe?.length??0,outline:buttonStyle.outlineStyle==='solid'&&parseFloat(buttonStyle.outlineWidth)>=2,clip:{x:Math.floor(r.x),y:Math.floor(r.y),width:Math.ceil(r.right)-Math.floor(r.x),height:Math.ceil(r.bottom)-Math.floor(r.y)},ariaCurrent:button.getAttribute('aria-current'),disabled:button.disabled};
+    });
+    const {clip}=meta;
+    assert.ok(clip.x>=0&&clip.y>=0&&clip.x+clip.width<=page.viewport().width&&clip.y+clip.height<=page.viewport().height,`Libellé rogné : ${key} ${JSON.stringify(clip)}`);
+    let measurement;
+    try {
+      assert.ok(meta.foregroundRgb&&meta.backgroundRgb, 'Paire encre/face non reconnue '+key);
+      if(state==='focus-visible')assert.equal(meta.outline,true,'Contour focus absent : '+key);
+      if(state==='hover')assert.ok(meta.hoverMedia||meta.hoverBranchRules>=2,'Branche CSS de survol non active dans la sonde');
+      if(key==='hub'&&state==='current') {
+        const capture=async()=>{const {data}=await session.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});return sharp(Buffer.from(data,'base64')).extract({left:clip.x,top:clip.y,width:clip.width,height:clip.height}).png().toBuffer();};
+        const visible=await capture();
+        const prior=await label.evaluate(el=>{const style=el.getAttribute('style');el.style.setProperty('visibility','hidden','important');return style;});
+        let hidden;
+        try {hidden=await capture();}
+        finally {await label.evaluate((el,style)=>style===null?el.removeAttribute('style'):el.setAttribute('style',style),prior);}
+        measurement={method:'painted-pixels',...await paintedTextContrast(visible,hidden)};
+      } else measurement={method:'computed-face',ratio:Number(contrastRatio(meta.foregroundRgb,meta.backgroundRgb).toFixed(2))};
+    } finally {await session.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:[]});}
+    const result={key,state:sub?state+'-detail':state,...meta,...measurement};checks.push(result); console.log('menu-contrast',JSON.stringify({key,state:result.state,ratio:result.ratio,material:result.material,method:result.method}));
+  };
+  try {
+    assert.equal(await page.$eval(scope+' [data-placard-nav="hub"]',el=>el.getAttribute('aria-current')),'page');
+    // All real menu destinations at rest, including current item.
+    for(const key of destinations){await measure(key,key==='hub'?'current':'rest'); if(key==='hub'&&checks[0].ratio<4.5)return checks; if(await page.$(scope+` [data-placard-nav="${key}"] > span:not([aria-hidden]) > small`))await measure(key,'rest',[],true);}
+    await measure('hub','focus-visible',['focus','focus-visible']);
+    await measure('market','focus-visible',['focus','focus-visible']);
+    // Press state in the original touchscreen media configuration.
+    for(const key of ['hub','market'])await measure(key,'pressed',['active']);
+    await page.$eval(scope+' [data-placard-nav="market"]',el=>el.disabled=true);
+    try {await measure('market','disabled-presentation');}finally{await page.$eval(scope+' [data-placard-nav="market"]',el=>el.disabled=false);}
+    // Headless Chromium may have no desktop pointer at all (even when touch
+    // emulation is disabled). Exercise the original CSS hover declarations by
+    // changing only the matching media condition in this isolated test DOM.
+    // This is a synthetic CSS branch probe, not proof of a physical mouse.
+    await session.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+    await page.evaluate(()=>{
+      if(matchMedia('(hover: hover)').matches)return;
+      window.__kqHoverProbe=[];
+      for(const sheet of document.styleSheets)for(const rule of sheet.cssRules){
+        if(rule instanceof CSSMediaRule && /^\(hover:\s*hover\)$/.test(rule.conditionText) && /navDestination|data-kq-palette/.test(rule.cssText)){
+          window.__kqHoverProbe.push([rule,rule.media.mediaText]);rule.media.mediaText='all';
+        }
+      }
+      if(window.__kqHoverProbe.length<2)throw Error('Règles de survol du menu non trouvées');
+    });
+    for(const key of ['hub','market'])await measure(key,'hover',['hover']);
+  } finally {
+    await page.evaluate(()=>{for(const [rule,media] of window.__kqHoverProbe??[])rule.media.mediaText=media;delete window.__kqHoverProbe;});
+    await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});await session.detach();
+  }
+  return checks;
+}
