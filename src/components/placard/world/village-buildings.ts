@@ -764,35 +764,55 @@ function warehouse(p: BuildingParts) {
 }
 
 function bank(p: BuildingParts) {
-  wall(p, 3.65, 2.9, 2.45, 1.57); roof(p, 4.15, 3.4, 2.57, 1.6);
-  cottageDetails(p, 3.65, 2.9, 2.45, 1.57, "blue");
-  chimney(p, -.86, 3.91, -.64);
-  // A local branch with dressed granite, a barred teller window and deposit slot.
-  door(p, .49, 1.47, 1.09, 1.95, "blue", true);
-  p.box([3.78, .18, .24], [0, 2.52, 1.49], "stone");
-  p.box([3.86, .08, .3], [0, 2.63, 1.49], "light");
-  p.box([.4, .45, .085], [1.37, 1.33, 1.5], "ink");
-  p.box([.34, .39, .03], [1.37, 1.33, 1.55], "gold");
-  p.box([.27, .046, .02], [1.37, 1.39, 1.57], "ink");
-  p.box([.73, .63, .08], [0, 3.2, 1.47], "granite");
-  p.box([.53, .47, .08], [0, 3.2, 1.52], "window");
-  for (const x of [-.09, .09]) p.box([.033, .52, .05], [x, 3.2, 1.57], "light");
-  p.box([.8, .085, .2], [0, 2.91, 1.5], "light");
+  wall(p, 3.65, 2.9, 2.45, 1.24); roof(p, 4.15, 3.4, 2.57, 1.27);
+  cottageDetails(p, 3.65, 2.9, 2.45, 1.24);
+  chimney(p, -0.9, 3.74, -0.6);
+  // Preserve the little vault's outline. Its handwheel must read at map scale.
+  const x = 0.53, y = 1.29;
+  const disc = (radius: number, depth: number, z: number, paint: Paint, tone = 1) =>
+    p.add(new THREE.CylinderGeometry(radius, radius, depth, 32), paint, [x, y, z], [Math.PI / 2, 0, 0], tone);
+  disc(1.075, 0.2, 1.54, "ink");
+  disc(1.02, 0.11, 1.685, "tile");
+  disc(0.89, 0.09, 1.765, "ink");
+  disc(0.79, 0.065, 1.825, "slate");
+  p.add(new THREE.TorusGeometry(0.83, 0.038, 6, 32), "gold", [x, y, 1.83]);
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8;
+    const c = Math.cos(a), s = Math.sin(a);
+    p.cylinder(0.049, 0.052, [x + c * 0.95, y + s * 0.95, 1.757], "gold", [Math.PI / 2, 0, 0]);
+    p.box([0.032, i % 4 === 0 ? 0.13 : 0.078, 0.029], [x + c * 0.673, y + s * 0.673, 1.86], "tile", [0, 0, a - Math.PI / 2]);
+  }
+  for (const h of [0.72, 1.87]) {
+    p.box([0.37, 0.17, 0.21], [1.435, h, 1.728], "ink");
+    p.cylinder(0.098, 0.3, [1.445, h, 1.858], "tile");
+    for (const dy of [-0.15, 0.15]) p.cylinder(0.108, 0.049, [1.445, h + dy, 1.858], "gold");
+  }
+  disc(0.185, 0.14, 1.915, "ink");
+  disc(0.142, 0.175, 1.98, "gold", 1.32);
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + i * Math.PI * 2 / 5;
+    p.box([0.36, 0.077, 0.08], [x + Math.cos(a) * 0.216, y + Math.sin(a) * 0.216, 2.003], "gold", [0, 0, a], 1.45);
+  }
+  p.add(new THREE.TorusGeometry(0.399, 0.071, 8, 24), "gold", [x, y, 2.003], [0, 0, 0], 1.48);
+  p.cylinder(0.066, 0.055, [x, y, 2.083], "tile", [Math.PI / 2, 0, 0]);
   p.box([2.43, 0.12, 0.69], [0.5, 0.15, 1.75], "stone");
   p.box([2.6, 0.1, 0.45], [0.5, 0.055, 2.1], "light");
   window(p, -1.04, 0.99, 1.47, false);
-  for (const x of [-1.21, -0.87]) p.box([0.035, 0.82, 0.035], [x, 1.54, 1.63], "ink");
+  for (const bar of [-1.21, -0.87]) p.box([0.035, 0.82, 0.035], [bar, 1.54, 1.63], "ink");
   p.box([0.57, 0.035, 0.035], [-1.04, 1.51, 1.64], "ink");
   wallLantern(p, -1.6, 2.05, 1.5);
   p.beam([1.47, 3.1, 0.98], [2.7, 3.42, 0.98], 0.12, "ink");
   p.movable("bank-sign", [2.55, 3.39, 0.98], sign => {
     sign.beam([2.55, 3.39, 0.98], [2.55, 3.07, 0.98], 0.055, "ink");
-    sign.box([.96, .48, .09], [2.55, 2.82, .98], "wood");
-    sign.box([.89, .41, .05], [2.55, 2.82, 1.04], "blue");
-    // Discreet brass portico in the swinging enamel sign.
-    for (const dx of [-.16, 0, .16]) sign.box([.038, .17, .022], [2.55 + dx, 2.8, 1.07], "cream");
-    sign.box([.46, .028, .022], [2.55, 2.69, 1.07], "cream");
-    for (const side of [-1, 1]) sign.beam([2.55 + side * .24, 2.9, 1.07], [2.55, 2.99, 1.07], .035, "gold");
+    sign.cylinder(0.48, 0.12, [2.55, 2.75, 0.98], "gold", [Math.PI / 2, 0, 0]);
+    sign.torus(0.39, 0.04, [2.55, 2.75, 1.06], "wood");
+    sign.box([0.06, 0.44, 0.04], [2.55, 2.75, 1.08], "cream");
+    sign.box([0.26, 0.06, 0.04], [2.55, 2.92, 1.08], "cream");
+    sign.box([0.26, 0.06, 0.04], [2.55, 2.58, 1.08], "cream");
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8;
+      sign.box([0.02, 0.035, 0.02], [2.55 + Math.cos(a) * 0.425, 2.75 + Math.sin(a) * 0.425, 1.055], "light", [0, 0, a]);
+    }
     sign.torus(0.07, 0.018, [2.55, 3.12, 0.98], "gold");
   });
   p.beam([1.52, 2.79, 0.98], [2.18, 3.28, 0.98], 0.07, "ink");
