@@ -84,6 +84,7 @@ import type { KqWarehouseSecuritySnapshot } from "@/lib/kanab-quest-warehouse-se
 import { getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { getKqBuddieSelectionContext } from "./KqBuddieCultivationStats";
 import { KqFarmAgenda } from "./KqFarmAgenda";
+import { warehouseCycleAlerts, type CycleAlert } from "./kq-warehouse-cycle-alerts";
 import { KqWarehouseDiceQueue } from "./KqWarehouseDiceQueue";
 import { KQ_GAME_DAY_MS } from "@/lib/kanab-quest-business";
 import { KqChapterHeading } from "./KqChapterHeading";
@@ -2353,11 +2354,20 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   </section>;
   const canUseSceneMenu = room === "culture" && !workInProgress && !fixtureTarget && !placementCode && !movingBuild && !pickedBuddie;
 
+  const cycleAlertsBlocked = dirty || locked || workInProgress || editing || !!fixtureTarget || !!placementCode || shopOpen || buddiesOpen || dashboardOpen ||
+    orders.busy || activeModule !== "production" || !!zoneMenuId || !!pickedBuddie || removalBusy || loading || !!error;
+  const cycleAlerts = calendar && !api.isTutorial && onOpenCulture && !postHarvestView
+    ? warehouseCycleAlerts(activeRuns, serverTime, { getItem: key => window.localStorage.getItem(key), setItem: () => {} }) : [];
+  const openCycleAlert = (alert: CycleAlert) => {
+    if (!cycleAlertsBlocked) onOpenCulture?.(warehouseCultureHref(alert.zoneId, alert.runId) + "&focus=cycle");
+  };
   const warehouseEditor: KqGrowRoomWarehouseEditor = {
     selectedId: currentService?.id ?? selectedId,
     managing: room === "culture" && editing,
     singleTap: spacesOn && !editing,
     bedIds: sceneBedIds,
+    cycleAlerts: cycleAlertsBlocked ? [] : cycleAlerts,
+    onOpenCycleAlert: openCycleAlert,
     onOpenBed: sceneBedIds?.length ? openSceneBed : undefined,
     locked: locked || room !== "culture",
     lockedZoneIds,
@@ -2825,10 +2835,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           {!embedded && <button ref={close} className={styles.iconButton} type="button" onClick={() => navigateWithDraftGuard(onClose)} aria-label="Fermer l’entrepôt"><X size={18} aria-hidden="true" /></button>}
         </div>} />
         {!api.isTutorial && embedded && room !== "processing" && <KqFarmRoomSwitch current={postHarvestView ?? "warehouse"} busy={pending || storageBusy || !!removalBusy} roomLinks={roomLinks} />}
-        {!postHarvestView && calendar && !api.isTutorial && onOpenCulture && <KqWarehouseDiceQueue runs={activeRuns} now={serverTime}
-          blocked={workInProgress || editing || !!fixtureTarget || !!placementCode || shopOpen || buddiesOpen || dashboardOpen ||
-            orders.busy || activeModule !== "production" || !!zoneMenuId || !!pickedBuddie || removalBusy || loading || !!error}
-          refresh={refreshDice} open={onOpenCulture} />}
+        {!postHarvestView && calendar && !api.isTutorial && onOpenCulture && <KqWarehouseDiceQueue runs={activeRuns} alerts={cycleAlerts} zoneNames={Object.fromEntries((snapshot?.state.zones ?? []).map(zone => [zone.id, zone.name]))} now={serverTime}
+          blocked={cycleAlertsBlocked}
+          refresh={refreshDice} open={openCycleAlert} />}
         {inWorkshop && needsRefresh && <button className={board.control} type="button" data-warehouse-refresh disabled={loading || workInProgress}
           onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" />Actualiser l’Atelier</button>}
         {!spacesOn && !postHarvestView && !inWorkshop && <div className={board.modeBar}>

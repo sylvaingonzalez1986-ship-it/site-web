@@ -106,7 +106,7 @@ const BuildingRoom = dynamic(() => import("./world/BuildingRoom"), { loading: Pl
 
 type PlacardView = "harvests" | "hub" | "shop" | "school" | "competition" | "game" | "arena" | "market" | "social" | "treasury" | "staff" | "missions" | "workshop";
 type CardSection = "botte" | "buddies";
-type PlacardNavigationOptions = { missionTrack?: KqMissionTrack; competitionSection?: "duels"; employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; computerReturn?: "sales" | "dashboard"; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying" | "equipment"; configureStorage?: boolean; capacityForDryingLot?: string; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; tourId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean };
+type PlacardNavigationOptions = { missionTrack?: KqMissionTrack; competitionSection?: "duels"; employeeId?: string; equipmentCode?: string; catalog?: boolean; shopSection?: CardSection; cardsTab?: "packs" | "collection"; buddyCode?: string; schoolModule?: string; schoolSection?: SchoolSection; schoolPassage?: string; from?: PlacardView; fromMarketSection?: KqMarketSection; fromSection?: KqMarketSection | "storage" | "processing" | "accounting" | "active"; fromFlowerId?: string; fromLotId?: string; fromListingId?: string; fromBusinessView?: KqOnlineBusinessTab; fromGame?: "missions"; bankDesk?: KqBankDesk; staffSection?: "accounting"; marketSection?: KqMarketSection; computerReturn?: "sales" | "dashboard"; businessView?: KqOnlineBusinessTab; warehouseSection?: "storage" | "processing" | "irrigation" | "drying" | "equipment"; configureStorage?: boolean; capacityForDryingLot?: string; harvestSection?: "storage"; flowerId?: string; lotId?: string; listingId?: string; contactId?: string; tourId?: string; zoneId?: string; runId?: string; campaign?: boolean; chooseVariety?: boolean; focusCare?: boolean; focusCycle?: boolean };
 const LOCATION_EVENT = "kq:placard-location";
 
 function isPlacardView(value: string | null): value is PlacardView {
@@ -350,6 +350,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (options.zoneId && (nextView === "game" || nextView === "workshop" || (nextView === "shop" && options.from === "game"))) url.searchParams.set("zone", options.zoneId);
     if (options.runId && (nextView === "game" || ((nextView === "shop" || nextView === "workshop") && options.from === "game"))) url.searchParams.set("run", options.runId);
     if (options.campaign && (nextView === "game" || ((nextView === "workshop" || nextView === "shop") && options.from === "game"))) url.searchParams.set("campaign", "1");
+    if (nextView === "game" && options.focusCycle) url.searchParams.set("focus", "cycle");
     if (nextView === "game" && options.focusCare) url.searchParams.set("focus", "care");
     if (nextView === "game" && options.chooseVariety) url.searchParams.set("focus", "variety");
     if (nextView === "game" && options.cultureSection) url.searchParams.set("section", options.cultureSection);
@@ -398,7 +399,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     if (target.origin !== window.location.origin || target.searchParams.get("view") !== "game") return;
     openView("game", { zoneId: target.searchParams.get("zone") ?? undefined,
       runId: target.searchParams.get("run") ?? undefined, campaign: target.searchParams.get("campaign") === "1",
-      chooseVariety: target.searchParams.get("focus") === "variety", focusCare: target.searchParams.get("focus") === "care",
+      chooseVariety: target.searchParams.get("focus") === "variety", focusCare: target.searchParams.get("focus") === "care", focusCycle: target.searchParams.get("focus") === "cycle",
       from: target.searchParams.get("focus") === "care" ? "workshop" : from === "game" ? fromGame : undefined });
   }, [openView, from, fromGame]);
 
@@ -651,7 +652,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
     return <KanabQuestDicePrototype viewMode="game" apiScope="player" showWarehouseNavigation={false}
       inWarehouseZone={!!zoneId} onZoneActionBusy={controls.onBusyChange} onOpenZoneHealth={controls.openHealth} healthInBed={controls.healthInBed}
       initialZoneId={zoneId} initialRunId={runId} initialCampaign={unifiedCulture ? requestedCampaign : !runId}
-      chooseVariety={selection.focusVariety || unifiedCulture && chooseVariety} focusCare={selection.focusCare || unifiedCulture && params.get("focus") === "care"}
+      chooseVariety={selection.focusVariety || unifiedCulture && chooseVariety} focusCare={selection.focusCare || unifiedCulture && params.get("focus") === "care"} focusCycle={unifiedCulture && params.get("focus") === "cycle"}
       cultureSection={!runId && unifiedCulture ? cultureSection : undefined}
       initialPreparation={!runId ? preparation ?? undefined : undefined} onPreparationChange={!runId ? rememberPreparation : undefined}
       onPreparationConsumed={consumePreparation}
@@ -779,7 +780,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, initialGuideOp
           <>{view === "arena" && !isTutorial && !draftOwnerId && <KqRank />}
           <KanabQuestDicePrototype key={view} apiScope="player" viewMode={view === "arena" ? "arena" : "game"} showWarehouseNavigation={false} initialFlowerId={requestedFlowerId}
             onOpenMissionDestination={(destination, code) => { const target = code ? getKqMissionTarget(code, isTutorial) : { view: destination }; if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, { ...target.options, from: view }); }}
-            initialZoneId={requestedZoneId} initialRunId={requestedRunId} initialCampaign={requestedCampaign} chooseVariety={chooseVariety} focusCare={params.get("focus") === "care"}
+            initialZoneId={requestedZoneId} initialRunId={requestedRunId} initialCampaign={requestedCampaign} chooseVariety={chooseVariety} focusCare={params.get("focus") === "care"} focusCycle={params.get("focus") === "cycle"}
             cultureSection={cultureSection} focusedRunId={cultureFocus?.runId} focusedAction={cultureFocus?.action}
             onCultureSection={section => {
               setCultureFocus(undefined);

@@ -403,3 +403,9 @@
   .farmRoomSwitch .control, .moduleActions[data-postharvest-navigation] button { white-space:normal; overflow-wrap:anywhere; }
   .board .clock { white-space:normal; overflow-wrap:anywhere; }
 }
+
+.cycleAlertQueue { display:grid; gap:6px; margin:8px 0; padding:8px; border:2px solid #b77928; background:#fff0c8; color:#173a32; }
+.cycleAlertQueue > strong { display:flex; gap:6px; align-items:center; }
+.cycleAlertQueue > button { --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); min-height:44px; justify-content:space-between; text-align:left; color:#173a32; }
+.cycleAlertQueue > button span { display:grid; gap:2px; min-width:0; }
+.cycleAlertQueue small { font-size:.8em; }

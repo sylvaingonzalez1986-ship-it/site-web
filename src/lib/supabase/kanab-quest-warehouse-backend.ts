@@ -64,7 +64,7 @@ export type KqWarehouseReceipt = {
 
 export type KqWarehouseActiveRun = {
   runId: string; zoneId: string | null; buddieCode: string; stageIndex: number; phase: string; startedAt: string;
-  campaignId?: string; leaderRunId?: string; bedReleasedForDrying?: boolean;
+  campaignId?: string; leaderRunId?: string; bedReleasedForDrying?: boolean; cultureDead?: boolean;
   roomCare?: ReturnType<typeof getKqRoomCare>;
   roomTreatment?: KqRoomIncidentTreatment;
   powerOutage?: boolean;
@@ -331,7 +331,7 @@ async function withRoomObservations<T extends { state: KqWarehouseState; activeR
   const ids = [...new Set(snapshot.activeRuns.map(run => run.leaderRunId ?? run.runId))];
   try {
     const { data, error } = await createSupabaseServiceClient().from("kq_runs")
-      .select("id,stage:state->stageIndex,phase:state->>phase,variety:state->>varietyName,care:state->care,incidents:state->incidentSimulation,outage:state->powerOutage,cycle:state->cultureCycle")
+      .select("id,stage:state->stageIndex,phase:state->>phase,variety:state->>varietyName,care:state->care,incidents:state->incidentSimulation,outage:state->powerOutage,dead:state->cultureDead,cycle:state->cultureCycle")
       .eq("user_id", userId).eq("status", "active").in("id", ids);
     if (error || !data) return snapshot;
     const rows = new Map(data.map(row => [row.id, row]));
@@ -384,7 +384,7 @@ async function withRoomObservations<T extends { state: KqWarehouseState; activeR
       return { ...run, ...(typeof row.variety === "string" && row.variety ? { varietyName: row.variety } : {}),
         ...(receipts.has(run.runId) ? { harvestMassReceipt: receipts.get(run.runId) } : {}),
         ...(projectedLoss.has(run.runId) ? { dryingLoss: projectedLoss.get(run.runId) } : {}), ...(roomTreatment ? { roomTreatment } : {}), ...(isKqCareState(row.care) ? { roomCare: getKqRoomCare(run.stageIndex, row.care, run.zoneId) } : {}),
-        ...(typeof row.outage === "boolean" ? { powerOutage: row.outage } : {}),
+        ...(typeof row.outage === "boolean" ? { powerOutage: row.outage } : {}), ...(row.dead === true ? { cultureDead: true } : {}),
         ...(isKqCultureCycle(row.cycle) ? { cultureCycle: row.cycle } : {}) };
     }) };
   } catch { return snapshot; }

@@ -98,6 +98,7 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
   const careScene = warehouseEditor?.careScene;
   const orbit = !!warehouseEditor && !careScene && !pbiTargeting;
   const roomDevices = warehouseEditor?.roomEquipment;
+  const cycleMarkerPositions: {x:number;y:number}[] = [];
   const beds = warehouseEditor?.onOpenBed && warehouseEditor.singleTap && !careScene && !pbiTargeting
     ? zones.filter(zone => warehouseEditor.bedIds?.includes(zone.id)) : [];
   const rotation = useRef<{ frame: number; left: number } | null>(null);
@@ -1172,6 +1173,24 @@ export function KqGrowRoomIsometric({ plan, zones, selected, onSelect, profile, 
             <small id={detailsId} hidden={!expanded} className={styles.treatmentDetails}>{label.treatment.name}</small>
           </span>}
         </span>;
+      })}
+      {!careScene && !pbiTargeting && renderMode !== "loading" && warehouseEditor?.cycleAlerts?.map(alert => {
+        const item = layout.items.find(item => item.id === alert.zoneId);
+        if (!item) return null;
+        const point = projectEquipment(item.x, 1.65, item.z);
+        if (point.x < 0 || point.x > size.width || point.y < -20 || point.y > size.height) return null;
+        const left = Math.max(71, Math.min(size.width - 71, point.x));
+        const top = [Math.max(48, point.y), Math.max(48, point.y - 51), Math.min(size.height - 4, point.y + 51)]
+          .find(y => y >= 48 && cycleMarkerPositions.every(other => Math.abs(other.x - left) >= 145 || Math.abs(other.y - y) >= 48));
+        if (top === undefined) return null; // Every alert is still available in the queue.
+        cycleMarkerPositions.push({x:left,y:top});
+        return <button key={alert.zoneId} type="button" className={styles.cycleAlertMarker}
+          style={{left, top}}
+          data-cycle-alert-marker={alert.zoneId} aria-label={alert.label + " · " + (zones.find(zone => zone.id === alert.zoneId)?.name ?? "Zone")}
+          onPointerDown={event => event.stopPropagation()} onPointerUp={event => event.stopPropagation()}
+          onClick={event => { event.stopPropagation(); warehouseEditor.onOpenCycleAlert?.(alert); }}>
+          <Clock3 size={15} aria-hidden="true" />{alert.label}
+        </button>;
       })}
       {orbit && <span className={styles.orbitReadout} aria-hidden="true">
         <RotateCw size={13} />{camera.yaw ? (Math.round(camera.yaw * 180 / Math.PI) % 360 + 360) % 360 : 360}°

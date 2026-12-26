@@ -558,3 +558,15 @@
 .iso[data-warehouse-iso-viewport] .cameraBar[data-orbit-tools] button {
   min-inline-size:var(--kq-touch-min,44px); min-block-size:var(--kq-touch-min,44px);
 }
+
+.cycleAlertMarker {
+  position:absolute; z-index:12; transform:translate(-50%,-100%);
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-height:44px; min-width:118px; max-width:142px; padding:6px 10px;
+  background:transparent; color:#12332c; border:2px solid transparent;
+  border-image:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")) 40 fill / 12px / 0 stretch; font:inherit; font-size:12px; font-weight:800;
+  line-height:1.15; cursor:pointer; touch-action:manipulation;
+}
+.cycleAlertMarker::after { content:""; position:absolute; top:100%; left:50%; transform:translateX(-50%); border:7px solid transparent; border-top-color:#173a32; }
+.cycleAlertMarker:focus-visible { outline:3px solid #fff4cf; outline-offset:3px; }
+.cycleAlertMarker:active { transform:translate(-50%,calc(-100% + 2px)); }

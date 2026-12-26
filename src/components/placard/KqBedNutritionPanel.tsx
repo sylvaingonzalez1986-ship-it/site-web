@@ -1,4 +1,5 @@
 "use client";
+import {getKqMycorrhizaStatus} from "@/lib/kq-mycorrhiza-presentation";
 import {getKqDialSoilStock} from "@/lib/kq-bed-nutrient-dial";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import {getKqNutritionForecast,hasKqFinalNutritionReading} from "@/lib/kq-bed-nutrition-forecast";
@@ -63,6 +64,7 @@ function Sample({item}:{item:keyof typeof artwork}){
 export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash,running,stage,readings,rootDiagnosis,links,cycle,serverNow,
  openMulch,preparations,blocked,choose,confirmation,reserveActions,savedReserve}:Props){
  const [page,setPage]=useState<Page>("menu");
+ const [mycoPurchaseOpen,setMycoPurchaseOpen]=useState(false);
  const panel=useRef<HTMLDivElement>(null);
  const previous=useRef<Page>("menu");
  const section=page==="menu"||page==="report"||page==="stocks"||page==="roots";
@@ -87,7 +89,8 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
    :advice.label;
  const maySuggest=need?.nutritionStatus==="due"&&!!gap&&!!(advice.correction||advice.both);
  const waiting=progress!==undefined&&progress<100;
- const stockRI=preparations?.state?.items.find(i=>i.code===inoculant)?.availableQuantity;
+ const stockItem=preparations?.state?.items.find(i=>i.code===inoculant);
+ const stockRI=stockItem?.availableQuantity;
  const soilStock=getKqDialSoilStock(readings,bed.resources);
  const cover=bed.mulch?KQ_MULCH_LABELS[bed.mulch.code]:bed.covered?"En place":"Sol nu";
  const showMyco=!!(living.mycorrhizaAvailable&&preparations);
@@ -95,7 +98,8 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
   <b>{mycorrhizaLabels[fungi.state]} · {fungi.progress}/8</b>
   <meter aria-label="Installation des mycorhizes" min={0} max={8} value={fungi.progress}/>
  </div>:null;
- const canUseStock=!blocked&&!preparations?.busy&&!preparations?.uncertain&&!preparations?.error;
+ const mycoStatus=getKqMycorrhizaStatus({eligible:bed.mycorrhizaCanInoculate, reason:bed.mycorrhizaReason,
+  stock:stockRI,delivery:stockItem?.deliveryAt,blocked,busy:preparations?.busy,stockUnconfirmed:!!(preparations?.uncertain||preparations?.error),applied:!!mycoProgress});
  useLayoutEffect(()=>{
   const before=previous.current;
   previous.current=page;
@@ -169,7 +173,7 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
        <small>{bed.feedReadyAt?"Recharge en cours":bed.careDue?"Entretien requis":preparations?stock(preparations,compost):bed.reserve+"/4"}</small>
       </span>
      </button>
-     {showMyco&&<button type="button" data-nutrition-open="myco" data-product="myco" onClick={()=>setPage("myco")}>
+     {showMyco&&<button type="button" data-nutrition-open="myco" data-product="myco" onClick={()=>{setMycoPurchaseOpen(false);setPage("myco");}}>
       <Sample item="myco"/><span>Mycorhizes<small>{fungi&&fungi.state!=="ended"?mycorrhizaLabels[fungi.state]:stock(preparations,inoculant)}</small></span>
      </button>}
     </div>;
@@ -195,12 +199,19 @@ export function KqBedNutritionPanel({need,lastNutritionAt,bed,living,zoneId,cash
    {preparations&&<KqWarehouseInputPurchase register={preparations} code={compost} disabled={blocked} compact bedSheet/>}
   </div>}
   {page==="myco"&&preparations&&<div className={css.product} data-bed-inoculant>
-   <div className={css.summary}><Sample item="myco"/>{mycoProgress??<p>{bed.mycorrhizaCanInoculate?"Aide à capter le phosphore déjà présent.":"Apport en début de culture, sur racines vivantes."}</p>}</div>
-   {bed.mycorrhizaCanInoculate&&!mycoProgress&&<button type="button" data-bed-inoculate disabled={!canUseStock||!stockRI}
+   <div className={css.summary}><Sample item="myco"/>{mycoProgress??<p><strong>{stock(preparations,inoculant)}</strong><br/>Réserve de jeu</p>}</div>
+   <div className={css.mycoStatus} data-myco-availability={mycoStatus.available?"ready":"blocked"} role="status">
+    <strong>{mycoStatus.available?"Utilisation disponible":"Utilisation indisponible"}</strong>
+    <p>{mycoStatus.message}</p>
+   </div>
+   <button type="button" data-bed-inoculate disabled={!mycoStatus.available}
     onClick={()=>choose({action:"bed-mycorrhiza-inoculate",zoneId,expectedRevision:bed.revision},
      "Appliquer 1 dose du stock aux racines de cette culture ? Aucun achat supplémentaire.",
-     "Dose déposée. Installation à suivre dans le bac.")}>Appliquer 1 dose aux racines</button>}
-   <KqWarehouseInputPurchase register={preparations} code={inoculant} disabled={blocked} compact bedSheet/>
+     "Dose déposée. Installation à suivre dans le bac.")}>Utiliser 1 dose du stock</button>
+   {typeof stockRI==="number"&&stockRI>0&&!preparations.error?<details className={css.mycoPurchase} open={mycoPurchaseOpen} onToggle={event=>setMycoPurchaseOpen(event.currentTarget.open)}>
+    <summary>Commander une dose supplémentaire</summary>
+    {mycoPurchaseOpen&&<KqWarehouseInputPurchase register={preparations} code={inoculant} disabled={blocked} compact bedSheet/>}
+   </details>:<KqWarehouseInputPurchase register={preparations} code={inoculant} disabled={blocked} compact bedSheet/>}
   </div>}
   {confirmation}
   </div>

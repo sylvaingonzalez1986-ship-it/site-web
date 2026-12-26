@@ -1,3 +1,4 @@
+import type {KqMycorrhizaReason} from "./kq-mycorrhiza-presentation";
 import type {KqBedFoodWeb} from "./kq-bed-food-web";
 import type {KqBedResources,ResourcePoints} from "./kq-bed-resources";
 import type {KqCultureCycle} from "./kanab-quest-culture-cycle";
@@ -97,7 +98,7 @@ export type KqLivingBed = { pbi?:KqBedPbiReading; incidentNotices?:KqBedIncident
  cultureObservation?:KqBedCultureObservation;
  mulchTopUp?:KqMulchTopUp|null;
  mulch?:{mix?:KqMulchMix|null;code:KqMulchCode;since:string;until:string;active:boolean}|null; mulchMatter?:number;
- timeline?:KqBedTimeline; cycleMemory?:(KqBedTimelineEvent&{runId?:string})[]; mycorrhiza?:KqBedMycorrhiza; mycorrhizaCanInoculate?:boolean;
+ timeline?:KqBedTimeline; cycleMemory?:(KqBedTimelineEvent&{runId?:string})[]; mycorrhiza?:KqBedMycorrhiza; mycorrhizaCanInoculate?:boolean; mycorrhizaReason?:KqMycorrhizaReason;
  faunaPlacements?:Partial<Record<KqBedWormGuild|KqBedArthropodKind,KqBedFaunaRelease>>; companions?:KqBedCompanion[]; companionLitter?:{fresh:number;fragments?:number;processed:number;nitrogenCredited?:number};
  nitrogen?:KqBedNitrogen;
  topdress?:{code:KqMulchCode;since:string;layer:{decomposedPercent:number;released:KqMulchNutrients;remaining:KqMulchNutrients}}|null;

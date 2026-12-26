@@ -25,7 +25,7 @@ const feedback:Record<string,string>={
  kq_pot_retired:"Les pots en tissu ne sont plus en vente. Tes anciens pots restent en stock.",
  kq_bed_mix_invalid:"Vérifie les dosages par m² et laisse assez de terreau de base.",
  kq_bed_mix_quote_changed:"Le stock ou le tarif a changé. Calcule de nouveau le mélange.",
- kq_bed_mycorrhiza_roots:"L’inoculant s’applique aux racines vivantes, en début de culture.",
+ kq_bed_mycorrhiza_roots:"Les conditions du jeu ne permettent plus cette action. Annule, puis actualise le relevé pour lire le motif.",
  kq_bed_mycorrhiza_stock:"Aucune dose d’inoculant disponible. Vérifie le stock et les livraisons.",
  kq_bed_mycorrhiza_exists:"Cette culture a déjà reçu son inoculant.",
  kq_bed_reinforce_population:"Il faut une colonie vivante confirmée pour la renforcer. Actualise le bac.",

@@ -500,6 +500,7 @@ type KqDiceProps = {
   initialCampaign?: boolean;
   chooseVariety?: boolean;
   focusCare?: boolean;
+  focusCycle?: boolean;
   cultureSection?: "active" | "prepare";
   focusedRunId?: string;
   focusedAction?: "culture" | "pilotage";
@@ -521,7 +522,7 @@ function subscribeToReadDiceResults(notify: () => void) {
 
 export function KanabQuestDicePrototype(props: KqDiceProps) {
   const warehouseHref = `/arene/placard?view=workshop${props.initialZoneId ? `&zone=${encodeURIComponent(props.initialZoneId)}` : ""}`;
-  return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} data-kq-palette="choices" aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}:${props.focusCare ? "care" : "default"}`} {...props} /></>;
+  return <>{props.showWarehouseNavigation !== false && props.apiScope === "player" && !props.tutorial && props.viewMode !== "arena" ? <nav className={styles.zoneNavigation} data-kq-palette="choices" aria-label="Navigation de la culture">{props.onOpenWarehouse ? <button type="button" onClick={() => props.onOpenWarehouse?.(props.initialZoneId)}>← L’entrepôt</button> : <Link href={warehouseHref}>← L’entrepôt</Link>}</nav> : null}<KqGameSession key={`${props.apiScope ?? "admin"}:${props.initialZoneId ?? ""}:${props.initialRunId ?? ""}:${props.initialCampaign ? "campaign" : "single"}:${props.focusCare ? "care" : props.focusCycle ? "cycle" : "default"}`} {...props} /></>;
 }
 
 function KqGameSession({
@@ -542,6 +543,7 @@ function KqGameSession({
   initialCampaign = false,
   chooseVariety = false,
   focusCare = false,
+  focusCycle = false,
   cultureSection, focusedRunId, focusedAction, onCultureSection,
   onOpenRun,
   onOpenPilotage,
@@ -2709,6 +2711,46 @@ function KqGameSession({
   }
   const followup = getKqCultureFollowup(state);
   const zoneFollowup = individualLaunch && viewMode === "game" && !state.campaign;
+  const followedCycle = useRef(false);
+  useEffect(() => {
+    if (!focusCycle || !hydrated || !selectionReady || followedCycle.current || !currentOccurrence || !cycleView || state.cultureDead) return;
+    if (state.phase === "prepare") {
+      if (!cycleDecisionAvailable) return;
+      if (!cycleSceneOpen) { setOpenedZoneDice(currentOccurrence); return; }
+    }
+    let frame = 0;
+    let attempts = 0;
+    const reveal = () => {
+      const viewport = gameViewportRef.current;
+      const target = viewport?.querySelector<HTMLElement>("[data-culture-primary-action]")
+        ?? viewport?.querySelector<HTMLElement>("[data-culture-waiting]")
+        ?? viewport?.querySelector<HTMLElement>("[data-zone-next-dice]");
+      const dialog = target?.closest<HTMLDialogElement>("dialog");
+      if (!target?.getClientRects().length || (dialog && !dialog.open)) {
+        if (++attempts < 12) frame = requestAnimationFrame(reveal);
+        return;
+      }
+      // A landscape dialog clips its own scroll body, even when the target
+      // intersects the browser viewport. Centre the real action inside it.
+      const body = target.closest<HTMLElement>("[data-app-dialog-body]");
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+      if (body) {
+        const box = target.getBoundingClientRect(), bounds = body.getBoundingClientRect();
+        if (box.bottom > bounds.bottom - 8 || box.top < bounds.top + 8) {
+          body.scrollTop += (box.top + box.bottom - bounds.top - bounds.bottom) / 2;
+        }
+      }
+      target.focus({ preventScroll: true });
+      frame = requestAnimationFrame(() => {
+        const box = target.getBoundingClientRect(), bounds = body?.getBoundingClientRect();
+        const top = Math.max(0, bounds?.top ?? 0), bottom = Math.min(innerHeight, bounds?.bottom ?? innerHeight);
+        if (box.top >= top - 1 && box.bottom <= bottom + 1) followedCycle.current = true;
+        else if (++attempts < 12) frame = requestAnimationFrame(reveal);
+      });
+    };
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(reveal); });
+    return () => cancelAnimationFrame(frame);
+  }, [focusCycle, hydrated, selectionReady, currentOccurrence, cycleView, state.cultureDead, state.phase, cycleDecisionAvailable, cycleSceneOpen, gameViewportRef]);
   const followedCare = useRef(false);
   useEffect(() => {
     if (!focusCare || !hydrated || !selectionReady || followedCare.current || !state.care) return;
@@ -3695,7 +3737,7 @@ function KqGameSession({
         data-culture-decision data-farm-followup data-phase={state.phase} tabIndex={-1}>
         <div className={styles.farmReviewHeading}>
           <div><h2>Bilan de l’étape</h2><small>{currentEvent ? getKqCultureEventLabel(currentEvent.kind) : "Suivi de culture"}</small></div>
-          <span data-state={state.phase}>{state.phase === "resolved" ? <Check aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}{state.phase === "resolved" ? "Enregistré" : state.phase === "rolled" ? "À enregistrer" : "À faire"}</span>
+          <span data-state={state.phase}>{state.phase === "resolved" ? <Check aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}{state.phase === "resolved" ? "Cycle à valider" : state.phase === "rolled" ? "À enregistrer" : "À faire"}</span>
         </div>
         {state.phase === "prepare" && workOverview}
         {turnControls}

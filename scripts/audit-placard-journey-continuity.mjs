@@ -21,7 +21,8 @@ const healthInBedOnly = process.argv.includes('--health-in-bed');
 const cutawayWaterOnly = healthInBedOnly || scheduleWaterOnly || cutawayRestOnly || bedDashboardOnly || process.argv.includes('--cutaway-water');
 const sowingTargetOnly = process.argv.includes('--sowing-target');
 const careFocusOnly = process.argv.includes('--care-focus-target');
-const farmObservationOnly = process.argv.includes('--farm-observation');
+const cycleAlertFocusOnly = process.argv.includes('--cycle-alert-focus');
+const farmObservationOnly = cycleAlertFocusOnly || process.argv.includes('--farm-observation');
 // --dice-result-once remains an alias for checking old saved results in the current zone UI.
 const diceResultOnly = farmObservationOnly || process.argv.includes('--dice-result-once');
 const zoneHealthOnly = !inputOrderOnly && process.argv.includes('--zone-health');
@@ -62,6 +63,7 @@ const entry = `
 import React from'react';import{createRoot}from'react-dom/client';import'/src/app/globals.css';
 import{PlacardPlayerShell}from'/src/components/placard/PlacardPlayerShell';
 import{KqLanguageScope}from'/src/components/placard/KqLanguage';
+${cycleAlertFocusOnly ? "import '/src/components/placard/KanabQuestDicePrototype';" : ''}
 import{SupportPaymentReturn}from'/src/components/placard/SupportPaymentReturn';
 import{KqFinancialSupport}from'/src/components/placard/KqFinancialSupport';
 import{AdminSupportPanel}from'/src/components/admin/AdminSupportPanel';
@@ -292,7 +294,7 @@ if(${trimJourneyOnly}){
   lot.projection.capacity={...lot.projection.capacity,totalUnits:3600,protectedUnits:3600,overflowUnits:0};
  }
 }
-const storageSnapshot=()=>({...baseStorage,...(scenario.startsWith('resume-care-return')?{serverNow:new Date(production.clock).toISOString()}:{}),...(${trimJourneyOnly}?{serverNow:staffRaw.serverNow}:{}),lots:storageScenario?lots.map(lot=>${trimJourneyOnly}?{...lot,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}:lot):[]});
+const storageSnapshot=()=>({...baseStorage,...((scenario.startsWith('resume-care-return')||${cycleAlertFocusOnly})?{serverNow:new Date(production.clock).toISOString()}:{}),...(${trimJourneyOnly}?{serverNow:staffRaw.serverNow}:{}),lots:storageScenario?lots.map(lot=>${trimJourneyOnly}?{...lot,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}:lot):[]});
 const journeyFlowers=()=>lots.map(lot=>({id:lot.flowerId,runId:lot.flowerId,varietyCode:'HH2026-001',varietyName:lot.varietyName,quality:12,traits:[],combos:[],stats:{appearance:65,aroma:70,vigor:62,mastery:66,regularity:68,cannabinoids:71},rulesVersion:2,status:lot.flowerStatus,createdAt:lot.projection.harvestedAt,queuedAt:lot.flowerStatus==='queued'?staffNow:null,lockedAt:lot.flowerStatus==='locked'?staffNow:null,burnedAt:null,storage:lot.projection,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}));
 let storageMode='known',collectionMode='known',heritageMode='known',staffMode='known',storageDelay=0,allowPlay=false,actionMode='known',careMode=new URLSearchParams(location.search).get('careMode')??'known',careMutationMode='known';
 const deferred=[];window.__calls=[];window.__unexpected=[];window.__arenaPulseMode='open';
@@ -548,6 +550,11 @@ const request=async(input,init={})=>{
  }
  if(path.endsWith('/warehouse')){
   const received=await transport(input,init),payload=await received.json();
+  if(${cycleAlertFocusOnly} && scenario==='resume-care-dice' && method==='GET') {
+   payload.serverNow=new Date(production.clock).toISOString();
+   payload.businessStartedAt=new Date(production.clock-86400000).toISOString();
+   for(const run of payload.activeRuns??[]) { delete run.campaignId; delete run.leaderRunId; run.cultureCycle=production.game.cultureCycle; }
+  }
   if(sowingTarget&&method==='PATCH'&&received.ok){
    sessionStorage.setItem('kq-test-sowing-target',JSON.stringify(production));
    payload.receipt={requestKey:body.requestKey,revision:payload.revision,investmentCents:0,creditUsedCents:0,chargedCents:0,replayed:false};
@@ -1429,6 +1436,38 @@ if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery ||
       assert.equal((await mutations()).some(x=>x.body.action!=='quote'),false);
       await layout();await screenshot('cutaway-water-'+variant+'-'+width);
       results.push({width,variant,exactBed:true,openedReadOnly:true,blockedOrQuoted:true,waterReturn:true,checkedLiquids:variant==='needed',returnToRefreshedCutaway:true});
+    }
+  } else if (cycleAlertFocusOnly) {
+    const runId='61000000-0000-4000-8000-000000000001';
+    const action='dialog[data-warehouse-unified-zone][open] [data-culture-primary-action]';
+    for (const width of (process.env.KQ_CYCLE_FOCUS_WIDTHS?.split(',').map(Number) ?? [390,844])) {
+      for(const [variant,label] of [['first','Vérifier l’étape'],['pending','Enregistrer le bilan'],['result','Continuer le cycle']]) {
+        await page.setViewport({width,height:width===844?390:844,isMobile:true,hasTouch:true,isLandscape:width===844});
+        // Each format replays the same synthetic run ID. Its local read receipt
+        // from the previous result must not suppress the next format's fixture.
+        if (variant === 'result') await page.evaluate(() => {
+          for (const key of Object.keys(localStorage)) if (key.startsWith('kq:dice-result-read:v1:')) localStorage.removeItem(key);
+        });
+        await page.goto(origin+'/arene/placard?scenario=resume-care-dice&view=workshop&diceCase='+variant,{waitUntil:'domcontentloaded'});
+        const alert='[data-warehouse-cycle-queue="culture-1"]';
+        await page.waitForSelector(alert,{visible:true,timeout:120000});
+        await keyClick(alert);
+        await page.waitForFunction(()=>new URL(location.href).searchParams.get('focus')==='cycle');
+        try { await page.waitForSelector(action,{visible:true,timeout:120000}); } catch(error) { console.error({errors,forbiddenRequests,body:await page.evaluate(()=>document.body.innerText.slice(0,2500)),calls:await page.evaluate(()=>window.__calls.slice(-10))}); await page.screenshot({path:resolve(output,'cycle-focus-failed.png')}); throw error; }
+        await page.waitForFunction(selector=>{const el=document.querySelector(selector);const r=el?.getBoundingClientRect();const body=el?.closest('[data-app-dialog-body]')?.getBoundingClientRect();if(!r||!body||r.top<Math.max(0,body.top)-1||r.bottom>Math.min(innerHeight,body.bottom)+1)return false;const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return hit===el||el.contains(hit);},{},action);
+        assert.equal(await page.$eval(action,n=>n.textContent.trim()),label);
+        assert.equal((await mutations()).length,0,'Opening the alert must never settle or advance the game');
+        await layout();await screenshot('cycle-focus-'+variant+'-'+width);
+        if(variant==='result') {
+          const before=(await fixture()).production.game;
+          await page.click(action);
+          await page.waitForSelector(action,{hidden:true});
+          assert.deepEqual((await fixture()).production.game,before);
+          assert.equal((await mutations()).length,0);
+          assert.ok(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('kq:dice-result-read:v1:'))));
+        }
+        results.push({width,variant,visibleAction:true,noWrites:true});
+      }
     }
   } else if (diceResultOnly) {
     const runId='61000000-0000-4000-8000-000000000001';

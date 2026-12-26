@@ -48,6 +48,8 @@ export type KqGrowRoomWarehouseEditor = {
   managing?: boolean;
   singleTap?: boolean;
   bedIds?: readonly string[];
+  cycleAlerts?: readonly import("./kq-warehouse-cycle-alerts").CycleAlert[];
+  onOpenCycleAlert?: (alert: import("./kq-warehouse-cycle-alerts").CycleAlert) => void;
   onOpenBed?: (id: string) => void;
   lockedZoneIds?: readonly string[];
   selectedPartitionId?: string | null;

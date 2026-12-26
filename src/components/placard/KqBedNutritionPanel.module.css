@@ -207,3 +207,12 @@
 .panel .content{justify-content:flex-start}
 .panel [data-bed-nutrition-ledger][data-mode=menu]{justify-content:flex-start;flex:0 0 auto}
 .panel .grid{flex:0 0 auto;align-content:start}
+
+.panel .mycoStatus{padding:.75rem;min-width:0;background:#f7e3b2;color:#12382d;border:2px solid #9a6b27}
+.panel .mycoStatus[data-myco-availability=ready]{background:#dce7cd;border-color:#487853}
+.panel .mycoStatus p{margin:.25rem 0 0;color:inherit}
+.panel .mycoPurchase{min-width:0}
+.panel .mycoPurchase summary{cursor:pointer;min-height:44px;padding:.65rem .5rem;align-content:center;color:#fff4d8;text-decoration:underline;text-underline-offset:3px}
+
+.panel .product button[data-bed-inoculate]:disabled{min-height:44px;width:100%;padding:.55rem .65rem;background:#36564b;color:#e5e9d8;opacity:1;border:1px solid #718a76;border-image:none;text-align:center;cursor:not-allowed}
+.panel .product button[data-bed-inoculate]:enabled{min-height:44px;width:100%}
