@@ -192,3 +192,25 @@
   @keyframes welcome { from { opacity: 0; transform: translateY(36%); } to { opacity: 1; transform: none; } }
   @keyframes rays { from { opacity: 0; transform: scale(.72); } to { opacity: 1; transform: none; } }
 }
+
+/* Shape only, using the menu's existing pine, cream and sun colours.
+   Cart focus retains the original pale fill; the labels and illustrations keep
+   their existing size and spacing. */
+:global(html[data-site-navigation-ui="quartier"]) .menu [data-ui-shape="control"]::before {
+  border-image-source: url("/ui/lcb-control-menu.svg");
+  border-image-slice: 40 fill;
+  filter: none;
+}
+:global(html[data-site-navigation-ui="quartier"]) .menu .link[aria-current="page"]::before {
+  border-image-source: url("/ui/lcb-control-menu-or.svg");
+}
+@media (forced-colors: none) {
+  :global(html[data-site-navigation-ui="quartier"]) .rail button:focus-visible::before {
+    border-image-source: url("/ui/lcb-control-menu-creme.svg");
+  }
+}
+@media (hover: hover) {
+  :global(html[data-site-navigation-ui="quartier"]) .menu .link:not([aria-current="page"]):hover::before {
+    filter: brightness(1.06);
+  }
+}

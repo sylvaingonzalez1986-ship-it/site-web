@@ -79,3 +79,11 @@
   .shortcuts a { padding-inline: .5rem; font-size: clamp(.67rem, 2.9vw, .84rem); }
   .benefits { grid-template-columns: 1fr; }
 }
+
+/* Keep the reward cards/panels intact, update only their action plates. */
+:global(html[data-site-ui="quartier"]) .section .action { --game-control-art: url("/ui/lcb-control-petrole.svg"); }
+:global(html[data-site-ui="quartier"]) .shortcuts a { border-image-source: url("/ui/lcb-control-papier.svg"); }
+@media (hover: hover) {
+  :global(html[data-site-ui="quartier"]) .section .action:hover { --game-control-art: url("/ui/lcb-control-encre.svg"); }
+  :global(html[data-site-ui="quartier"]) .shortcuts a:hover { border-image-source: url("/ui/lcb-control-or.svg"); }
+}

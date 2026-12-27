@@ -28,3 +28,8 @@
   .header { padding: 8px 10px; gap: 8px; }
   .title { font-size: 22px; }
 }
+
+/* Shared dialog: merchant-only fallback. Game portals keep their own skin. */
+:global(html[data-site-ui="quartier"]) .close {
+  --game-control-art: var(--game-control-gold, url("/ui/lcb-control-or.svg"));
+}

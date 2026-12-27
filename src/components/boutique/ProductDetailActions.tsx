@@ -278,8 +278,9 @@ export function ProductDetailActions({
         <div data-ui-commerce="product-mobile" className={styles.mobileAction} aria-label="Commander ce produit">
           <div><span>Sous-total · {selectedVariant?.label || product.name}</span><strong>{formatPrice(selection.amount)} TTC</strong></div>
           <button data-ui-commerce="mobile-control" data-ui-shape="control" type="button" onClick={() => {
-            panelRef.current?.scrollIntoView({ block: "center" });
             const target = hasVariants ? panelRef.current?.querySelector("select") : addButtonRef.current;
+            // Center the actual control, not the potentially taller offer panel.
+            (target ?? panelRef.current)?.scrollIntoView({ block: "center", inline: "nearest" });
             target?.focus({ preventScroll: true });
           }}>{hasVariants ? "Choisir le format" : "Commander"}</button>
         </div>, document.body,

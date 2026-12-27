@@ -244,3 +244,10 @@
   .actionPrimary,
   .actionSecondary { width: 100%; }
 }
+
+/* Independently scoped to the merchant footer, never its sections or panels. */
+:global(html[data-site-navigation-ui="quartier"]) .footer :is(.actionSecondary, .cookieSettings) { --game-control-art: url("/ui/lcb-control-papier.svg"); }
+:global(html[data-site-navigation-ui="quartier"]) .footer .actionPrimary { --game-control-art: url("/ui/lcb-control-or.svg"); }
+@media (hover: hover) {
+  :global(html[data-site-navigation-ui="quartier"]) .footer .cookieSettings:hover { --game-control-art: url("/ui/lcb-control-abricot.svg"); }
+}

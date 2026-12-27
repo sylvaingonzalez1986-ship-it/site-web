@@ -280,3 +280,8 @@
 @media (prefers-reduced-motion: reduce) {
   :global(html:is([data-site-ui="quartier"], [data-site-navigation-ui="quartier"])) .drawer[data-empty="true"] .emptyAction { transition: none; }
 }
+
+/* Preserve itemCount artwork in the empty state, only action buttons change. */
+:global(html:is([data-site-ui="quartier"], [data-site-navigation-ui="quartier"])) .drawer[data-empty="true"] :is(.closeButton, .emptyAction)::before {
+  border-image-source: url("/ui/lcb-control-material.svg");
+}

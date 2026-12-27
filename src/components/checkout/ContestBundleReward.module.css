@@ -40,3 +40,8 @@
 .retry:focus-visible { outline: 3px solid #087b70; outline-offset: 4px; }
 @media (hover: hover) { .retry:hover { --game-control-art: var(--game-control-ink, url("/placard/ui/control-ink-v2.webp")); } }
 @media (max-width: 380px) { .card { padding: 12px; } .rewards li { display: grid; gap: 5px; padding-inline: 6px; } .rewards li > strong { font-size: 1.3rem; } .flowerStatus { font-size: .62rem; } .receiptPacks { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+:global(html[data-site-ui="quartier"]) .retry { --game-control-art: var(--game-control-teal, url("/ui/lcb-control-petrole.svg")); }
+@media (hover: hover) {
+  :global(html[data-site-ui="quartier"]) .retry:hover { --game-control-art: var(--game-control-ink, url("/ui/lcb-control-encre.svg")); }
+}

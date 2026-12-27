@@ -118,3 +118,15 @@
 .estimate { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .4rem; color: var(--ink); font-size: .8rem; }
 .estimate strong { font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .deliveryPreview p { margin-top: .35rem; font-size: .75rem; color: var(--charcoal); }
+
+/* The estimator's choices remain independent of adding a product. */
+:global(html[data-site-ui="quartier"]) .deliveryChoiceButton {
+  border-color: transparent;
+  background: transparent;
+  border-image: url("/ui/lcb-control-livraison.svg") 40 fill / 10px / 0 stretch;
+}
+:global(html[data-site-ui="quartier"]) .deliveryChoiceButton[aria-pressed="true"] {
+  border-image-source: url("/ui/lcb-control-livraison-active.svg");
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}

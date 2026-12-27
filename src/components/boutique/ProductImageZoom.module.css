@@ -79,3 +79,6 @@ dialog.dialog {
   padding: 16px;
   text-align: center;
 }
+
+:global(html[data-site-ui="quartier"]) .hint { --game-control-art: var(--game-control-paper, url("/ui/lcb-control-papier.svg")); }
+:global(html[data-site-ui="quartier"]) .trigger:is(:hover, :focus-visible) .hint { --game-control-art: var(--game-control-gold, url("/ui/lcb-control-or.svg")); }

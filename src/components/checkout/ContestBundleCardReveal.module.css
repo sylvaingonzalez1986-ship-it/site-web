@@ -33,3 +33,8 @@
 @media (max-width: 359px) { .body { padding: 12px; } .card { width: 175px; } .stage { padding-block: 20px; } }
 @media (max-height: 760px) { .card { width: 150px; } .stage { padding-block: 16px; } }
 @media (prefers-reduced-motion: reduce) { .card, .halo { transition: none; } .stage[data-phase="revealed"] > svg { animation: none; opacity: .7; } }
+
+:global(html[data-site-ui="quartier"]) .action { --game-control-art: var(--game-control-teal, url("/ui/lcb-control-petrole.svg")); }
+@media (hover: hover) {
+  :global(html[data-site-ui="quartier"]) .action:hover { --game-control-art: var(--game-control-ink, url("/ui/lcb-control-encre.svg")); }
+}

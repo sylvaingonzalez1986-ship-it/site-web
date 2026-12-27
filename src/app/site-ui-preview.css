@@ -52,3 +52,23 @@
 @media (hover: hover) {
   :is(html[data-site-ui="quartier"], html[data-site-navigation-ui="quartier"] :where([data-site-navigation])) :is([data-ui-shape="control"], .btn-cartoon, .pill-cartoon):not(:disabled):hover { --site-ui-active-material: var(--site-ui-hover-material, var(--site-ui-material, url("#site-ui-fill-f6f0e6"))); }
 }
+
+/* LCB merchant contours: only dedicated actions. Keep original recolouring,
+   text, spacing and interaction states; never replace the illustrated cards,
+   panels, product badges or game surfaces. */
+:is(html[data-site-ui="quartier"], html[data-site-navigation-ui="quartier"] :where([data-site-navigation]))
+:is(button, a, summary):is([data-ui-shape="control"], .btn-cartoon:not([data-ui-shape])):not(:where([data-world="arena"], [data-world="arena"] *, [data-kq-skin], [data-kq-skin] *, #mobile-nav, #mobile-nav *,
+  .card-cartoon, [data-ui-commerce="tasting-badge"], [data-ui-commerce="cart-benefit"],
+  [data-ui-account="order-entry"], [data-ui-account="reward-option"], [data-ui-account="fill-ffffff"]:has(img))):not([data-ui-layer="after"])::before,
+:is(html[data-site-ui="quartier"], html[data-site-navigation-ui="quartier"] :where([data-site-navigation]))
+:is(button, a, summary)[data-ui-shape="control"][data-ui-layer="after"]:not(:where([data-world="arena"], [data-world="arena"] *, [data-kq-skin], [data-kq-skin] *, #mobile-nav, #mobile-nav *,
+  .card-cartoon, [data-ui-commerce="tasting-badge"], [data-ui-commerce="cart-benefit"],
+  [data-ui-account="order-entry"], [data-ui-account="reward-option"], [data-ui-account="fill-ffffff"]:has(img)))::after {
+  border-image-source: url("/ui/lcb-control-material.svg");
+}
+
+/* The delivery choice has both a visible non-colour cue and aria-pressed. */
+html[data-site-ui="quartier"] [data-ui-commerce="delivery-choice"][aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
