@@ -8,6 +8,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createSupabaseServiceClient:fake.db }))
 vi.mock("@/lib/kq-v8/depot.mjs", () => ({ createStore:vi.fn() }));
 vi.mock("@/lib/kq-v8/service.mjs", () => ({ run:fake.run }));
 
+import { arenaPublicPlayerKey } from "@/lib/arena-public-player-key";
 import { GET, POST } from "./route";
 
 const url = "https://tests.example/api/arena/placard/competition-v8";
@@ -49,4 +50,16 @@ it("refuse une lecture issue d’un onglet d’un autre compte",async()=>{
  fake.run.mockResolvedValue({day:"2026-12-24",total:null,now:0});
  const own=await GET(new Request(url+"?action=pulse",{headers:{"X-Kq-Objective-Owner":owner}}));
  expect(own.status).toBe(200);expect(own.headers.get("X-Kq-Objective-Owner")).toBe(owner);
+});
+
+it("refuse tout coup issu d'une préparation d'un autre compte avant débit, stockage ou limite",async()=>{
+ const id=Number.parseInt(arenaPublicPlayerKey(owner).slice(0,13),16)+1;
+ for(const action of ["start","step","reroll"]) {
+  const request=new Request(url,{method:"POST",headers:{origin:"https://tests.example","X-Kq-Arena-Player":String(id+1)},body:JSON.stringify({action})});
+  expect((await POST(request)).status).toBe(409);
+ }
+ expect(fake.rate).not.toHaveBeenCalled();expect(fake.db).not.toHaveBeenCalled();expect(fake.run).not.toHaveBeenCalled();
+ fake.run.mockResolvedValue({});
+ const same=new Request(url,{method:"POST",headers:{origin:"https://tests.example","X-Kq-Arena-Player":String(id)},body:JSON.stringify({action:"step"})});
+ expect((await POST(same)).status).toBe(200);expect(fake.run).toHaveBeenCalledWith(undefined,expect.objectContaining({id,owner}),{action:"step"});
 });

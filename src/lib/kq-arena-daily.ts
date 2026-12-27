@@ -35,7 +35,7 @@ export function arenaDailyLabel(state:ArenaDaily) {return state.kind==="open"?"P
 
 /** One authenticated closed personal entry, as published by board(). A lone
  * deposit has null rank and points; zero points in a ranked duel is valid. */
-export type ArenaClosedResult = {day:string;rank:number;points:number}|{day:string;rank:null;points:null};
+export type ArenaClosedResult = {day:string;rank:number;points:number;protected?:never}|{day:string;rank:null;points:null;protected?:true};
 export type ArenaClosedBoard = {liveDay:string;days:number;latest:ArenaClosedResult|null;latestDay:ArenaClosedResult|null};
 export function parseArenaClosedBoard(raw:unknown,liveDay:string,pulseNow:number):ArenaClosedBoard|null {
   if(!raw||typeof raw!=="object")return null;

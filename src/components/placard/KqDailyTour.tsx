@@ -26,8 +26,8 @@ function describe(action: DailyTourAction, lang:"fr"|"en") {
     const result=action.result;
     const date=new Intl.DateTimeFormat(en?"en-GB":"fr-FR",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(result.day+"T12:00:00Z"));
     return {art:"arena" as const,tone:"blue",eyebrow:(en?"Closed · ":"Clôture · ")+date,
-      title:result.rank===null?(en?"Entry closed":"Dépôt clos"):(en?"Your arena result":"Ton résultat d’Arène"),
-      detail: result.rank===null?(en?"No ranked duel":"Aucune confrontation classée"):"#"+result.rank+" · "+result.points.toLocaleString(en?"en-GB":"fr-FR")+" pts",
+      title:result.rank===null&&result.protected?(en?"Result to discover":"Résultat à découvrir"):result.rank===null?(en?"Entry closed":"Dépôt clos"):(en?"Your arena result":"Ton résultat d’Arène"),
+      detail: result.rank===null&&result.protected?(en?"Suspense kept.":"Surprise gardée."):result.rank===null?(en?"No ranked duel":"Aucune confrontation classée"):"#"+result.rank+" · "+result.points.toLocaleString(en?"en-GB":"fr-FR")+" pts",
       button:result.rank===null?(en?"Details":"Détails"):(en?"Results":"Résultats")};
   }
   return { art: "arena" as const, tone: "blue", eyebrow: en?"9 pm rendezvous":"Rendez-vous de 21 h", title: en?"Today’s Arena":"L’Arène du jour", detail: en?"Open · Paris time":"Partie ouverte · heure de Paris", button: en?"Play":"Jouer" };
@@ -47,7 +47,7 @@ export function KqDailyTour({ actions, partial, onAction, onLater, onPlayArena, 
       <button type="button" className={styles.close} aria-label={en?"Close my daily round":"Fermer mon tour du jour"} onClick={onLater}><X aria-hidden="true" size={20} /></button>
     </header>
     <div className={styles.tasks}>
-      {actions.map(action => { const task = describe(action,lang); const result=action.kind==="arena"?action.result:undefined;return <article className={styles.task} data-daily-action={action.kind} data-tone={task.tone} data-daily-result={result?(result.rank===null?"unranked":"ranked"):undefined} key={action.kind}>
+      {actions.map(action => { const task = describe(action,lang); const result=action.kind==="arena"?action.result:undefined;return <article className={styles.task} data-daily-action={action.kind} data-tone={task.tone} data-daily-result={result?(result.rank===null?(result.protected?"protected":"unranked"):"ranked"):undefined} key={action.kind}>
         <KqPrintedArt kind={task.art} variant="destination" sizes="56px" />
         <div className={styles.copy}><small>{task.eyebrow}</small><h3>{task.title}</h3><span>{task.detail}</span></div>
         {result&&action.kind==="arena"&&action.currentOpen?<div className={styles.arenaActions}>

@@ -231,7 +231,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
     return isPlacardView(requestedView) ? requestedView : "hub";
   }, [legacyStaffTrim, legacyEquipmentShop, legacySocial, legacyManagement, legacyCollection, requestedView]);
   const supportOpen = !isTutorial && view === "hub" && !room && params.get("support") === "1";
-  const arenaDaily = useKqArenaDaily(draftOwnerId, !isTutorial && ((view === "hub" && !room && !supportOpen && guideShown === false) || (view === "competition" && guideSection !== "duels" && params.get("guide") !== "loic-dice")), gameGeneration);
+  const arenaDaily = useKqArenaDaily(draftOwnerId, !isTutorial && ((view === "hub" && !room && !supportOpen && guideShown === false) || (view === "competition" && guideSection !== "duels" && params.get("guide") !== "loic-dice")), gameGeneration, view === "competition");
   const quarterReturnHref = useMemo(() => {
     const query = new URLSearchParams(activityLocation);
     query.delete("support");
@@ -777,7 +777,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
           />}
           </>
         ) : view === "competition" ? (
-          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} daily={arenaDaily.daily} previousResult={arenaDaily.previousResult} closedResult={arenaDaily.closedResult} weekDays={arenaDaily.weekDays} onRetryDaily={arenaDaily.retry} onReturn={isTutorial ? undefined : closeWorldActivity} onTutorialPracticeComplete={attemptId => {
+          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} daily={arenaDaily.daily} home={arenaDaily.home} boardStatus={arenaDaily.resultsStatus} onRetryDaily={arenaDaily.retry} onReturn={isTutorial ? undefined : closeWorldActivity} onTutorialPracticeComplete={attemptId => {
             if (!draftOwnerId || !attemptId) return;
             try { window.localStorage.setItem(`kq:loic:dice:proof:v1:${encodeURIComponent(draftOwnerId)}`, attemptId); } catch { /* The game result remains available. */ }
           }} initialTab={guideSection === "duels" ? "duels" : "play"} />

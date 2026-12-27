@@ -202,3 +202,47 @@
 .firstLoicNav > button.primary {--kq-choice-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")) !important; --kq-choice-ink:var(--kq-ink,#172923) !important;}
 .previousResult p {margin:.2rem 0 0;font-weight:750;}
 .previousResult button {min-width:44px;min-height:44px;}
+
+/* Single entrance: the rank and the useful action precede every secondary mode. */
+.singleArena {gap:.4rem;max-width:40rem;}
+.uniqueMenu {display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;min-width:0;}
+.uniqueBanner {display:flex;align-items:flex-end;min-height:clamp(72px,13vw,112px);border:2px solid #254a40;background:#183b34 url("/placard/ui/competition/arene-estran-v1.webp") center 55% / cover no-repeat;}
+.uniqueBanner .matchStamp {width:52px;height:52px;margin:2px;}
+.uniqueRank {display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:.45rem;padding:.45rem .55rem;border-block:1px solid #7d9783;min-width:0;}
+.uniqueRank .matchStamp {width:42px;height:42px;}
+.uniqueRank div {display:grid;min-width:0;gap:.12rem;}
+.uniqueRank small {font-size:.82rem;line-height:1.16;font-weight:650;}
+.uniqueRank strong {font-size:clamp(1.13rem,5vw,1.55rem);line-height:1.12;}
+.uniqueRank b {font-size:clamp(1.25rem,5vw,1.55rem);line-height:1.1;text-align:right;white-space:nowrap;}
+.uniqueRank b small {font-size:.72rem;display:block;}
+.uniqueAction {display:grid;gap:.25rem;padding:.3rem .4rem;min-width:0;}
+.uniqueAction p {margin:0;font-size:.88rem;line-height:1.24;}
+.uniqueAction strong {font-size:1.12rem;line-height:1.15;}
+.uniqueAction .primary {min-height:52px;width:100%;font-size:1.1rem;}
+.uniquePair {display:grid;grid-template-columns:1fr 1fr;gap:.4rem;}
+.arena .uniquePair button,.arena .firstGuide {min-block-size:48px;display:flex;justify-content:center;align-items:center;gap:.3rem;padding-inline:.15rem;line-height:1.15;}
+.arena .uniquePair .rankButton {border-image-source:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));color:#fff4d8;}
+.arena .uniquePair .cardsButton {border-image-source:var(--game-control-blue,url("/placard/ui/estran-control-blue.svg"));color:#fff4d8;}
+.otherModes {border-block-start:1px solid #78948a;}
+.otherModes summary {min-height:44px;display:flex;justify-content:space-between;align-items:center;}
+.otherModes summary::after {content:"+";font-size:1.25rem;}
+.otherModes[open] summary::after {content:"−";}
+@media(max-height:500px) and (min-width:600px){
+ .singleArena {max-width:100%;}
+ .uniqueMenu {grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr);gap:.25rem .55rem;align-items:start;}
+ .uniqueBanner {grid-column:1;grid-row:1 / 3;min-height:116px;}
+ .uniqueRank,.uniqueAction {grid-column:2;}
+ .uniquePair {grid-column:2;}
+ .otherModes,.firstGuide {grid-column:1 / -1;}
+}
+@media(max-width:350px){.uniqueRank{grid-template-columns:33px minmax(0,1fr) auto;padding:.35rem .2rem;gap:.3rem}.uniqueRank .matchStamp{width:33px;height:33px}.uniqueBanner{min-height:65px}.uniquePair .matchStamp{width:25px;height:25px;}}
+.arena .previousResultLink {display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;font-size:.86rem;gap:.3rem;line-height:1.15;}
+@media(max-height:500px) and (min-width:600px){.arena .previousResultLink{grid-column:1;grid-row:3;}}
+
+@media(max-height:500px) and (min-width:600px){
+ .uniqueRank{padding:.1rem .35rem;grid-template-columns:36px minmax(0,1fr) auto}
+ .uniqueRank .matchStamp{width:36px;height:36px}
+ .uniqueAction{padding:0 .2rem;gap:.12rem}
+ .uniqueAction .primary,.arena .uniquePair button{min-height:44px}
+ .uniqueMenu{row-gap:.2rem}
+}

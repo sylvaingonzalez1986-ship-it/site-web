@@ -354,7 +354,13 @@ const request=async(input,init={})=>{
    const mode=window.__arenaBoardMode;
    if(mode==='unavailable')return response({error:'Résultats momentanément indisponibles'},503);
    const history=mode==='late'?[{day:'2026-12-26',rank:2,pts:64.5}]:mode==='alone'?[{day:'2026-12-26',rank:null,pts:null}]:mode==='malformed'?[{day:'2026-12-26',rank:2,pts:null}]:mode==='none'?[]:window.__arenaPulseMode==='deposited'?[{day:'2026-12-25',rank:1,pts:100},{day:'2026-12-23',rank:3,pts:30}]:[];
-   return Response.json({day:mode==='stale'?'2026-12-26':day,liveDay:day,now:window.__arenaNow,me:{id:5},history},{headers:mode==='wrong-owner'?{'X-Kq-Objective-Owner':'wrong-owner'}:headers});
+   const home=mode.startsWith('home-'), homeCase=mode.slice(5);
+   const priorDay=day==='2026-12-27'?'2026-12-26':'2026-12-25';
+   const homeHistory=homeCase==='new'?[]:[{day:priorDay,rank:2,pts:64.5}];
+   const homeWeek=homeCase==='new'?[{id:7,rank:1,pts:450}]:[{id:7,rank:1,pts:450},{id:8,rank:2,pts:400},{id:5,rank:3,pts:350}];
+   const deposited=window.__arenaPulseMode==='deposited';
+   const current=homeCase==='done'?[{id:7,rank:1,pts:100},{id:5,rank:2,pts:50},{id:8,rank:3,pts:0}]:deposited?[{id:5,rank:null,pts:null}]:[];
+   return Response.json({day:mode==='stale'?'2026-12-26':day,liveDay:day,now:window.__arenaNow,me:{id:5},history:home?homeHistory:history,encounters:home?homeHistory.map(h=>({day:h.day,id:7})):[],weekly:home?homeWeek:history.filter(h=>h.rank!==null).length?[{id:5,rank:1,pts:history.reduce((sum,h)=>sum+(h.pts??0),0)}]:[],game:homeCase==='resume'?{at:3,over:false}:null,revision:homeCase==='resume'?4:null,entries:deposited?(homeCase==='done'?[{id:5},{id:7},{id:8}]:[{id:5}]):[],rows:current},{headers:mode==='wrong-owner'?{'X-Kq-Objective-Owner':'wrong-owner'}:headers});
   }
  }
  if(${dailyTour || releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce'){
@@ -744,7 +750,8 @@ origin = 'http://127.0.0.1:' + server.httpServer.address().port;
 if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
-    if (dailyTour) await (await import('./audit-kq-daily-tour.mjs')).auditDailyTour({ origin, output, browser, root });
+    if (dailyTour && process.env.KQ_ARENA_HOME_ONLY==='1') await (await import('./audit-kq-arena-home.mjs')).auditArenaHome({ origin, output, browser, root });
+    else if (dailyTour) await (await import('./audit-kq-daily-tour.mjs')).auditDailyTour({ origin, output, browser, root });
     else if (releaseEntry) await (await import('./audit-kq-mobile-release-entry.mjs')).auditMobileReleaseEntry({ origin, output, browser, root });
     else if (checkoutSql) await (await import('./audit-placard-checkout-sql.mjs')).auditCheckoutSql({ origin, output, browser });
     else if (postharvestChain) await (await import('./audit-placard-postharvest-chain.mjs')).auditPostharvestChain({ origin, output, browser, targetId, decoyId });

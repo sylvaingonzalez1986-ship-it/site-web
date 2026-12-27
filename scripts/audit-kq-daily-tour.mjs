@@ -452,7 +452,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
       const rankElement=rankCta.asElement();
       await rankElement.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
       await rankElement.tap();
-      await page.waitForFunction(()=>location.pathname==="/kanab-quest/arene-v9/index.html"&&new URL(location.href).searchParams.get("vue")==="classement");
+      await page.waitForFunction(()=>location.pathname==="/kanab-quest/arene-v9/index.html"&&new URL(location.href).searchParams.get("vue")==="semaine");
       assert.equal(await page.$("dialog[open] section[aria-label='Mon rang et mes gains']"),null);
       report.rankCompetitionNavigation=true;
       report.rankCompetitionTarget=new URL(page.url()).pathname+new URL(page.url()).search;

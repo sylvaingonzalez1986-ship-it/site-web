@@ -25,6 +25,13 @@ async function serve(request: Request, write: boolean) {
     if (!await isKqPlayerIdentityEnabled(session)) return fail(403, "L’accès à la bêta de Kanab Quest est fermé pour ce compte.");
     const owner = session.customerId;
     if (!write && !kqObjectiveOwnerMatches(request,owner)) return fail(409,"Le compte a changé. Recharge le jeu.");
+    const key = arenaPublicPlayerKey(owner);
+    const playerId = Number.parseInt(key.slice(0, 13), 16) + 1;
+    // A cached older client may omit the header. The new client binds every
+    // mutation to the authenticated board it displayed, not to a later cookie.
+    const expectedPlayer = request.headers.get("X-Kq-Arena-Player");
+    if (write && expectedPlayer !== null && expectedPlayer !== String(playerId))
+      return fail(409, "Le compte a changé. Recharge le jeu.");
     let cmd;
     if (write) {
       const body = await readRequestBody(request, 4096);
@@ -45,11 +52,10 @@ async function serve(request: Request, write: boolean) {
       if (action !== "board" && action !== "pulse") return fail(400, "Demande incorrecte.");
       cmd = { action, day: params.get("day") || undefined };
     }
-    const key = arenaPublicPlayerKey(owner);
     const owned = cmd.action === "board" || cmd.action === "start"
       ? (await getKqPlayerOwnedBuddies(owner)).filter(b => /^HH2026-\d{3}$/.test(b.code)).map(b => Number(b.code.slice(-3)))
       : [];
-    const me = { owner, id: Number.parseInt(key.slice(0, 13), 16) + 1, name: "Chanvrier " + key.slice(0, 8).toUpperCase(), owned };
+    const me = { owner, id: playerId, name: "Chanvrier " + key.slice(0, 8).toUpperCase(), owned };
     const db = createStore(createSupabaseServiceClient());
     return Response.json(await run(db, me, cmd), { headers: {...headers,...(!write?kqObjectiveOwnerHeaders(request,owner):{})} });
   } catch (error) {

@@ -83,14 +83,14 @@ export function parseDailyTourSeen(raw: string | null): DailyTourSeen | null {
  * may open the Tour again on a quiet visit. A lone deposit is not a result. */
 export function shouldOpenDailyTour(day: string | null, actions: DailyTourAction[], seen: DailyTourSeen | null, reminders = true) {
   if (!reminders || !day || !actions.length) return false;
-  const newResult = actions.some(action => action.kind==="arena" && action.result?.rank!=null && !seen?.results?.includes(action.result.day));
+  const newResult = actions.some(action => action.kind==="arena" && (action.result?.rank!=null || action.result?.rank===null&&action.result.protected===true) && !seen?.results?.includes(action.result.day));
   if(newResult)return true;
   if (!seen || day !== seen.day) return actions.some(action=>action.kind!=="arena"||action.currentOpen);
   return actions.some(action => (action.kind === "culture" || action.kind === "lot" && action.exposed) && action.keys.some(key => !seen.keys.includes(key)));
 }
 export function markDailyTourSeen(day: string, actions: DailyTourAction[], previous: DailyTourSeen | null): DailyTourSeen {
   return { day, keys: [...new Set([...(previous?.day === day ? previous.keys : []), ...actions.flatMap(action => action.kind === "arena" ? [action.key] : action.keys)])],
-    results:[...new Set([...(previous?.results??[]), ...actions.flatMap(action=>action.kind==="arena"&&action.result?.rank!=null?[action.result.day]:[])])].sort().slice(-7) };
+    results:[...new Set([...(previous?.results??[]), ...actions.flatMap(action=>action.kind==="arena"&&(action.result?.rank!=null||action.result?.protected===true)?[action.result.day]:[])])].sort().slice(-7) };
 }
 export function parseDailyReminderPreference(value:string|null,fallback=true):boolean {
   // Default preserves existing Tour behaviour. Opt-out is local and never

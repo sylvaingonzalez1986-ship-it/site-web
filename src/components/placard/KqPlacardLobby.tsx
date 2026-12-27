@@ -312,7 +312,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   // A confirmed wait is useful when it has a clear next time; do not surface incomplete data.
   const tourCompact = dailyAutoHost && tourActions.length > 0 && !dailyLoading && onOpenTour && createPortal(
     <section className={styles.worldObjective} aria-label={en?"Daily round":"Tour du jour"} data-kq-daily-shortcut>
-      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? en?"Crops":"Cultures" : action.kind === "lot" ? en?"Harvests":"Récoltes" : action.result?.rank!=null ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
+      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? en?"Crops":"Cultures" : action.kind === "lot" ? en?"Harvests":"Récoltes" : (action.result?.rank!=null||action.result?.protected===true) ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
       <button type="button" onClick={onOpenTour}>{en?"My daily round":"Mon tour du jour"} <ArrowRight size={15} aria-hidden="true" /></button>
     </section>, dailyAutoHost);
   const compact = !tourCompact && objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || culture?.kind === "waiting" && resume.kind === "culture-waiting") && createPortal(

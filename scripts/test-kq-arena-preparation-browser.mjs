@@ -35,6 +35,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="POST"){let s="";for await(const part of req)s+=part;c=JSON.parse(s);posts.push({owner:player.owner,...c});}
   return send(res,200,await run(db,player,c,now));
  }
+ if(u.pathname==="/arene/placard"&&u.searchParams.get("view")==="competition")return res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"}).end("<h1>Accueil fictif de l’Arène</h1>");
  const root=path.join(repo,"public");
  const filename=path.join(root,decodeURIComponent(u.pathname));
  if(!filename.startsWith(root+path.sep))return send(res,404,{error:"Fichier hors fixture"});
@@ -143,6 +144,7 @@ const turn=async(x,local,last)=>{
  if(!last){await tap(x,"next");if(!local)await lay(x)}
 };
 const expectFalse=async l=>assert.equal(await l.count(),0);
+const confirmDisabled=async x=>{const b=x.p.locator(sel("prepConfirm9"));assert.equal(await b.isVisible(),true);assert.equal(await b.isDisabled(),true);assert.equal(await b.getAttribute("aria-disabled"),"true")};
 const runtime=x=>x.p.evaluate(()=>({buddies:g.buddies,skills:g.skills,decks:g.decks,at:g.at}));
 try{
  const sizes=engine==="webkit"?[[390,844]]:[[320,740],[390,844],[844,390],[1440,900]];
@@ -200,26 +202,28 @@ try{
   await x.ctx.close();
  }
  for(const [tag,available] of [["zero",0],["one",1],["two",1],["three",1],["four",2]]){
-  const x=await boot("",tag);
-  await tap(x,"cup");await prep(x);
+  const x=await boot("preparation",tag);
+  await prep(x);
   await waitText(x,available+" disponible"+(available===1?"":"s")+" sur "+fixture[tag].length);
-  if(!available)await expectFalse(x.p.locator(sel("prepConfirm9")+":visible"));
+  if(!available)await confirmDisabled(x);
   else{
    const ds=await x.p.locator(field("buddy")).locator("[aria-disabled=true]").allTextContents();
    if(tag==="three"||tag==="four")assert(ds.filter(t=>t.includes("Au repos")).length===2);
    if(tag==="three"){
     await expectFalse(x.p.locator(field("buddy")+" [aria-pressed=true]"));
-    await expectFalse(x.p.locator(sel("prepConfirm9")+":visible"));
+    await confirmDisabled(x);
     await choose(x,"buddy",1);
     assert.equal(await x.p.locator(sel("prepConfirm9")+":visible").count(),1);
+    assert.equal(await x.p.locator(sel("prepConfirm9")).isEnabled(),true);
+    assert.equal(await x.p.locator(sel("prepConfirm9")).getAttribute("aria-disabled"),"false");
    }
   }
   assert.equal(posts.length,0);
   if(tag==="three")await snap(x,"rotation");
   await x.ctx.close();
  }
- const lots=await boot("","lots",390,844);
- await tap(lots,"cup");await prep(lots);await waitText(lots,"42 disponibles sur 44");
+ const lots=await boot("preparation","lots",390,844);
+ await prep(lots);await waitText(lots,"42 disponibles sur 44");
  const rail=lots.p.locator(field("buddy"));
  assert.equal(await rail.locator("[data-prep-choice]").count(),44);
  const warmed=await rail.locator('img[loading="eager"]').count();
@@ -272,15 +276,16 @@ try{
  await snap(lots,"44-buddies");
  await lots.ctx.close();
  const solo=await boot("entrainement","three");
- await tap(solo,"solo");await prep(solo);await choose(solo,"buddy",3);
- await press(solo,"prepBack9");await waitText(solo,"Contre l’ordinateur");
- await tap(solo,"solo");await prep(solo);await choose(solo,"buddy",2);
+ await prep(solo);await choose(solo,"buddy",3);
+ await press(solo,"prepBack9");await solo.p.waitForURL("**/arene/placard?view=competition");
+ await waitText(solo,"Accueil fictif de l’Arène");
+ await solo.p.goto(pageurl+"?vue=entrainement");await prep(solo);await choose(solo,"buddy",2);
  await tap(solo,"prepConfirm9");await lay(solo);
  assert.equal((await runtime(solo)).buddies[0],2);
  for(let i=0;i<6;i++)await turn(solo,false,i===5);
  assert.equal(posts.length,0); assert.deepEqual(solo.errors,[]);await solo.ctx.close();
- const ranked=await boot("","four");
- await tap(ranked,"cup");await prep(ranked);
+ const ranked=await boot("preparation","four");
+ await prep(ranked);
  await choose(ranked,"buddy",4);
  const power=K.signature(4);
  await waitText(ranked,K.skill[power][0]);
@@ -303,8 +308,8 @@ try{
  await ranked.ctx.close();
  // Jusqu'à la bascule de la journée classée, le choix historique reste disponible.
  delete process.env.KQ_BUDDIE_SIGNATURE_FIRST_DAY;
- const legacy=await boot("","legacy");
- await tap(legacy,"cup");await prep(legacy);await choose(legacy,"buddy",4);
+ const legacy=await boot("preparation","legacy");
+ await prep(legacy);await choose(legacy,"buddy",4);
  assert.equal(await legacy.p.locator("section.prep9 select").count(),0);
  const oldPower=K.pool(4).find(k=>k!==K.signature(4));
  await choose(legacy,"skill",oldPower);

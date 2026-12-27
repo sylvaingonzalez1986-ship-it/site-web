@@ -131,7 +131,7 @@ export function KqRank({inline, onDuel, onCompetition, snapshot, className, shor
         if (mounted) return;
         setMounted(true);
         void refresh();
-      }}>{shortLabel ? "Rang" : "Mon rang et mes gains"}</button>
+      }}>{shortLabel ? "Général" : "Mon rang et mes gains"}</button>
     {mounted && createPortal(<dialog className={css.modal} id={`${id}-dialog`} aria-labelledby={id} ref={attachDialog} data-kq-skin="estran"
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation(); }}
       onCancel={event => { event.preventDefault(); event.stopPropagation(); history.close(); }}>

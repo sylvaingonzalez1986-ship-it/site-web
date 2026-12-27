@@ -96,7 +96,8 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       const initialCta=await page.$eval('[data-arena-station="competition-table"]',el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,visible:r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};});
       assert.ok(initialCta.width>=44&&initialCta.height>=44&&initialCta.visible,`CTA initial visible ${format}: ${JSON.stringify(initialCta)}`);
       if(await page.$('[data-sylvain-guide]:not([hidden]) button[aria-label="Fermer le guide"]')){await tap('[data-sylvain-guide]:not([hidden]) button[aria-label="Fermer le guide"]');await page.waitForFunction(()=>!document.querySelector('[data-sylvain-guide]:not([hidden])'));}
-      await page.waitForSelector('[data-arena-week] [role="progressbar"]');
+      await page.waitForSelector('[data-arena-week][data-week-state="unranked"]');
+      assert.match(await page.$eval('[data-arena-week]',el=>el.textContent),/Pas encore classé/);
       const dailyCaptures=[await save('arena-daily-open-'+format)];
       await tap('[data-kq-competition] [data-kq-chapter] button');
       await page.waitForFunction(()=>!document.querySelector('[data-kq-competition]'));
@@ -107,17 +108,22 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       dailyCaptures.push(await save('arena-daily-hud-'+format));
       await tap(hud);
       await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]',{visible:true});
-      await tap('[data-kq-competition] [role="tab"]:nth-child(2)');
-      await page.waitForSelector('[data-arena-season]');assert.ok(await page.$('[data-arena-season-ranking]'));
-      await tap('[data-kq-competition] [role="tab"]:nth-child(3)');
-      await page.waitForSelector('[data-arena-cards]');assert.equal(await page.$$eval('[data-arena-cards] button',nodes=>nodes.length),2);
-      await tap('[data-kq-competition] [role="tab"]:nth-child(1)');
+      await page.waitForSelector('[data-arena-week][data-week-state="unranked"]');
+      const rankControl='[data-arena-station="competition-board"]';
+      assert.match(await page.$eval(rankControl,el=>el.textContent),/Classement/);
+      const cards=await page.$$eval('[data-kq-competition] button',nodes=>nodes.filter(el=>el.textContent.trim()==='Mes cartes').map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height})));
+      assert.equal(cards.length,1);assert.ok(cards[0].w>=44&&cards[0].h>=44);
+      const secondary='[data-kq-competition] details';
+      assert.equal(await page.$eval(secondary,el=>el.open),false);
+      await tap(secondary+' summary');
+      assert.ok(await page.$('[data-arena-daily-challenge]'));assert.ok(await page.$('[data-arena-training]'));
+      await tap(secondary+' summary');
       if(format==='390x844'){
         await tap(menuSelector);await page.waitForSelector('dialog[open] [data-kq-language-switch] button[lang="en"]');
         await page.click('dialog[open] [data-kq-language-switch] button[lang="en"]');
         await page.waitForFunction(()=>document.querySelector('[data-kq-language="en"]')&&document.querySelector('[data-arena-daily-destination]')?.textContent.includes('Daily Arena'));
         await page.click('dialog[open] button[class*=drawerClose]');
-        await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Play or resume'));
+        await page.waitForFunction(()=>document.querySelector('[data-kq-competition]')?.textContent.includes('Prepare my game'));
         dailyCaptures.push(await save('arena-daily-en-'+format));
         await tap('button[data-placard-menu-trigger]');await page.click('dialog[open] [data-kq-language-switch] button[lang="fr"]');await page.waitForSelector('[data-kq-language="fr"]');
         await page.click('dialog[open] button[aria-label="Fermer le menu"]');
@@ -126,7 +132,8 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       await page.waitForSelector('[data-kq-competition][data-arena-daily-state="unavailable"] [data-arena-daily-retry]');
       await page.evaluate(()=>window.__control.arenaMode('deposited'));
       await page.waitForSelector('[data-kq-competition][data-arena-daily-state="deposited"] [data-arena-result="available"]');
-      assert.equal(await page.$eval('[data-arena-week] [role="progressbar"]',el=>el.getAttribute('aria-valuenow')),'2');
+      assert.equal(await page.$eval('[data-arena-week]',el=>el.dataset.weekState),'ranked');
+      assert.match(await page.$eval('[data-arena-week]',el=>el.textContent),/130/);
       dailyCaptures.push(await save('arena-daily-deposited-'+format));
       assert.deepEqual(await page.evaluate(()=>window.__calls.filter(call=>call.method!=='GET')),[]);
       assert.deepEqual(await page.evaluate(()=>window.__unexpected),[]);
@@ -134,13 +141,13 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       // separate game or issuing any real API call; solo iframe separately tested.
       let action='[data-arena-station="competition-table"]';
       expectedNavigation='/kanab-quest/arene-v9/index.html?vue=duels';
-      if(format==='390x844'){action='[data-arena-daily-challenge]';expectedNavigation='/kanab-quest/arene-v9/index.html?vue=defi';}
-      if(format==='844x390'){await page.evaluate(()=>window.__control.arenaMode('open'));await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]');expectedNavigation='/kanab-quest/arene-v9/index.html';}
-      if(format==='320x640'){action='[data-arena-result="available"] button';expectedNavigation='/kanab-quest/arene-v9/index.html?vue=duels&jour=2026-12-25';}
+      if(format==='390x844'){await tap('[data-kq-competition] details summary');action='[data-arena-daily-challenge]';expectedNavigation='/kanab-quest/arene-v9/index.html?vue=defi';}
+      if(format==='844x390'){await page.evaluate(()=>window.__control.arenaMode('open'));await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]');await page.waitForSelector('[data-arena-week][data-week-state="unranked"]');expectedNavigation='/kanab-quest/arene-v9/index.html?vue=preparation';}
+      if(format==='320x640'){action='[data-arena-result="available"]';expectedNavigation='/kanab-quest/arene-v9/index.html?vue=duels&jour=2026-12-25';}
       observedNavigation=null;
       await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),tap(action)]);
       assert.equal(observedNavigation,expectedNavigation);expectedNavigation=null;
-      arenaDailyJourney.push({format,menuEntry:true,hudGeometry,badgeContrast:contrastRatio(rgb(badge.fg),rgb(badge.bg)),initialCta,seasonCards:true,unavailable:true,deposited:true,previousResult:true,staticDestination:observedNavigation,captures:dailyCaptures});
+      arenaDailyJourney.push({format,menuEntry:true,hudGeometry,badgeContrast:contrastRatio(rgb(badge.fg),rgb(badge.bg)),initialCta,directRankCards:true,unavailable:true,deposited:true,previousResult:true,staticDestination:observedNavigation,captures:dailyCaptures});
       // Use Back for the original fixture invariants and account state checks.
       await page.goBack({waitUntil:'domcontentloaded'});await page.waitForSelector('[data-placard-world]');
       assert.deepEqual(await page.evaluate(()=>window.__calls.filter(call=>call.method!=='GET')),[]);
