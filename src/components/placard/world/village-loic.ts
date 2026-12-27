@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { paintingToGround } from "./village-layout";
+import { VILLAGE_WAVE_START } from "./village-encounters";
 import type { VillageGroundHeight } from "./village-character-gait";
 import type { VillageNpcPose, VillageNpcRig } from "./village-npc-types";
 import { addCapVisor, addVillageNeck, clothPoint, clothSectionAt, createVillageSleeve, createVillageTrousers, garmentPanel, garmentVolume, knitRib, reshapeGarment, type ClothSection } from "./village-npc-tailoring";
@@ -117,39 +118,55 @@ export function createVillageLoic(groundAt?: VillageGroundHeight): VillageNpcRig
     const greets = pose?.activity === "greeting";
     if (greets && !greetingActive) greetingAge = 0;
     greetingActive = greets;
-    const step = Math.min(0.05, Math.max(0, delta));
-    if (greets && !reduced) greetingAge = Math.min(3.05, greetingAge + step);
+    const step = Math.min(0.08, Math.max(0, delta));
+    const encounterAge = pose?.encounterAge;
+    const crossing = encounterAge !== undefined;
+    if (greets && !reduced) greetingAge = crossing
+      ? Math.max(0, encounterAge - VILLAGE_WAVE_START)
+      : Math.min(3.05, greetingAge + step);
     greeting += ((greets ? 1 : pose?.attention ?? 0) - greeting) * ease;
+    // At a crossing the arm comes down before the feet push off again.
+    const release = crossing ? THREE.MathUtils.smoothstep(greetingAge, 1.22, 1.85)
+      : THREE.MathUtils.smoothstep(greetingAge, 2.36, 3.05);
     const hello = greets
-      ? THREE.MathUtils.smoothstep(greetingAge, 0.05, 0.63) * (1 - THREE.MathUtils.smoothstep(greetingAge, 2.36, 3.05))
+      ? THREE.MathUtils.smoothstep(greetingAge, 0.04, 0.56) * (1 - release)
       : 0;
-    const speech = greets ? 0.12 + (pose?.emphasis ?? 0) * 0.19 : 0;
+    const speech = greets && !crossing ? 0.12 + (pose?.emphasis ?? 0) * 0.19 : 0;
     const settled = 1 - THREE.MathUtils.smoothstep(gait, 0.05, 0.55);
     const handTarget = reduced ? Number(greets) * 0.54 : Math.max(hello, speech) * settled;
     const handStep = reduced ? 1 : step * 2.2;
     raisedHand += THREE.MathUtils.clamp((handTarget - raisedHand) * ease, -handStep, handStep);
-    wristWave += ((reduced ? 0 : Math.sin((greetingAge - 0.36) * 9.3) * hello * settled) - wristWave) * ease;
+    // Two unequal sweeps of the open palm, followed by a quiet hold.
+    const beat = THREE.MathUtils.smoothstep(greetingAge, .42, 1.43);
+    const waveTarget = Math.sin(beat * 4 * Math.PI) * (1 - .38 * beat) * hello * settled;
+    wristWave = reduced ? 0 : wristWave + (waveTarget - wristWave) * (1 - Math.exp(-step * 19));
     torso.position.y = updateGait(pose?.stride ?? 0, gait) + Math.sin(t * 1.4) * 0.003;
     const stride = updateGait.stride;
-    torso.rotation.z = reduced ? 0 : .018 * Math.sin(stride) * gait - .043 * (pose?.turnLean ?? 0);
+    // The leg at heel strike leads its opposite arm. Keep a little weight on the free side.
+    const shoulder = Math.cos(stride - .27) * gait;
+    torso.rotation.z = reduced ? 0 : .018 * Math.sin(stride) * gait - .043 * (pose?.turnLean ?? 0) + .032 * raisedHand;
     const yaw = THREE.MathUtils.clamp(pose?.lookYaw ?? 0, -0.95, 0.95);
-    torso.rotation.y += (yaw * 0.24 - torso.rotation.y) * ease;
-    face.head.rotation.y += (yaw * 0.76 - face.head.rotation.y) * ease;
+    const bodyYaw = yaw * .24 - .072 * shoulder - .065 * raisedHand;
+    torso.rotation.y = reduced ? yaw * .24 : torso.rotation.y + (bodyYaw - torso.rotation.y) * ease;
+    const headYaw = THREE.MathUtils.clamp(yaw - torso.rotation.y, -.74, .74);
+    face.head.rotation.y = reduced ? headYaw : face.head.rotation.y + (headYaw - face.head.rotation.y) * ease;
     face.head.rotation.x += (THREE.MathUtils.clamp(pose?.lookPitch ?? 0, -0.25, 0.23) + Math.sin(t * 2.3) * 0.025 * greeting - face.head.rotation.x) * ease;
-    face.head.rotation.z = Math.sin(t * 1.1) * 0.018 * (1 - gait);
+    face.head.rotation.z = reduced ? 0 : Math.sin(t * 1.1) * 0.018 * (1 - gait) - .072 * raisedHand;
     face.setExpression(t, reduced, pose?.attention ?? greeting, yaw, 0.14 + greeting * 0.45, greeting * 0.16, detail);
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? -1 : 1;
       const wave = i === 1 ? raisedHand : 0;
       const accent = i === 1 ? wristWave : 0;
-      const swing = Math.sin(stride + i * Math.PI) * 0.16 * gait;
-      const hx = side * (0.278 + wave * 0.15);
-      const hy = 0.72 + wave * 0.61 + accent * 0.025;
-      const hz = 0.035 + swing + wave * 0.1;
-      const ex = side * (0.303 + wave * 0.12), ey = 0.94 + wave * 0.11, ez = -0.01 + swing * 0.45;
+      const swing = side * shoulder * .145 * (1 - wave);
+      // Round the elbow in depth instead of pulling the palm straight through it.
+      const arc = wave * Math.PI;
+      const hx = side * (.278 + wave * .176 + Math.sin(arc) * .084 - accent * .079);
+      const hy = .72 + wave * .18 + .228 * (1 - Math.cos(arc)) - accent * accent * .014;
+      const hz = .035 + swing + wave * .11 + Math.sin(arc) * .184;
+      const ex = side * (.303 + wave * .124), ey = .94 + wave * .164, ez = -.01 + swing * .45 + wave * .051;
       const open = THREE.MathUtils.smoothstep(wave,.16,.93);
       hands[i].position.set(hx, hy, hz);
-      hands[i].rotation.set(-.19*(1-open), side*.12*open, side*(wave*(Math.PI-.15)+accent*.25));
+      hands[i].rotation.set(-.19*(1-open), side*.12*open, side*(wave*(Math.PI-.15)+accent*.45));
       wrist.set(0,.044,-.006).applyQuaternion(hands[i].quaternion).add(hands[i].position);
       sleeves[i](side*.178,1.151,-.012,ex,ey,ez,wrist.x,wrist.y,wrist.z);
       handFingers[i].rotation.x = -.78*(1-open);

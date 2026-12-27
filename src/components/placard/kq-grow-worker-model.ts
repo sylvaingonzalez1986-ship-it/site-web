@@ -14,6 +14,8 @@ import type { KqGrowRoomEvent } from "./KqGrowRoomModel";
 export type { ChanvrierExpression } from "./chanvrier-expression";
 
 type Gesture = KqGrowRoomEvent["gesture"];
+/** Symmetric handles in worker space, independent of the walking arm swing. */
+type CarryPose = { handle: THREE.Vector3; grip: number; bend: number };
 const ink = "#2b3736";
 const wateringOutlet = [0, -.037, .308] as const;
 const turned = (points: number[][], depth = 1, segments = 18) =>
@@ -238,8 +240,8 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
     face.setExpression(explicitExpression?.name ?? gestureExpression, explicitExpression ? explicitExpression.strength : gestureStrength);
   }
   let lastPose: Parameters<typeof pose> = [0, 0, null, 0, null];
-  function pose(distance: number, walking: number, gesture: Gesture | null, phase: number, stage: number | null, deviceCode?: string, elapsedSeconds?: number, turnYaw = 0) {
-    lastPose = [distance, walking, gesture, phase, stage, deviceCode, elapsedSeconds, turnYaw];
+  function pose(distance: number, walking: number, gesture: Gesture | null, phase: number, stage: number | null, deviceCode?: string, elapsedSeconds?: number, turnYaw = 0, carry?: CarryPose) {
+    lastPose = [distance, walking, gesture, phase, stage, deviceCode, elapsedSeconds, turnYaw, carry];
     const gaitHeight = gait(distance * VILLAGE_CHARACTER_STRIDE_PER_METER, walking);
     const stride = gait.stride;
     const reach = gesture ? Math.sin(Math.PI * THREE.MathUtils.clamp(phase, 0, 1)) ** 1.14 : 0;
@@ -267,9 +269,10 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
     const spreading = gesture === "spread", pouring = gesture === "pour" || gesture === "water";
     const low = jarTray || gesture === "pbi" || spreading || pouring || ((gesture === "inspect" || gesture === "tend") && (stage ?? 2) <= 1);
     const bend = low ? .38 : gesture === "harvest" ? .18 : .10;
-    const crouch = reach * (low ? .105 : .024);
+    const lowering = carry?.bend ?? 0;
+    const crouch = reach * (low ? .105 : .024) + lowering * .145;
     torso.position.y = .79 + gaitHeight - crouch + breath * .007;
-    torso.position.z = jarTray ? reach * .13 : 0;
+    torso.position.z = jarTray ? reach * .13 : lowering * .10;
     if (crouch > .001) {
       // Bending equal-length legs symmetrically keeps both soles planted.
       for (const { hip, knee, ankle } of legs) {
@@ -280,14 +283,14 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
         ankle.rotation.x = -angle;
       }
     }
-    torso.rotation.x = reach * bend + breath * .009;
+    torso.rotation.x = reach * bend + breath * .009 + lowering * .36;
     const weightTransfer = Math.cos(stride) * walking;
     torso.rotation.z = shift * .022 + weightTransfer * .021;
     const sweeping = gesture === "sweep";
     const stroke = Math.sin(phase * Math.PI * 6);
     const anticipation = THREE.MathUtils.clamp(turnYaw, -.62, .62) * (1 - reach);
     torso.rotation.y = sweeping ? stroke * .20 * reach : .038 * walking * Math.sin(stride) - shift * .011 + .26 * anticipation;
-    head.rotation.x = reach * (low ? .39 : gesture === "dry" ? -.14 : .13) - breath * .025;
+    head.rotation.x = reach * (low ? .39 : gesture === "dry" ? -.14 : .13) - breath * .025 + lowering * .28;
     head.rotation.y = shift * .080 - torso.rotation.y * .46 + .62 * anticipation;
     head.rotation.z = -shift * .035 - weightTransfer * .014;
     // Rotate around the upper neck, so the visible jaw does not hinge on its tip.
@@ -304,6 +307,8 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
         tools.broom.position.copy(broomPosition);
         tools.shaft.quaternion.setFromUnitVectors(armUp, shaftDirection);
       }
+    }
+    if (sweeping || carry) {
       torso.updateMatrix();
       torsoInverse.copy(torso.matrix).invert();
     }
@@ -325,6 +330,12 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
         gripPoint.y += .125;
         gripPoint.addScaledVector(shaftDirection, i ? .64 : .98).applyMatrix4(torsoInverse);
         handX = gripPoint.x; handY = gripPoint.y; handZ = gripPoint.z;
+      } else if (carry) {
+        const { handle, grip } = carry;
+        gripPoint.set(s * handle.x, handle.y, handle.z).applyMatrix4(torsoInverse);
+        handX = THREE.MathUtils.lerp(handX, gripPoint.x, grip);
+        handY = THREE.MathUtils.lerp(handY, gripPoint.y, grip);
+        handZ = THREE.MathUtils.lerp(handZ, gripPoint.z, grip);
       } else if (spreading && i) handX += work * .14;
       const elbowX = s * (.255 * shoulderWidth + grip * .038), elbowY = .207 * shape.height + grip * (goalY * .57 - .06);
       const elbowZ = -.01 + swing * .072 + grip * .16;
@@ -335,8 +346,9 @@ export function createGrowWorker(profile = GROW_ROOM_VISITOR, options?: { tools?
       shoulder.set(s * .199 * shoulderWidth, .414 * shape.height, .003);
       elbowGuide.set(elbowX, elbowY, elbowZ);
       const carried = holding && i && held;
-      const wrapping = (sweeping && holding) || carried === "spread" || carried === "water" || carried === "inspect" || carried === "repair" || carried === "jar";
-      if (sweeping) gripAxis.copy(shaftDirection).transformDirection(torsoInverse);
+      const wrapping = (carry && carry.grip > .86) || (sweeping && holding) || carried === "spread" || carried === "water" || carried === "inspect" || carried === "repair" || carried === "jar";
+      if (carry) gripAxis.copy(armUp).transformDirection(torsoInverse);
+      else if (sweeping) gripAxis.copy(shaftDirection).transformDirection(torsoInverse);
       else {
         if (spreading) gripAxis.set(0, -.14, 1);
         else if (carried === "water") gripAxis.set(0, 0, 1);

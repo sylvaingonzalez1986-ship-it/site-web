@@ -655,9 +655,13 @@ function fishingHall(p: BuildingParts) {
   p.cylinder(.25, .48, [2.49, 1.55, -1.08], "woodLight", [0, 0, Math.PI / 2]);
   for (const x of [2.29, 2.71]) p.cylinder(.29, .06, [x, 1.55, -1.08], "ink", [0, 0, Math.PI / 2]);
   p.beam([2.71, 1.6, -1.07], [3.09, 5.08, .84], .038, "cream");
-  p.beam([3, 5.13, 1.07], [3, 3.93, 1.07], .058, "ink");
-  for (const side of [-1, 1]) p.beam([3, 3.93, 1.07], [3, 3.46, 1.07 + side * .29], .046, "cream");
-  crate(p, [3, 2.9, 1.07], .58);
+  p.group("hoist-rope", [3, 5.13, 1.07], part => {
+    part.beam([3, 5.13, 1.07], [3, 3.93, 1.07], .058, "ink");
+  });
+  p.group("hoist-load", [3, 3.93, 1.07], part => {
+    for (const side of [-1, 1]) part.beam([3, 3.93, 1.07], [3, 3.46, 1.07 + side * .29], .046, "cream");
+    crate(part, [3, 2.9, 1.07], .58);
+  });
 
   // The net hangs from the loft. Crossed strands share the sag at each knot.
   const knot = (i: number, j: number): XYZ => {
@@ -735,6 +739,22 @@ function warehouse(p: BuildingParts) {
   p.box([0.19, 0.7, 0.19], [0.8, 4.02, -0.55], "slate");
   p.add(new THREE.ConeGeometry(0.34, 0.35, 4), "ink", [0.8, 4.5, -0.55], [0, Math.PI / 4, 0]);
   crate(p, [-2.05, 0, 1.97], 0.65); crate(p, [-2.65, 0, 2.45], 0.52);
+  // A folding cover above the existing crates, independent from the drying rack.
+  p.group("loading-bay", [0, 0, 0], bay => {
+    for (const x of [-3.35, -1.53]) {
+      bay.beam([x, .02, 2.62], [x, 2.05, 2.62], .1, "wood");
+      bay.beam([x, 1.55, 2.62], [x, 2.2, 1.89], .078, "woodLight");
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = -3.39 + .32 * i, stripe = i % 2 ? "creamCanvas" : "teal";
+      bay.box([.324, .077, 1.85], [x, 2.22, 1.97], stripe, [.26, 0, 0]);
+      bay.box([.324, .22, .06], [x, 1.89, 2.85], stripe);
+    }
+    crate(bay, [-2.05, .69, 1.97], .56);
+    crate(bay, [-2.65, .56, 2.45], .45);
+    bay.box([.43, .24, .025], [-2.05, .96, 2.32], "paper");
+    leafEmblem(bay, -2.05, .97, 2.34, .57);
+  }, false);
   barrel(p, 2.08, 1.96);
   p.box([0.7, 0.47, 0.12], [1.64, 2.84, 1.72], "wood", [0, 0, -0.13]);
   for (const x of [1.36, 1.88]) for (const y of [2.7, 2.95]) p.sphere(0.027, [x, y, 1.8], "ink");
@@ -789,11 +809,13 @@ function bank(p: BuildingParts) {
   }
   disc(0.185, 0.14, 1.915, "ink");
   disc(0.142, 0.175, 1.98, "gold", 1.32);
-  for (let i = 0; i < 5; i++) {
-    const a = Math.PI / 2 + i * Math.PI * 2 / 5;
-    p.box([0.36, 0.077, 0.08], [x + Math.cos(a) * 0.216, y + Math.sin(a) * 0.216, 2.003], "gold", [0, 0, a], 1.45);
-  }
-  p.add(new THREE.TorusGeometry(0.399, 0.071, 8, 24), "gold", [x, y, 2.003], [0, 0, 0], 1.48);
+  p.group("vault-wheel", [x, y, 2.003], part => {
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI / 2 + i * Math.PI * 2 / 5;
+      part.box([0.36, 0.077, 0.08], [x + Math.cos(a) * 0.216, y + Math.sin(a) * 0.216, 2.003], "gold", [0, 0, a], 1.45);
+    }
+    part.add(new THREE.TorusGeometry(0.399, 0.071, 8, 24), "gold", [x, y, 2.003], [0, 0, 0], 1.48);
+  });
   p.cylinder(0.066, 0.055, [x, y, 2.083], "tile", [Math.PI / 2, 0, 0]);
   p.box([2.43, 0.12, 0.69], [0.5, 0.15, 1.75], "stone");
   p.box([2.6, 0.1, 0.45], [0.5, 0.055, 2.1], "light");
@@ -852,9 +874,16 @@ function office(p: BuildingParts) {
   flowerBox(p, -1.18, 0.89, 1.72, 0.97);
   wallLantern(p, 0.61, 2.16, 1.6);
   p.box([1.17, 0.13, 0.53], [0, 0.06, 2.08], "stone");
-  p.box([0.64, 0.58, 0.07], [-1.58, 0.69, 1.57], "wood");
-  p.box([0.53, 0.45, 0.03], [-1.58, 0.69, 1.62], "tealDark");
-  for (let row = 0; row < 3; row++) p.box([0.32 - row * 0.04, 0.025, 0.02], [-1.58, 0.8 - row * 0.1, 1.65], "cream");
+  // Staff noticeboard, a pictogram rather than a fictitious employee count.
+  p.box([1.24, 1.01, .12], [-2.09, .86, 2.02], "wood");
+  p.box([1.10, .87, .04], [-2.09, .86, 2.1], "tealDark");
+  for (const side of [-1, 1]) p.box([.095, 1.37, .1], [-2.09 + side * .52, .69, 1.96], "woodLight");
+  p.box([1.39, .13, .32], [-2.09, 1.4, 2.02], "slate");
+  p.cylinder(.126, .03, [-2.34, 1, 2.15], "cream", [Math.PI / 2, 0, 0]);
+  p.sphere(.205, [-2.34, .7, 2.15], "cream", [1, .73, .2]);
+  p.box([.41, .56, .04], [-1.86, .86, 2.145], "paper", [0, 0, -.055]);
+  p.sphere(.045, [-1.86, 1.1, 2.19], "vermilion");
+  for (let row = 0; row < 3; row++) p.box([.26 - row * .04, .025, .02], [-1.86, .97 - row * .11, 2.18], "tealDark");
   chimney(p, -1.27, 3.58, -0.65);
   p.anchor("anchor-smoke", [-1.23, 4.42, -0.65]);
   p.beam([2.08, 2.3, 0.9], [2.4, 4.32, 0.9], 0.065, "wood");
@@ -895,22 +924,6 @@ function market(p: BuildingParts) {
   p.box([3.85, 0.75, 0.17], [0, 0.6, 1.27], "wood");
   for (let i = 0; i < 9; i++) p.box([0.025, 0.74, 0.03], [-1.7 + i * 0.42, 0.6, 1.37], "woodLight");
   for (const x of [-1.75, 1.75]) p.beam([x, 2.5, 1.05], [x + (x > 0 ? -0.55 : 0.55), 2.02, 1.05], 0.1, "woodLight");
-  for (let i = 0; i < 3; i++) {
-    const x = -1.49 + i * 0.48;
-    p.cylinder(0.19, 0.52 + i % 2 * 0.15, [x, 1.37 + i % 2 * 0.075, 0.84], "glass");
-    p.cylinder(0.21, 0.07, [x, 1.65 + i % 2 * 0.15, 0.84], "paper");
-    p.sphere(0.105, [x, 1.29, 1.0], "green");
-  }
-  for (const x of [0.15, 0.7]) {
-    p.box([0.4, 0.69, 0.27], [x, 1.47, 0.45], "cream");
-    p.box([0.35, 0.055, 0.3], [x, 1.83, 0.45], "woodLight");
-    plantPot(p, x, 1.13, 0.98, 0.58);
-  }
-  for (const x of [1.3, 1.62]) {
-    p.cylinder(0.105, 0.33, [x, 1.29, 0.96], "tealDark");
-    p.cylinder(0.045, 0.15, [x, 1.53, 0.96], "wood");
-    p.box([0.14, 0.15, 0.03], [x, 1.3, 1.06], "paper");
-  }
   crate(p, [-2.2, 0.17, 1.53], 0.62); crate(p, [-2.18, 0.17, 0.68], 0.55);
   p.box([0.62, 0.95, 0.1], [2.1, 0.68, 1.56], "woodLight", [-0.14, 0, -0.05]);
   p.box([0.49, 0.79, 0.05], [2.1, 0.7, 1.63], "slate", [-0.14, 0, -0.05]);
@@ -927,27 +940,45 @@ function market(p: BuildingParts) {
   }
   p.beam([-1.91, 0.3, -1.02], [1.91, 2.6, -1.02], 0.095, "wood");
   p.beam([1.91, 0.3, -1.04], [-1.91, 2.6, -1.04], 0.095, "wood");
-  for (let i = 0; i < 7; i++) {
-    const x = -1.5 + i * 0.49;
-    p.cylinder(0.12, 0.29 + i % 2 * 0.12, [x, 1.32 + i % 2 * 0.06, -0.77], "glass");
-    p.cylinder(0.125, 0.045, [x, 1.485 + i % 2 * 0.12, -0.77], "paper");
-    p.box([0.13, 0.14, 0.018], [x, 1.31, -0.642], "cream");
-    if (i % 2 === 0) leafEmblem(p, x, 1.32, -0.623, 0.43);
-  }
-  for (let i = 0; i < 5; i++) {
-    const x = -1.42 + i * 0.68;
-    p.box([0.36, 0.42 + i % 2 * 0.11, 0.24], [x, 2.1 + i % 2 * 0.055, -0.78], "cream", [0, 0, Math.sin(i) * 0.035]);
-    p.box([0.4, 0.055, 0.27], [x, 2.31 + i % 2 * 0.11, -0.78], "woodLight");
-    leafEmblem(p, x, 2.09, -0.64, 0.65);
-  }
-  for (let i = 0; i < 3; i++) {
-    const x = -1.49 + i * 0.48;
-    p.torus(0.17, 0.017, [x, 1.13, 0.84], "light", [Math.PI / 2, 0, 0]);
-    for (let row = 0; row < 3; row++) for (const side of [-1, 1]) p.sphere(0.057, [x + side * 0.076, 1.2 + row * 0.12, 0.99], "green", [1, 1.3, 0.55]);
-    p.box([0.022, 0.31, 0.018], [x - 0.11, 1.36, 0.996], "light");
-  }
-  for (const x of [0.15, 0.7]) leafEmblem(p, x, 1.48, 0.594, 1.03);
-  for (const x of [1.3, 1.62]) leafEmblem(p, x, 1.3, 1.084, 0.38);
+  p.group("stall-stock", [0, 0, 0], part => {
+    for (let i = 0; i < 3; i++) {
+      const x = -1.49 + i * 0.48;
+      part.cylinder(0.19, 0.52 + i % 2 * 0.15, [x, 1.37 + i % 2 * 0.075, 0.84], "glass");
+      part.cylinder(0.21, 0.07, [x, 1.65 + i % 2 * 0.15, 0.84], "paper");
+      part.sphere(0.105, [x, 1.29, 1.0], "green");
+    }
+    for (const x of [0.15, 0.7]) {
+      part.box([0.4, 0.69, 0.27], [x, 1.47, 0.45], "cream");
+      part.box([0.35, 0.055, 0.3], [x, 1.83, 0.45], "woodLight");
+      plantPot(part, x, 1.13, 0.98, 0.58);
+    }
+    for (const x of [1.3, 1.62]) {
+      part.cylinder(0.105, 0.33, [x, 1.29, 0.96], "tealDark");
+      part.cylinder(0.045, 0.15, [x, 1.53, 0.96], "wood");
+      part.box([0.14, 0.15, 0.03], [x, 1.3, 1.06], "paper");
+    }
+    for (let i = 0; i < 7; i++) {
+      const x = -1.5 + i * 0.49;
+      part.cylinder(0.12, 0.29 + i % 2 * 0.12, [x, 1.32 + i % 2 * 0.06, -0.77], "glass");
+      part.cylinder(0.125, 0.045, [x, 1.485 + i % 2 * 0.12, -0.77], "paper");
+      part.box([0.13, 0.14, 0.018], [x, 1.31, -0.642], "cream");
+      if (i % 2 === 0) leafEmblem(part, x, 1.32, -0.623, 0.43);
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = -1.42 + i * 0.68;
+      part.box([0.36, 0.42 + i % 2 * 0.11, 0.24], [x, 2.1 + i % 2 * 0.055, -0.78], "cream", [0, 0, Math.sin(i) * 0.035]);
+      part.box([0.4, 0.055, 0.27], [x, 2.31 + i % 2 * 0.11, -0.78], "woodLight");
+      leafEmblem(part, x, 2.09, -0.64, 0.65);
+    }
+    for (let i = 0; i < 3; i++) {
+      const x = -1.49 + i * 0.48;
+      part.torus(0.17, 0.017, [x, 1.13, 0.84], "light", [Math.PI / 2, 0, 0]);
+      for (let row = 0; row < 3; row++) for (const side of [-1, 1]) part.sphere(0.057, [x + side * 0.076, 1.2 + row * 0.12, 0.99], "green", [1, 1.3, 0.55]);
+      part.box([0.022, 0.31, 0.018], [x - 0.11, 1.36, 0.996], "light");
+    }
+    for (const x of [0.15, 0.7]) leafEmblem(part, x, 1.48, 0.594, 1.03);
+    for (const x of [1.3, 1.62]) leafEmblem(part, x, 1.3, 1.084, 0.38);
+  }, false);
   // A little brass balance and sample bowls distinguish the merchant's counter.
   p.box([0.43, 0.055, 0.33], [0.42, 1.15, 0.99], "gold");
   p.cylinder(0.035, 0.57, [0.42, 1.45, 0.99], "ink");
@@ -962,6 +993,24 @@ function market(p: BuildingParts) {
   p.beam([2.36, 0.19, 1.53], [2.36, 1.1, 1.58], 0.065, "wood");
   for (const x of [-1.76, 1.76]) activityLantern(p, x, 2.18, -0.57);
   for (const x of [-2.2, -2.07]) for (const z of [1.4, 1.64]) p.sphere(0.13, [x, 0.85, z], "green", [1, 0.8, 1]);
+  // A removable canvas extension keeps the side aisle open for deliveries.
+  p.group("stall-busy", [0, 0, 0], annex => {
+    const x = -3.1, z = -.38;
+    annex.cylinder(.072, 3.36, [x, 1.61, z], "wood");
+    annex.sphere(.14, [x, 3.37, z], "gold");
+    const arc = Math.PI / 6;
+    for (let i = 0; i < 12; i++) {
+      const paint = i % 2 === 0 ? "vermilion" : "creamCanvas";
+      const angle = i * arc;
+      annex.add(new THREE.CylinderGeometry(.09, 1.43, .73, 1, 1, true, angle, arc), paint, [x, 2.93, z]);
+      annex.add(new THREE.CylinderGeometry(1.43, 1.43, .18, 1, 1, true, angle, arc), paint, [x, 2.48, z]);
+      annex.beam([x, 3.26, z], [x + 1.42 * Math.sin(angle), 2.55, z + 1.42 * Math.cos(angle)], .03, "woodLight");
+    }
+    annex.box([1.66, .84, .74], [x, .36, .42], "teal");
+    annex.box([1.8, .14, .91], [x, .84, .42], "woodLight");
+    for (const dx of [-.57, -.17, .23, .62]) activityJar(annex, x + dx, .92, .48);
+    for (const dx of [-.76, .76]) annex.box([.085, .88, .08], [x + dx, .38, .81], "woodLight");
+  }, false);
   marketActivity(p);
 }
 
@@ -988,15 +1037,17 @@ function stool(p: BuildingParts, x: number, z: number, height: number) {
  * stay in the same static material batches as the awning and limewash. */
 function harbourSignals(p: BuildingParts) {
   const mast = .97, z = -.71;
-  p.cylinder(.072, 3.24, [mast, 4.8, z], "wood", [0, 0, 0], .042);
-  p.cylinder(.09, .066, [mast, 6.43, z], "ink");
-  p.box([2.18, .075, .075], [mast, 6.12, z], "woodLight");
-  p.box([.3, .11, .26], [mast, 3.49, z], "slate", [0, 0, -.45]);
+  p.cylinder(.104, 3.24, [mast, 4.8, z], "wood", [0, 0, 0], .062);
+  p.cylinder(.124, .085, [mast, 6.42, z], "gold");
+  p.cylinder(.067, 2.26, [mast, 6.09, z], "woodLight", [0, 0, Math.PI / 2]);
+  p.box([.42, .15, .38], [mast, 3.52, z], "slate", [0, 0, -.45]);
+  for (const y of [3.76, 4.05, 5.94]) p.cylinder(.113, .096, [mast, y, z], "gold");
   for (const side of [-1, 1]) {
     const x = mast + side * .94;
-    p.beam([mast, 6.37, z], [x, 6.14, z], .022, "ink");
-    p.beam([x, 6.14, z], [x, side > 0 ? 2.98 : 3.88, z], .022, "ink");
-    p.beam([mast, 5.91, z], [side * 1.81, 3.07, .72], .021, "ink");
+    p.cylinder(.075, .19, [x + side * .10, 6.09, z], "cream", [0, 0, Math.PI / 2]);
+    p.beam([mast, 6.37, z], [x, 6.14, z], .034, "ink");
+    p.beam([x, 6.14, z], [x, side > 0 ? 2.98 : 3.88, z], .034, "ink");
+    p.beam([mast, 5.91, z], [side * 1.81, 3.07, .72], .035, "ink");
     const y = side < 0 ? 5.73 : 5.46;
     // Alternating folds give the hoists a silhouette without an animation loop.
     for (let i = 0; i < 4; i++) {
@@ -1017,10 +1068,37 @@ function harbourSignals(p: BuildingParts) {
   p.box([.144, .02, .087], [-.196, 4.18, 1.41], "slate", [0, 0, -.12]);
 }
 
+/** Tilt the helm back on its axle so the spokes read from the high harbour view. */
+function harbourHelm(p: BuildingParts) {
+  const tilt = -.22, axis: XYZ = [Math.PI / 2 + tilt, 0, 0];
+  const point = (r: number, a: number, depth = 0): XYZ => {
+    const y = r * Math.cos(a);
+    return [-r * Math.sin(a), y * Math.cos(tilt) - depth * Math.sin(tilt),
+      y * Math.sin(tilt) + depth * Math.cos(tilt)];
+  };
+  p.facing([.22, 3.82, 1.98], .31, helm => {
+    helm.cylinder(.135, .76, point(0, 0, -.38), "ink", axis);
+    helm.torus(.75, .119, [0, 0, 0], "wood", [tilt, 0, 0]);
+    helm.torus(.75, .053, point(0, 0, .089), "gold", [tilt, 0, 0]);
+    // Turned handles and spokes share one continuous low-poly profile.
+    const profile = [[.085, .15], [.058, .40], [.074, .62], [.066, .87],
+      [.095, 1.01], [.08, 1.11], [0, 1.14]].map(([r, y]) => new THREE.Vector2(r, y));
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      helm.add(new THREE.LatheGeometry(profile, 6), "woodLight", [0, 0, 0], [tilt, 0, a]);
+      helm.cylinder(.089, .062, point(.883, a), "gold", [tilt, 0, a]);
+    }
+    helm.cylinder(.245, .29, [0, 0, 0], "gold", axis);
+    helm.cylinder(.166, .078, point(0, 0, .173), "tealDark", axis);
+    helm.cylinder(.09, .061, point(0, 0, .229), "gold", axis);
+  });
+}
+
 function shop(p: BuildingParts) {
   wall(p, 3.95, 2.95, 2.6, 1.04); roof(p, 4.45, 3.45, 2.73, 1.07, "slate");
   cottageDetails(p, 3.95, 2.95, 2.6, 1.04, "blue");
   harbourSignals(p);
+  harbourHelm(p);
   chimney(p, -0.98, 3.68, -0.58); door(p, -1.0, 1.51, 0.82, 1.88, "blue");
   p.anchor("anchor-smoke", [-0.94, 4.52, -0.58]);
   p.box([1.68, 1.24, 0.12], [0.59, 1.3, 1.57], "ink");
@@ -1088,8 +1166,16 @@ function library(p: BuildingParts) {
   }
   for (const side of [-1, 1]) p.facing([side * 2.26, 0, -0.13], side * Math.PI / 2, face => window(face, 0, 0.89, 0, true, "sage"));
 
-  // Recessed mounts stay hidden behind the sculpted book face.
-  for (const x of [-0.23, 0.23]) p.box([0.16, 0.15, 0.16], [x, 2.92, front + 0.067], "ink");
+  // Two timber knees carry the open book across the roof verge.
+  for (const side of [-1, 1]) {
+    p.beam([side * .14, 3.37, 1.54], [side * .97, 4.1, 1.74], .13, "tealDark");
+    p.box([.17, .45, .26], [side * .97, 3.9, 1.63], "wood");
+  }
+  // Continue the painted red bookmark below the binding as a forked ribbon.
+  const ribbon = new THREE.Shape();
+  ribbon.moveTo(-.09, 0); ribbon.lineTo(.09, 0); ribbon.lineTo(.11, -.69);
+  ribbon.lineTo(.01, -.58); ribbon.lineTo(-.10, -.69); ribbon.closePath();
+  p.shape(ribbon, .026, [.02, 3.95, 1.92], "vermilion", .009);
   for (const x of [-1.89, 1.89]) plantPot(p, x, 0, front + 0.28, 0.72);
 }
 
@@ -1218,6 +1304,37 @@ function clubCanopy(p: BuildingParts) {
   }
 }
 
+/** Chamfered dice on the two parapet returns. The marks stay flush with the
+ * six faces even when the player orbits to the back of the arena. */
+function tournamentDie(p: BuildingParts, paint: "blue" | "vermilion") {
+  const cube = new THREE.Shape();
+  cube.moveTo(-.34, -.4);
+  for (const [x, y] of [[.34, -.4], [.4, -.34], [.4, .34], [.34, .4],
+    [-.34, .4], [-.4, .34], [-.4, -.34]]) cube.lineTo(x, y);
+  cube.closePath();
+  p.shape(cube, .8, [0, 0, -.4], paint, .08);
+  const marks = (value: number, x: number, y: number) => {
+    const face = new THREE.Euler(x, y, 0);
+    const pip = (u: number, v: number) => {
+      const centre = new THREE.Vector3(u * .232, v * .232, .484).applyEuler(face);
+      p.add(new THREE.CircleGeometry(value === 1 ? .131 : .083, 10), "paper",
+        [centre.x, centre.y, centre.z], [x, y, 0]);
+    };
+    if (value % 2) pip(0, 0);
+    for (const side of [-1, 1]) {
+      if (value >= 2) pip(side, side);
+      if (value >= 4) pip(side, -side);
+      if (value === 6) pip(side, 0);
+    }
+  };
+  const front = paint === "blue" ? 5 : 4;
+  const right = paint === "blue" ? 3 : 1;
+  const top = paint === "blue" ? 1 : 2;
+  marks(front, 0, 0); marks(7 - front, 0, Math.PI);
+  marks(right, 0, Math.PI / 2); marks(7 - right, 0, -Math.PI / 2);
+  marks(top, -Math.PI / 2, 0); marks(7 - top, Math.PI / 2, 0);
+}
+
 // The open gate and stone tiers keep the same approach path and footprint.
 function collection(p: BuildingParts) {
   const tau = Math.PI * 2;
@@ -1240,10 +1357,14 @@ function collection(p: BuildingParts) {
     p.box([1.05, 0.09, 0.05], radial(2.68, 0.51), "stone", [0, angle, 0]);
     p.box([0.75, 0.17, 0.24], radial(1.77, 0.36), "woodLight", [0, angle, 0]);
     p.box([0.82, 0.18, 0.22], radial(1.96, 0.53), "woodLight", [0, angle, 0]);
-    p.box([0.87, 0.17, 0.22], radial(2.14, 0.70), "wood", [0, angle, 0]);
+    const team = i < sections / 2 ? "vermilion" : "blue";
+    p.box([0.87, 0.17, 0.22], radial(2.14, 0.70), team, [0, angle, 0]);
     if (i === 2 || i === 14) {
+      p.box([1.13, .14, 1.08], radial(2.19, 1.17), "granite", [0, angle, 0]);
+      p.box([1.04, .08, 1.02], radial(2.19, 1.27), "light", [0, angle, 0]);
+      p.facing(radial(2.19, 1.79), angle, die => tournamentDie(die, team));
       p.facing(radial(2.694, .87), angle, rail => {
-        rail.box([.62, .32, .035], [0, 0, 0], i === 2 ? "red" : "blue");
+        rail.box([.62, .32, .035], [0, 0, 0], team);
         rail.box([.62, .04, .025], [0, -.09, .022], "white");
       });
     }
@@ -1271,7 +1392,9 @@ export function createVillageBuilding(kind: VillageBuildingKind): THREE.Group {
   const building = parts.finish(kind);
   if (kind === "arena") {
     const sign = createLibraryBookSign();
-    sign.scale.set(.46, .46, .72);
+    sign.position.set(0, 4.41, 1.72);
+    sign.rotation.x = -.22;
+    sign.scale.set(1.36, 1.36, .86);
     building.add(sign);
   }
   return building;

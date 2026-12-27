@@ -10,7 +10,7 @@ import { KQ_HARVEST_LOT_ART, KQ_HARVEST_COMMERCE_ART } from "./KqPostHarvestArtw
 export type KqPrintedArtKind = "school" | "quarter" | "culture" | "harvest" | "warehouse" | "commerce" | "social" | "accounts" | "staff" | "collection" | "missions" | "card-shop" | "buddies-pack" | "buddies-cards" | "album-rewards" | "achievements" | "mailbox"
   | "help-team" | "help-plan" | "help-time" | "help-culture" | "help-workshop" | "help-travel" | "help-social" | "help-accounts" | "help-training" | "help-rest" | "help-care" | "help-quality" | "producer-support" | "culture-desk" | "mission-levels" | "mission-rewards" | "staff-production" | "school-library"
   | "culture-tab-play" | "culture-tab-care" | "culture-tab-cards" | "culture-tab-harvest" | "culture-tab-journal" | "culture-tab-rules"
-  | "arena" | "menu" | "game-summary" | "field-guide" | "newspaper" | "village-farm";
+  | "arena" | "menu" | "game-summary" | "field-guide" | "newspaper" | "village-farm" | "harbour-sign";
 
 // Only enabled by the game. The shop and the account album keep their own art.
 // React context also follows help/dialog portals outside the world element.
@@ -39,7 +39,7 @@ const menuDestinations = new Set<KqPrintedArtKind>([
 // Versioned ImageGen originals, cropped and encoded without redrawing.
 const destinationIllustrations = new Set<KqPrintedArtKind>([
   "quarter", "harvest", "warehouse", "commerce", "help-workshop", "accounts",
-  "staff", "social", "missions", "school", "card-shop", "field-guide", "arena",
+  "staff", "social", "missions", "school", "card-shop", "field-guide", "arena", "harbour-sign",
 ]);
 
 /** Decorative printed vignettes. Labels, amounts and actions stay in accessible HTML. */

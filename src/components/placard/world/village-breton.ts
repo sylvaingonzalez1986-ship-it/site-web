@@ -74,6 +74,8 @@ export function createVillageBreton(groundAt?: VillageGroundHeight): VillageNpcR
   const face = createCharacterFace(head, material, "breton", "#6b3c25");
   face.head.name = "breton-face-pivot";
   face.head.position.copy(face.mouth.position).multiplyScalar(-1);
+  const lipsAtRest = head.position.clone();
+  const neckOffset = new THREE.Vector3();
   const hat = new Assembly();
   const feltProfile = [[0, .365], [.224, .354], [.323, .352], [.379, .358], [.391, .369],
     [.389, .377], [.377, .380], [.327, .370], [.252, .371], [.237, .384], [.224, .420],
@@ -241,13 +243,22 @@ export function createVillageBreton(groundAt?: VillageGroundHeight): VillageNpcR
     bag.scale.set(1 - squeeze, 1 + breath * 0.035 * playingBlend, 1 - squeeze * 0.5);
     pressed.morphTargetInfluences![0] = squeeze / 0.025;
     const emphasis = pose?.emphasis ?? 0.35;
+    const nod = pose?.encounterAge !== undefined ? Math.max(0, pose.lookPitch) : 0;
+    const shoulder = Math.cos(updateGait.stride - .27) * gait;
+    // The instrument follows the chest. Let the hat lead and the shoulders answer.
+    const lean = reduced ? 0 : .033 * gait + .022 * (1 - breath) * playingBlend + nod * .31;
+    rig.rotation.x += (lean - rig.rotation.x) * ease;
     rig.rotation.z = reduced ? 0 : THREE.MathUtils.lerp(Math.sin(t * 0.57) * 0.012, Math.sin(t * 2.4) * 0.035 * emphasis, singingBlend);
     rig.rotation.z += reduced ? 0 : Math.sin(updateGait.stride) * gait * .023 - .054 * (pose?.turnLean ?? 0);
     const yaw = THREE.MathUtils.clamp(pose?.lookYaw ?? 0, -0.78, 0.78);
-    rig.rotation.y += (yaw * 0.22 * (pose?.attention ?? 0) - rig.rotation.y) * ease;
-    head.rotation.y += (yaw * (1 - playingBlend) - head.rotation.y) * ease;
+    rig.rotation.y += (yaw * 0.32 * (pose?.attention ?? 0) - .055 * shoulder - rig.rotation.y) * ease;
+    head.rotation.y += ((yaw - rig.rotation.y) * (1 - playingBlend) - head.rotation.y) * ease;
     head.rotation.x += ((pose ? THREE.MathUtils.clamp(pose.lookPitch, -0.27, 0.25) * (1 - playingBlend) : (1 - playing) * 0.055) + Math.sin(t * 1.3) * 0.018 * (singingBlend * emphasis + playingBlend) - head.rotation.x) * ease;
     head.rotation.z = reduced ? 0 : THREE.MathUtils.lerp(Math.sin(t * 0.73) * 0.012, Math.sin(t * 2.3) * 0.03 * emphasis, singingBlend);
+    // Once the pipe drops, rotate around the neck. Keeping the lip pivot while
+    // looking sideways would slide the head clear of the collar.
+    neckOffset.copy(face.head.position).applyQuaternion(head.quaternion).sub(face.head.position);
+    head.position.copy(lipsAtRest).addScaledVector(neckOffset, playingBlend - 1);
     const opening = 0.28 - 0.16 * playingBlend + singingBlend * (0.46 + Math.sin(t * 5.1) * 0.21 * emphasis);
     face.setExpression(t, reduced, pose?.attention ?? 0, yaw, opening,
       THREE.MathUtils.lerp(0.18, emphasis, singingBlend), detail, 1 - playingBlend * 0.59);

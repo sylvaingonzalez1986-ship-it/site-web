@@ -12,6 +12,8 @@ export type VillageNpcPose = {
   stride: number;
   /** Continuous gait weight, including the last step into and out of a stop. */
   walkBlend?: number;
+  /** Seconds since the walkers noticed each other, absent during ordinary dialogue. */
+  encounterAge?: number;
   /** Signed anticipation of a turn. Positive yaw turns toward local +X. */
   turnLean?: number;
   lookYaw: number;

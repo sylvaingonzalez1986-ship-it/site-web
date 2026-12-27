@@ -13,7 +13,7 @@ const SPECS = [
   // Open circulation spaces keep low silhouettes clear of the projected roofs and labels.
   { species: "wolf" as const, painting: [590, 570], coat: "#718887", dark: "#455d60", scale: 0.8, speed: 0.44, radius: 0.8, territory: 1.65, rest: 3.2,
     cycle: 0.48, stance: 0.68, footfalls: [0, 0.5, 0.75, 0.25], lift: 0.085 },
-  { species: "fox" as const, painting: [960, 590], coat: "#c78345", dark: "#78553c", scale: 0.65, speed: 0.57, radius: 0.7, territory: 1.6, rest: 2.1,
+  { species: "fox" as const, painting: [940, 570], coat: "#c78345", dark: "#78553c", scale: 0.65, speed: 0.57, radius: 0.7, territory: 1.6, rest: 2.1,
     cycle: 0.41, stance: 0.61, footfalls: [0, 0.5, 0.56, 0.06], lift: 0.105 },
   { species: "weasel" as const, painting: [700, 930], coat: "#9b704d", dark: "#654e3c", scale: 0.45, speed: 0.66, radius: 0.5, territory: 1.3, rest: 1.5,
     cycle: 0.25, stance: 0.59, footfalls: [0, 0.09, 0.5, 0.59], lift: 0.078 },

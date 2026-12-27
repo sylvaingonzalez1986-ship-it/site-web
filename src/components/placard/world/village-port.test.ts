@@ -15,6 +15,8 @@ const match = {kind:"open" as const, day:"2026-12-26", now:0, endsAt:1};
 describe("Harbour office", () => {
   it("uses the established shop id and keeps a scene for every non-direct building", () => {
     expect(portName("shop", "fr")).toBe("Capitainerie");
+    expect(PORT_ART.shop).toBe("harbour-sign");
+    expect(portName("shop", "en")).toBe("Harbour office");
     expect(PORT_ART["hemp-farm"]).toBe("village-farm");
     for (const { id } of VILLAGE_PLACES) expect(isPortVisit(id)).toBe(id !== "arena");
   });

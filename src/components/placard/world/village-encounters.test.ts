@@ -1,7 +1,9 @@
-import { Group } from "three";
+import { Group, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { createVillageBreton } from "./village-breton";
 import { createVillageEncounters } from "./village-encounters";
 import type { VillageLifeFrame } from "./village-life-types";
+import { createVillageLoic } from "./village-loic";
 import { createVillageNpcRoutine } from "./village-npc-routine";
 import type { VillageNpcId } from "./village-npc-types";
 
@@ -33,6 +35,38 @@ function village(distance = 3, facing = Math.PI) {
 }
 
 describe("Village encounters", () => {
+  it.each([20, 60])("finishes the wave before leaving and pivots the answering nod at the collar at %i Hz", hz => {
+    const { frame, tick } = village(3, Math.PI + .58);
+    frame.delta = 1 / hz;
+    const guide = createVillageLoic(), musician = createVillageBreton();
+    const hand = guide.object.getObjectByName("loic-hand-1")!;
+    const head = musician.object.getObjectByName("breton-head")!;
+    const neck = musician.object.getObjectByName("breton-face-pivot")!;
+    const neckAtRest = neck.getWorldPosition(new Vector3());
+    const collar = head.parent!;
+    collar.worldToLocal(neckAtRest);
+    const sweeps: number[] = [];
+    let nod = false, lowered = false;
+    for (let i = 0; i < 6 * hz; i++) {
+      const { loic, breton } = tick();
+      guide.update(frame, loic);
+      musician.update(frame, breton);
+      if (loic.encounterAge === undefined) continue;
+      if (hand.position.y > 1.28) sweeps.push(hand.position.x);
+      if (head.rotation.x > .18) {
+        nod = true;
+        expect(head.rotation.y).toBeLessThan(-.25);
+        expect(collar.worldToLocal(neck.getWorldPosition(new Vector3())).distanceTo(neckAtRest)).toBeLessThan(.001);
+      }
+      if (loic.encounterAge > 2.35) lowered = hand.position.y < .8;
+    }
+    expect(Math.max(...sweeps) - Math.min(...sweeps)).toBeGreaterThan(.075);
+    expect(nod).toBe(true);
+    expect(lowered).toBe(true);
+    guide.dispose();
+    musician.dispose();
+  });
+
   it("lets a glance precede the wave, acknowledges it with one nod and resumes walking", () => {
     const { tick } = village();
     const sequence = Array.from({ length: 210 }, () => tick());

@@ -41,7 +41,7 @@ describe("Gravures de la version Estran", () => {
 
 describe("Illustrations du menu Destinations", () => {
   it.each(["quarter", "harvest", "warehouse", "commerce", "help-workshop", "accounts",
-    "staff", "social", "missions", "school", "card-shop", "field-guide", "arena"] as const)(
+    "staff", "social", "missions", "school", "card-shop", "field-guide", "arena", "harbour-sign"] as const)(
     "utilise le dessin original pour %s même avec le thème Estran", kind => {
       const game = renderToStaticMarkup(createElement(KqEstranArt, null,
         createElement(KqPrintedArt, { kind, variant: "destination" })));

@@ -1,4 +1,14 @@
 {
+  "harbourSign": {
+    "date": "2026-12-27",
+    "source": "Illustration panneau-escales.png fournie et validée par Sylvain",
+    "sourceSha256": "9fb98a27c9ef710e5661c9742565ee8a8200105b905dd80a2399f6e03900210a",
+    "usage": "Capitainerie uniquement : deux flèches et corde ; une destination, sans changement du gouvernail 3D.",
+    "processing": "Recadrage alpha, redimensionnement proportionnel centré 112 × 112, WebP alpha qualité 93 ; sans redessin.",
+    "assets": [
+      "harbour-sign-v2.webp"
+    ]
+  },
   "villageDestinations": {
     "date": "2026-12-14",
     "generator": "OpenAI ImageGen",

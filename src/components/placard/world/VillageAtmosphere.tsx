@@ -11,6 +11,7 @@ import { createVillageGulls } from "./village-gulls";
 import { createVillageSheep } from "./village-sheep";
 import { createVillageBreton } from "./village-breton";
 import { createVillageFisherman, VILLAGE_FISHERMAN_YAW } from "./village-fisherman";
+import { createVillagePorter } from "./village-porter";
 import { createVillageLoic } from "./village-loic";
 import { createVillageMarine } from "./village-marine";
 import { pickCharacterLimbDetail, setCharacterLimbDetail, type CharacterLimbDetail } from "./character-limb-surface";
@@ -33,6 +34,7 @@ export type VillageMotionProps = {
 
 export function VillageAtmosphere({ terrain, surface, buildings, activity, motion, focusBuilding, reaction, korriganReaction = "idle", night, dragging, quality, onOpenGuide, labelNodes }: VillageMotionProps & { terrain: THREE.Group; surface: VillageGrazingSurface; buildings: readonly AnimatedVillageBuilding[]; night: boolean; dragging: boolean; quality: "low" | "high"; onOpenGuide: () => void; labelNodes: RefObject<Map<string, HTMLButtonElement>> }) {
   const controller = useMemo(() => createVillageAnimation(buildings, terrain), [buildings, terrain]);
+  const porter = useMemo(() => createVillagePorter(surface), [surface]);
   const seasonMotion = useMemo(() => createVillageSeasonMotion(terrain), [terrain]);
   const hydrangea = useMemo(() => controller.object.getObjectByName("motion-hydrangea"), [controller]);
   const daisies = useMemo(() => controller.object.getObjectByName("motion-daisies"), [controller]);
@@ -70,11 +72,11 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
       release() {
         leases--;
         queueMicrotask(() => {
-          if (!leases && !disposed) { disposed = true; controller.dispose(); seasonMotion.dispose(); life.forEach(part => part.dispose()); korrigans.dispose(); npcs.forEach(({ rig, contact }) => { contact.mesh.dispose(); rig.dispose(); }); }
+          if (!leases && !disposed) { disposed = true; controller.dispose(); porter.dispose(); seasonMotion.dispose(); life.forEach(part => part.dispose()); korrigans.dispose(); npcs.forEach(({ rig, contact }) => { contact.mesh.dispose(); rig.dispose(); }); }
         });
       },
     };
-  }, [controller, korrigans, life, npcs, seasonMotion]);
+  }, [controller, korrigans, life, npcs, porter, seasonMotion]);
   const { gl, invalidate, camera, size } = useThree();
   const tapGate = useMemo(() => createVillageNpcTapGate(), []);
   const projection = useMemo(() => new THREE.Vector3(), []);
@@ -161,6 +163,7 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
       ? size.height * camera.zoom / (camera.top - camera.bottom) : Infinity;
     const detail = THREE.MathUtils.smoothstep(pixelsPerUnit, 22, 72);
     const frame = { time: time.current, delta: step, reduced: motion.reduced, quality, detail, visible: visibility.visible };
+    porter.update(frame, !night && activity.market && activity.clientele === true);
     life.forEach(part => part.update(frame));
     const targetMix = Number(night);
     nightMix.current = running && step > 0 ? THREE.MathUtils.clamp(targetMix, nightMix.current - step / .38, nightMix.current + step / .38) : targetMix;
@@ -233,7 +236,7 @@ export function VillageAtmosphere({ terrain, surface, buildings, activity, motio
       gl.domElement.setAttribute("data-life-korrigans", JSON.stringify({ visible: korrigans.object.visible, reaction: korriganReaction, dancers: korrigans.object.visible ? korrigans.sample() : [] }));
     }
   });
-  return <><primitive object={controller.object} /><primitive object={seasonMotion.object} /><primitive object={korrigans.object} />{life.map(part => <primitive key={part.object.uuid} object={part.object} />)}
+  return <><primitive object={porter.object} /><primitive object={controller.object} /><primitive object={seasonMotion.object} /><primitive object={korrigans.object} />{life.map(part => <primitive key={part.object.uuid} object={part.object} />)}
     {npcs.map(({ id, rig }) => <primitive key={id} object={rig.object}>
       {id === "loic" && !night && <mesh name="npc-hit-loic" position-y={1} userData={{ npc: id }}
         onPointerDown={event => { event.stopPropagation(); tapGate.claim(event.pointerId, id); }}

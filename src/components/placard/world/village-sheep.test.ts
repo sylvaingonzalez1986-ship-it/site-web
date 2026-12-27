@@ -29,6 +29,11 @@ describe("farm sheep", () => {
     }
     const ray = new Raycaster(), view = new Vector3(1, 1, 1).normalize();
     const buildingsOnly = buildings.map(building => building.object);
+    // Check the maximum real decoration state: no sheep may be hidden by
+    // the new market parasol or warehouse canopy when they are deployed.
+    buildings.find(b => b.place.id === "market")!.object.getObjectByName("stall-busy")!.visible = true;
+    buildings.find(b => b.place.id === "market")!.object.getObjectByName("stall-stock")!.visible = true;
+    buildings.find(b => b.place.id === "warehouse")!.object.getObjectByName("loading-bay")!.visible = true;
     const farm = buildings.find(building => building.place.id === "warehouse")!;
     const farmFocus = new Vector3(farm.position[0], new Box3().setFromObject(farm.object).max.y + 3.75, farm.position[2]);
     const cameras = [new Vector3(-4.3, 1.2, -1.8), farmFocus].flatMap(target =>

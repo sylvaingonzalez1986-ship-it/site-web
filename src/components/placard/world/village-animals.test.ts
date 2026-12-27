@@ -140,6 +140,10 @@ describe("village animals", () => {
       building.object.scale.setScalar(building.place.scale);
       building.object.updateMatrixWorld(true);
     }
+    // Check the largest decoration state as well as the new harbour wheel.
+    for (const [id, part] of [["market", "stall-busy"], ["market", "stall-stock"], ["warehouse", "loading-bay"]]) {
+      buildings.find(b => b.place.id === id)!.object.getObjectByName(part)!.visible = true;
+    }
     const view = new Vector3(34 - 1.5, 33 - 1.2, 36 - 4).normalize();
     const ray = new Raycaster(); ray.far = 90;
     try {

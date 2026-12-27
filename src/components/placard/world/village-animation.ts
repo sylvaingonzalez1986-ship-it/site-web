@@ -6,7 +6,7 @@ import { villageBreezeStrength } from "./village-wind";
 import { disposeVillageObject } from "./village-terrain";
 import type { VillageBuildingKind } from "./village-buildings";
 
-export type VillageActivityState = { culture: boolean; market: boolean; jury: boolean; network?:boolean; networkPlus?:boolean; networkMany?:boolean; clientele?:boolean; drying?:boolean };
+export type VillageActivityState = { culture: boolean; market: boolean; jury: boolean; network?:boolean; networkPlus?:boolean; networkMany?:boolean; clientele?:boolean; drying?:boolean; plenty?:boolean; storehouse?:boolean };
 export type AnimatedVillageBuilding = {
   place: { id: VillageBuildingKind; scale: number };
   object: THREE.Group;
@@ -128,6 +128,12 @@ export function createVillageAnimation(buildings: readonly AnimatedVillageBuildi
     networkMany: object.getObjectByName("activity-network-many"),
     clientele: object.getObjectByName("activity-clientele"),
     drying: object.getObjectByName("activity-drying"),
+    stock: object.getObjectByName("stall-stock"),
+    awning: object.getObjectByName("stall-busy"),
+    bay: object.getObjectByName("loading-bay"),
+    cable: object.getObjectByName("hoist-rope"),
+    load: object.getObjectByName("hoist-load"),
+    wheel: object.getObjectByName("vault-wheel"),
   }));
   const intentMaterial = new THREE.MeshBasicMaterial({ color: "#ffe5a0", transparent: true, opacity: 0, depthWrite: false });
   const intent = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32), intentMaterial);
@@ -166,7 +172,19 @@ export function createVillageAnimation(buildings: readonly AnimatedVillageBuildi
         object.scale.setScalar(mix(0.35, 1.65, progress));
         material.opacity = Math.min(1, progress * duration / 1.3) * Math.max(0, Math.min(1, (1 - progress) * duration / 2.2)) * 0.6;
       });
-      for (const { culture, market, jury, doors, marketPost, network, networkPlus, networkMany, clientele, drying } of buildingActivities) {
+      for (const { culture, market, jury, doors, marketPost, network, networkPlus, networkMany, clientele, drying, stock, awning, bay, cable, load, wheel } of buildingActivities) {
+        if (stock) stock.visible = activity.market;
+        if (awning) awning.visible = activity.market && activity.plenty === true;
+        if (bay) bay.visible = activity.storehouse === true;
+        if (cable && load) {
+          const travel = !reduced && (activity.market || activity.storehouse) ? 1.12 * THREE.MathUtils.smoothstep(wave(time, 7.8), .12, .88) : 0;
+          cable.scale.y = 1 + travel / 1.2;
+          load.position.y = 3.93 - travel;
+        }
+        if (wheel) {
+          const turning = !reduced && greeting?.building === "bank" && age < 1.15;
+          wheel.rotation.z = turning ? -2 * Math.PI * THREE.MathUtils.smoothstep(age, 0, 1.15) : 0;
+        }
         if (culture) culture.visible = activity.culture;
         if (market) market.visible = activity.market;
         if (jury) jury.visible = activity.jury;

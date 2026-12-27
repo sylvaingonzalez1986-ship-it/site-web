@@ -225,7 +225,8 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   }, [evidence]);
   const evolution = villageEvolution(evidence.baseline);
   const activity = useMemo(() => ({ culture: snapshot?.activeRun === true, market: (snapshot?.readyLotCount ?? 0) > 0, jury: (snapshot?.availableFlowerCount ?? 0) > 0,
-    network: (evolution.contacts?.length ?? 0) > 0, networkPlus: (evolution.contacts?.length ?? 0) > 1, networkMany: (evolution.contacts?.length ?? 0) > 2, clientele: (evolution.clients ?? 0) > 0, drying: (evolution.drying ?? 0) > 0 }), [snapshot, evolution.contacts, evolution.clients, evolution.drying]);
+    plenty: (snapshot?.readyLotCount ?? 0) >= 3, storehouse: (evolution.storage ?? 0) >= 3,
+    network: (evolution.contacts?.length ?? 0) > 0, networkPlus: (evolution.contacts?.length ?? 0) > 1, networkMany: (evolution.contacts?.length ?? 0) > 2, clientele: (evolution.clients ?? 0) > 0, drying: (evolution.drying ?? 0) > 0 }), [snapshot, evolution.contacts, evolution.clients, evolution.drying, evolution.storage]);
   const motionStopped = paused || motion.reduced;
   const toggleMotion = () => { if (motionStopped) { setPaused(false); setMotionOverride(reduced); } else setPaused(true); };
   const closeActivities = useCallback(() => {

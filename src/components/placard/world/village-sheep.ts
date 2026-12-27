@@ -11,9 +11,9 @@ type Point = { x: number; z: number };
 type Activity = "grazing" | "watching" | "walking";
 type Foot = { point: THREE.Vector3; from: THREE.Vector3; landing: THREE.Vector3; lift: number; swinging: boolean };
 const FLOCK = [
-  { x: -14.78, z: 5.22, yaw: -0.77, scale: 0.95, state: "grazing", duration: 5.7 },
-  { x: -12.77, z: 5.71, yaw: 0.48, scale: 1.04, state: "watching", duration: 2.6 },
-  { x: -11.13, z: 5.05, yaw: 2.22, scale: 0.9, state: "grazing", duration: 8.4 },
+  { x: -16.08, z: 5.22, yaw: -0.77, scale: 0.95, state: "grazing", duration: 5.7 },
+  { x: -14.07, z: 5.71, yaw: 0.48, scale: 1.04, state: "watching", duration: 2.6 },
+  { x: -12.43, z: 5.05, yaw: 2.22, scale: 0.9, state: "grazing", duration: 8.4 },
 ] as const;
 const CYCLE = 0.39, STANCE = 0.78, TURN = Math.PI * 2;
 const FOOTFALLS = [0, 0.5, 0.75, 0.25];

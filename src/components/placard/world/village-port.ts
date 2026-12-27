@@ -6,7 +6,7 @@ import type { VillageSnapshot } from "./useVillageActivity";
 import type { ArenaDaily } from "@/lib/kq-arena-daily";
 
 export const PORT_ART: Record<VillagePlaceId, KqPrintedArtKind> = {
-  warehouse: "warehouse", market: "commerce", bank: "accounts", office: "field-guide", shop: "card-shop",
+  warehouse: "warehouse", market: "commerce", bank: "accounts", office: "field-guide", shop: "harbour-sign",
   arena: "school", missions: "missions", collection: "arena", "hemp-farm": "village-farm",
 };
 const names: Record<VillagePlaceId, [string, string]> = {
