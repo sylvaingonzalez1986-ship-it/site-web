@@ -6,18 +6,26 @@ import { isKqGameOpen } from "@/lib/kanab-quest-player-access";
 
 import { hasOpenHomeRewardSeason } from "@/lib/supabase/home-reward-season";
 
+const homeSeoTitle = "Les Chanvriers Bretons | Producteur de CBD en Bretagne";
+const homeSeoDescription =
+  "En Ille-et-Vilaine, Les Chanvriers Bretons cultivent du chanvre CBD et sélectionnent les fleurs de producteurs français. Commandes expédiées de Bretagne.";
+
 export const metadata: Metadata = {
-  title: "CBD naturel en Bretagne | Production et partenaires identifiés",
-  description:
-    "Découvrez Les Chanvriers Bretons : production bretonne et références de producteurs partenaires, avec origine, composition et analyses disponibles par produit.",
+  title: { absolute: homeSeoTitle },
+  description: homeSeoDescription,
   alternates: {
     canonical: "https://www.leschanvriersbretons.com",
   },
   openGraph: {
-    title: "Les Chanvriers Bretons | CBD naturel et traçable",
-    description:
-      "Production bretonne et producteurs partenaires clairement identifiés. Le catalogue présente les catégories et références réellement disponibles.",
+    title: homeSeoTitle,
+    description: homeSeoDescription,
     url: "https://www.leschanvriersbretons.com",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: homeSeoTitle,
+    description: homeSeoDescription,
+    images: ["/og-default.png"],
   },
 };
 
