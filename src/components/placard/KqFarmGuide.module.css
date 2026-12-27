@@ -521,3 +521,34 @@
  .anchor .guide .dialogue,.anchor .guide[data-invitation] .dialogue{max-height:max(2.5rem,calc(27dvh - 18px))}
  .anchor .guide .actions{max-width:min(100%,22rem);justify-content:flex-end}
 }
+
+/* The existing invitation offers real first actions in one compact layer.
+   No new modal, no separate tutorial or reward state. */
+.anchor .guide.firstMinutes[data-invitation] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 4px;
+  padding: 5px 8px;
+  max-height: none;
+}
+.firstMinuteHeader { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.firstMinuteHeader h2 { flex: 1 1 auto; min-width: 0; font: 700 1rem/1.1 var(--font-display), sans-serif; margin: 0; text-wrap: pretty; }
+.firstMinutes .firstMinuteHeader button { flex: none; padding-inline: 5px; min-width: 44px; font-size: .75rem; white-space: normal; }
+.firstMinutePaths { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; min-width:0; }
+.firstMinutes .firstMinutePaths button { min-width:44px; min-height:48px; display:flex; flex-direction:column; gap:1px; padding:2px 3px; font-size:.8rem; line-height:1.15; }
+.firstMinutes .firstMinutePaths button.primary { --kq-choice-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")) !important; --kq-choice-ink:var(--kq-ink,#172923) !important; }
+.firstMinuteArt { width:26px !important; height:26px !important; flex:none; margin:0 !important; }
+@media (max-width:740px) {
+  .firstMinuteHeader h2 {font-size:.875rem;}
+  .firstMinutes .firstMinuteHeader button svg {display:none;}
+  .actions[data-first-minute-next] button[data-sylvain-control=book] span {display:none;}
+  .guide:not([data-invitation]) [data-first-minute-next] button[data-sylvain-control=book] svg {display:block;}
+}
+@media (min-width:560px) and (max-height:540px) {
+  .anchor .guide.firstMinutes[data-invitation] { grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); grid-template-rows:auto; gap:6px; max-height:calc(29dvh - 4px); }
+  .firstMinuteHeader {flex-wrap:wrap;}
+  .firstMinuteHeader h2 {flex-basis:100%;}
+  .firstMinutes .firstMinutePaths button {min-height:44px; flex-direction:row;}
+}
+/* The ordinary active guide's compact rules must never hide its close icon. */
+.anchor .guide .actions button.closeGuide svg {display:block;}

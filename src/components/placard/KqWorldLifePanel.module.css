@@ -1,0 +1,28 @@
+.panel { min-width:0; color:inherit; margin-block:12px; }
+.panel h3 { margin:0 0 8px; font-size:clamp(1.05rem,3vw,1.3rem); color:inherit; }
+.list { display:grid; gap:8px; list-style:none; margin:0; padding:0; min-width:0; }
+.row { min-width:0; color:#172923; --moment-art:var(--estran-control-sage,url("/placard/ui/estran-control-sage.svg")); }
+.row[data-kind="drying"] { --moment-art:var(--estran-control-sky,url("/placard/ui/estran-control-sky.svg")); }
+.row[data-kind="storage"] { --moment-art:var(--estran-control-sage,url("/placard/ui/estran-control-sage.svg")); }
+.row[data-kind="mission"] { --moment-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg")); }
+.row[data-kind="shop"] { --moment-art:var(--game-control-apricot,url("/placard/ui/estran-control-apricot.svg")); }
+.row[data-kind="clients"] { --moment-art:var(--game-control-rose,url("/placard/ui/estran-control-rose.svg")); }
+.link { display:grid; grid-template-columns:48px minmax(0,1fr) 18px; align-items:center; gap:8px; min-height:68px; min-width:0; padding:8px 10px;
+  color:#172923; text-decoration:none; background:transparent; border:2px solid transparent;
+  border-image:var(--moment-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch; touch-action:manipulation; }
+.art { width:48px; height:48px; min-width:0; overflow:hidden; }
+.art img { width:100%; height:100%; object-fit:contain; }
+.copy { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.copy strong,.copy small { display:block; line-height:1.28; }
+.copy small { font-size:.8rem; }
+.arrow { justify-self:end; font-size:1.55rem; font-weight:700; line-height:1; }
+.more { margin-top:8px; }
+.more summary { min-height:44px; padding:10px 0; cursor:pointer; font-weight:700; }
+.link:focus-visible,.more summary:focus-visible { outline:3px solid #172923; outline-offset:3px; }
+.announcement { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.panel[data-motion-state="running"] .row[data-fresh] .art { animation:moment-arrive 650ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes moment-arrive { 0% { opacity:.5; transform:translateY(3px) scale(.93); } 55% { opacity:1; transform:translateY(-2px) scale(1.07); } 100% { transform:none; } }
+@media(prefers-reduced-motion:reduce) { .panel .row .art { animation:none !important; transform:none !important; } }
+
+.toggle { min-height:44px; padding:10px 0; cursor:pointer; font-weight:700; }
+.toggle:focus-visible { outline:3px solid currentColor; outline-offset:3px; }

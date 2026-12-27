@@ -1,6 +1,7 @@
 /** Browser-only local store. All purchases mutate this fixture, never a real account. */
-export function installPlacardCardShopFixture(supportCards, cultivationProfile) {
+export function installPlacardCardShopFixture(supportCards, cultivationProfile, flags = []) {
   const params = new URLSearchParams(location.search);
+  for (const flag of flags) params.set(flag, "");
   const date = '2026-10-13T12:00:00.000Z';
   const rarities = ['common', 'silver', 'gold', 'epic', 'legendary'];
   const names = { 1: 'L’Arbre Mère', 4: 'Harlequin', 5: 'ACDC', 11: 'Cherry Wine', 20: 'Strawberry CBD' };

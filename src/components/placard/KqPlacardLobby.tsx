@@ -18,8 +18,22 @@ import { KqVisitChanges } from "./KqVisitChanges";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import type { PlacardMapOpen } from "./KqPlacardMap";
 import styles from "./KqPlacardLobby.module.css";
-import { checkKqWorldRead, readKqWorldLife, type KqWorldReadVersion, type KqWorldLifeSource, type KqWorldLifeSnapshot } from "@/lib/kq-world-life";
+import { dailyTourActions, dailyTourDate, markDailyTourSeen, mergeDailyTourSeen, parseDailyCulture, parseDailyTourSeen, parseDailyResultReceipts, parseDailyReminderPreference, shouldOpenDailyTour, type DailyCulture, type DailyTourAction, type DailyTourSeen } from "@/lib/kq-daily-tour";
+import type { ArenaDaily, ArenaClosedResult } from "@/lib/kq-arena-daily";
+import { useKqLanguage } from "./KqLanguage";
+import type { KqMissionTrack } from "@/lib/kanab-quest-missions";
+import { KqDailyTour } from "./KqDailyTour";
+import { KqPersonalObjectives } from "./KqPersonalObjectives";
+import { useKqPinnedMissionCode } from "./KqPinnedMission";
+import { KqWorldLifePanel } from "./KqWorldLifePanel";
+import { checkKqWorldRead, readKqWorldLife, kqWorldLifeOmitKeys, type KqWorldReadVersion, type KqWorldLifeSource, type KqWorldLifeSnapshot } from "@/lib/kq-world-life";
 import { KQ_OBJECTIVE_OWNER_HEADER } from "@/lib/kq-objective-owner";
+
+const EMPTY_DAILY_CULTURES: DailyCulture[] = [];
+const dailyTourSeenInMemory = new Map<string, DailyTourSeen>();
+const dailyReminderInMemory = new Map<string, boolean>();
+const dailyReminderWriteFailed = new Set<string>();
+const dailyResultReceiptsInMemory = new Map<string, string[]>();
 
 type LobbySnapshot = {
   activeRun: boolean;
@@ -32,7 +46,7 @@ type LobbySnapshot = {
   cashCents: number;
 };
 
-export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective, worldOwnerId, gameGeneration, onWorldLife }: {
+export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective, dailyOwnerId, dailyArena, dailyClosure, dailyResultsStatus, onRetryResults, onPlayArena, gameGeneration, dailyAutoHost, onOpenTour, onCloseTour, onDailyAction, onPersonalMission, onPersonalArena, onWorldLife }: {
   visitOwnerId?: string;
   onOpen: PlacardMapOpen;
   workAvailability?: KqPlayerWorkAvailability;
@@ -40,34 +54,51 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   teamPanel?: ReactNode;
   objectiveHost?: HTMLDivElement | null;
   onFollowObjective?: () => void;
-  worldOwnerId?: string;
+  dailyOwnerId?: string;
+  dailyArena?: ArenaDaily;
+  dailyClosure?: ArenaClosedResult | null;
+  dailyResultsStatus?: "loading"|"confirmed"|"unavailable";
+  onRetryResults?:()=>void;
+  onPlayArena?:()=>void;
   gameGeneration?: string;
+  dailyAutoHost?: HTMLDivElement | null;
+  onOpenTour?: () => void;
+  onCloseTour?: () => void;
+  onDailyAction?: (action: DailyTourAction) => void;
+  onPersonalMission?: (track?: KqMissionTrack) => void;
+  onPersonalArena?: (complete: boolean) => void;
   onWorldLife?: (snapshot: KqWorldLifeSnapshot | null) => void;
 }) {
   const api = useKqTutorialApi();
+  const {lang}=useKqLanguage();
+  const en=lang==="en";
   const tentNumber = useKqTentSelection();
-  const worldScope = worldOwnerId && !api.isTutorial ? JSON.stringify([worldOwnerId, gameGeneration ?? "initial"]) : null;
-  const [worldReads, setWorldReads] = useState<{scope: string | null; sequence: number; storage?: KqWorldLifeSource["storage"]; commerce?: KqWorldLifeSource["commerce"]}>({scope:null, sequence:0});
+  const pinnedMission = useKqPinnedMissionCode();
+  const worldScope = dailyOwnerId && !api.isTutorial ? JSON.stringify([dailyOwnerId, gameGeneration ?? "initial"]) : null;
+  const [worldReads, setWorldReads] = useState<{scope: string | null; sequence: number; storage?: KqWorldLifeSource["storage"]; commerce?: KqWorldLifeSource["commerce"]; missions?: KqWorldLifeSource["missions"]; missionOmit?: string[]}>({scope:null, sequence:0});
   const lastVersion = useRef<KqWorldReadVersion | null>(null);
-  const acceptWorldRead = useCallback((patch: Partial<Pick<typeof worldReads, "storage"|"commerce">>, headers?: Headers) => {
-    if (!worldScope || !worldOwnerId) return;
+  const acceptWorldRead = useCallback((patch: Partial<Pick<typeof worldReads, "storage"|"commerce"|"missions"|"missionOmit">>, headers?: Headers) => {
+    if (!worldScope || !dailyOwnerId) return;
+    // Validate before merging, so a later mission update cannot revive stale rows.
+    // The polling catch clears only the rejected feed, keeping its version here.
     if (patch.storage || patch.commerce) {
-      const version = checkKqWorldRead(lastVersion.current, worldScope, worldOwnerId,
+      const version = checkKqWorldRead(lastVersion.current, worldScope, dailyOwnerId,
         headers?.get(KQ_OBJECTIVE_OWNER_HEADER) ?? null,
         patch.storage ? { serverNow: patch.storage.serverNow } : { revision: patch.commerce?.revision });
       if (!version) throw new Error("Lecture du quartier périmée ou non confirmée");
       lastVersion.current = version;
     }
     setWorldReads(old => ({ ...(old.scope === worldScope ? old : {}), ...patch, scope:worldScope, sequence:old.sequence+1 }));
-  }, [worldScope, worldOwnerId]);
-  const ownerHeaders = useMemo(() => worldScope && worldOwnerId ? {[KQ_OBJECTIVE_OWNER_HEADER]: worldOwnerId} : undefined, [worldScope, worldOwnerId]);
+  }, [worldScope, dailyOwnerId]);
+  const acceptMissionRead = useCallback((missions: KqWorldLifeSource["missions"], missionOmit: string[]) => acceptWorldRead({missions, missionOmit}), [acceptWorldRead]);
+  const ownerHeaders = useMemo(() => dailyOwnerId ? {[KQ_OBJECTIVE_OWNER_HEADER]: dailyOwnerId} : undefined, [dailyOwnerId]);
   const worldSnapshot = useMemo(() => worldScope && worldReads.scope === worldScope && !api.isTutorial ? readKqWorldLife({
-    scope: worldScope, sequence: worldReads.sequence, storage: worldReads.storage, commerce: worldReads.commerce,
+    scope: worldScope, sequence: worldReads.sequence, storage: worldReads.storage, commerce: worldReads.commerce, missions: worldReads.missions,
   }) : null, [worldScope, worldReads, api.isTutorial]);
   useEffect(() => { onWorldLife?.(worldSnapshot); }, [onWorldLife, worldSnapshot]);
   useEffect(() => () => { onWorldLife?.(null); }, [onWorldLife]);
   const [snapshot, setSnapshot] = useState<LobbySnapshot | null>(null);
-  const [cultureState, setCultureState] = useState<{ api: typeof api; tent: number; value: KqVillageCultureActivity | null } | null>(null);
+  const [cultureState, setCultureState] = useState<{ api: typeof api; tent: number; value: KqVillageCultureActivity | null; daily: DailyCulture[] | null; serverNow: string | null } | null>(null);
   const culture = cultureState?.api === api && cultureState.tent === tentNumber ? cultureState.value : null;
   const [storage, setStorage] = useState<KqStorageSnapshot | null>(null);
   const [storageLoaded, setStorageLoaded] = useState(false);
@@ -86,7 +117,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       try {
         // The existing snapshot applies the game's ordinary time-based settlements.
         // This advice issues no manual payment, purchase, listing or sale command.
-        const response = await api.request("/api/arena/placard/commerce?shop=1", { cache: "no-store", headers:ownerHeaders, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]) });
+        const response = await api.request(ownerHeaders ? "/api/arena/placard/commerce?shop=1&village=1" : "/api/arena/placard/commerce?shop=1", { cache: "no-store", headers:ownerHeaders, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]) });
         if (!response.ok) throw new Error("Suivi indisponible");
         const data: unknown = await response.json();
         const value = { finance: getKqHubFinanceAttention(data), sales: getKqHubSalesAttention(data), loading: false };
@@ -101,7 +132,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     attentionPolling.current = polling;
     const unsubscribe = api.subscribe(["kq:commerce-updated", "kq:treasury-updated", "kq:equipment-updated"], () => void polling.refresh());
     return () => { controller.abort(); polling(); unsubscribe(); attentionPolling.current = null; };
-  }, [api, ownerHeaders, acceptWorldRead]);
+  }, [api, ownerHeaders, dailyOwnerId, acceptWorldRead]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -119,14 +150,22 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
         setSnapshot(data);
         setError(false);
         let value: KqVillageCultureActivity | null = null;
+        let daily: DailyCulture[] | null = data.activeRun ? null : [];
+        let serverNow: string | null = null;
         if (data.activeRun && !api.isTutorial) {
           try {
             const activity = await api.request("/api/arena/placard/runs?resume=1", { cache: "no-store",
               signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6_000)]) });
-            if (activity.ok) value = parseKqVillageCultureActivity((await activity.json())?.cultureActivity);
+            if (activity.ok) {
+              const payload = await activity.json();
+              value = parseKqVillageCultureActivity(payload?.cultureActivity);
+              daily = parseDailyCulture(payload?.dailyCulture);
+              serverNow = typeof payload?.serverNow === "string" && Number.isFinite(Date.parse(payload.serverNow)) ? payload.serverNow : null;
+              if (!serverNow) daily = null;
+            }
           } catch { /* Optional context: the base summary stays available. */ }
         }
-        if (!controller.signal.aborted) setCultureState({ api, tent: tentNumber, value });
+        if (!controller.signal.aborted) setCultureState({ api, tent: tentNumber, value, daily, serverNow });
       } catch {
         if (!controller.signal.aborted) { setSnapshot(null); setCultureState(null); setError(true); }
       }
@@ -156,7 +195,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
               || (capacity.overflowDeadlineAt != null && (typeof capacity.overflowDeadlineAt !== "string" || !Number.isFinite(Date.parse(capacity.overflowDeadlineAt))))));
         })) throw new Error("Résumé du stockage incomplet");
         if (controller.signal.aborted) return;
-        acceptWorldRead({storage:data}, response.headers);
+        acceptWorldRead({ storage: data }, response.headers);
         latest = data;
         received = performance.now();
         setStorage(data);
@@ -173,10 +212,79 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     storagePolling.current = polling;
     const unsubscribe = api.subscribe(["kq:storage-updated", "kq:equipment-updated", "arena:progress-updated"], () => void polling.refresh());
     return () => { controller.abort(); polling(); unsubscribe(); storagePolling.current = null; };
-  }, [api, ownerHeaders, acceptWorldRead]);
+  }, [api, ownerHeaders, dailyOwnerId, acceptWorldRead]);
+
+  const currentCultureState = cultureState?.api === api && cultureState.tent === tentNumber ? cultureState : null;
+  const tourCultures = snapshot?.activeRun === false ? EMPTY_DAILY_CULTURES : currentCultureState?.daily ?? null;
+  const tourActions = useMemo(() => dailyTourActions(tourCultures, storage, snapshot?.readyLotCount ?? null, dailyArena, dailyClosure), [tourCultures, storage, snapshot, dailyArena, dailyClosure]);
+  const tourDay = dailyTourDate(dailyArena && (dailyArena.kind === "open" || dailyArena.kind === "deposited") ? dailyArena.now
+    : Date.parse(storage?.serverNow ?? currentCultureState?.serverNow ?? ""));
+  const dailyLoading = (!snapshot && !error) || !storageLoaded || !!snapshot?.activeRun && !currentCultureState || dailyArena?.kind === "loading";
+  const dailyPartial = !snapshot || !storage || tourCultures === null || !dailyArena || dailyArena.kind === "unavailable" || dailyArena.kind === "loading";
+  const dailyKey = dailyOwnerId ? "kq:daily-tour:v1:" + dailyOwnerId + (gameGeneration ? ":" + gameGeneration : "") : null;
+  const resultReceiptKey=dailyOwnerId?"kq:daily-result-seen:v1:"+encodeURIComponent(dailyOwnerId):null;
+  const reminderKey=worldScope?"kq:daily-reminders:v1:"+encodeURIComponent(worldScope):null;
+  const [reminder,setReminder]=useState<{key:string;enabled:boolean}|null>(null);
+  const reminderReady=!!reminderKey&&reminder?.key===reminderKey;
+  const reminders=reminderReady?reminder.enabled:true;
+  useEffect(()=>{
+    if(!reminderKey)return;
+    const read=()=>{
+      let enabled=dailyReminderInMemory.get(reminderKey)??true;
+      try{if(!dailyReminderWriteFailed.has(reminderKey))enabled=parseDailyReminderPreference(window.localStorage.getItem(reminderKey),enabled);}catch{/* local-only fallback */}
+      setReminder({key:reminderKey,enabled});
+    };
+    read();
+    const change=(event:StorageEvent)=>{if(event.key===reminderKey||event.key===null)read();};
+    window.addEventListener("storage",change);return()=>window.removeEventListener("storage",change);
+  },[reminderKey]);
+  const changeReminders=(enabled:boolean)=>{
+    if(!reminderKey)return;
+    dailyReminderInMemory.set(reminderKey,enabled);
+    try{window.localStorage.setItem(reminderKey,enabled?"on":"off");dailyReminderWriteFailed.delete(reminderKey);}catch{dailyReminderWriteFailed.add(reminderKey);}
+    setReminder({key:reminderKey,enabled});
+  };
+  useEffect(() => {
+    if (!dailyKey || !resultReceiptKey || !tourDay || dailyLoading || !tourActions.length || api.isTutorial) return;
+    const readSeen = () => {
+      const memory=dailyTourSeenInMemory.get(dailyKey)??null;
+      const ownerMemory=dailyResultReceiptsInMemory.get(resultReceiptKey)??[];
+      let stored:DailyTourSeen|null=null, ownerStored:string[]=[];
+      try { stored=parseDailyTourSeen(window.localStorage.getItem(dailyKey));ownerStored=parseDailyResultReceipts(window.localStorage.getItem(resultReceiptKey)); }
+      catch { /* Memory still prevents replay in this session. */ }
+      return mergeDailyTourSeen(tourDay,stored,memory,[...ownerMemory,...ownerStored]);
+    };
+    const mark = () => {
+      const current = markDailyTourSeen(tourDay, tourActions, readSeen());
+      dailyTourSeenInMemory.set(dailyKey, current);
+      dailyResultReceiptsInMemory.set(resultReceiptKey,current.results??[]);
+      try { window.localStorage.setItem(dailyKey, JSON.stringify(current));window.localStorage.setItem(resultReceiptKey,JSON.stringify(current.results??[])); } catch { /* Reopening is still prevented in this session. */ }
+    };
+    if (visitOwnerId) { mark(); return; }
+    if (!dailyAutoHost || !onOpenTour || !reminderReady || !reminders) return;
+    const tryOpen = () => {
+      if (dailyAutoHost.hidden || !dailyAutoHost.isConnected || document.hidden || document.querySelector("dialog[open], [data-team-expanded], [data-sylvain-guide]:not([hidden]), [data-village-paused], [data-village-visit], [data-village-building-open]")) return;
+      if (!shouldOpenDailyTour(tourDay, tourActions, readSeen(), reminders)) return;
+      mark();
+      onOpenTour();
+    };
+    // Observe only the local world; after a menu closes, a pending introduction can appear.
+    const hostWorld = dailyAutoHost.parentElement;
+    const observer = new MutationObserver(tryOpen);
+    if (hostWorld) observer.observe(hostWorld, { subtree: true, attributes: true, attributeFilter: ["hidden","open","data-team-expanded","data-village-paused","data-village-visit","data-village-building-open"] });
+    document.addEventListener("visibilitychange", tryOpen);
+    const timer = window.setTimeout(tryOpen, 250);
+    return () => { observer.disconnect(); window.clearTimeout(timer); document.removeEventListener("visibilitychange", tryOpen); };
+  }, [dailyKey, resultReceiptKey, tourDay, dailyLoading, tourActions, api, visitOwnerId, dailyAutoHost, onOpenTour, reminders, reminderReady]);
 
   const resume = getKqPlacardResume(snapshot, storage, attention, workAvailability, culture);
   const nextAction = resume.primary;
+  const worldOmitKeys = useMemo(() => kqWorldLifeOmitKeys({
+    missionKeys: worldReads.scope===worldScope ? worldReads.missionOmit : [],
+    pinnedMission,
+    lotKeys: tourActions.find(action => action.kind==="lot")?.keys ?? [],
+    primaryFlowerId:resume.kind==="storage" ? nextAction?.options?.flowerId : undefined,
+  }), [worldReads, worldScope, tourActions, pinnedMission, resume.kind, nextAction?.options?.flowerId]);
   const loading = !storageLoaded || (!snapshot && !error);
   const openResumeView = onOpen;
   const openPrimary = () => {
@@ -202,7 +310,12 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   };
 
   // A confirmed wait is useful when it has a clear next time; do not surface incomplete data.
-  const compact = objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || culture?.kind === "waiting" && resume.kind === "culture-waiting") && createPortal(
+  const tourCompact = dailyAutoHost && tourActions.length > 0 && !dailyLoading && onOpenTour && createPortal(
+    <section className={styles.worldObjective} aria-label={en?"Daily round":"Tour du jour"} data-kq-daily-shortcut>
+      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? en?"Crops":"Cultures" : action.kind === "lot" ? en?"Harvests":"Récoltes" : action.result?.rank!=null ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
+      <button type="button" onClick={onOpenTour}>{en?"My daily round":"Mon tour du jour"} <ArrowRight size={15} aria-hidden="true" /></button>
+    </section>, dailyAutoHost);
+  const compact = !tourCompact && objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || culture?.kind === "waiting" && resume.kind === "culture-waiting") && createPortal(
     <section className={styles.worldObjective} aria-label="Objectif du Quartier" data-world-objective data-tone={resume.tone}>
       <div aria-live="polite">
         <span>{nextAction.eyebrow}</span>
@@ -212,8 +325,10 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       {nextAction.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
         : <button type="button" onClick={() => { onFollowObjective?.(); openPrimary(); }}>{nextAction.buttonLabel}</button>}
     </section>, objectiveHost);
-  return <>{compact}<section className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
+  return <>{tourCompact}{compact}<section className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
     <div className={styles.dayBrief}>
+    {dailyOwnerId && !api.isTutorial && onDailyAction && onCloseTour && onPlayArena && visitOwnerId && <KqDailyTour actions={tourActions}
+      partial={dailyPartial} onAction={onDailyAction} onLater={onCloseTour} onPlayArena={onPlayArena} reminders={reminders} onReminders={changeReminders} resultsStatus={dailyResultsStatus} onRetryResults={onRetryResults} />}
     {teamPanel}
     {loading ? <div className={styles.loading} role="status">Vérification de tes activités et de ton stockage…</div> : <section className={styles.nextAction} aria-label={resume.tone === "attention" ? "À faire maintenant" : resume.tone === "waiting" ? "Attente automatique" : "Reprendre ma partie"} data-placard-next-action data-priority={resume.kind} data-tone={resume.tone}>
       <span className={styles.guidePortrait} aria-hidden="true"><Image src="/sylvain.png" alt="" width={88} height={88} /></span>
@@ -232,6 +347,8 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       {resume.facts.length ? <ul className={styles.resumeFacts} aria-label="Autres informations utiles">{resume.facts.map(renderFact)}</ul> : null}
       {resume.additionalFacts.length ? <details className={styles.moreActivities} data-resume-details><summary>Autres activités ({resume.additionalFacts.length})</summary><ul className={styles.resumeFacts}>{resume.additionalFacts.map(renderFact)}</ul></details> : null}
     </section>}
+    {visitOwnerId && visitOwnerId===dailyOwnerId && !api.isTutorial && <KqWorldLifePanel snapshot={worldSnapshot} omitKeys={worldOmitKeys} />}
+    {visitOwnerId && visitOwnerId===dailyOwnerId && !api.isTutorial && onPersonalMission && onPersonalArena && <KqPersonalObjectives key={visitOwnerId} owner={visitOwnerId} onMissionReading={acceptMissionRead} onMission={onPersonalMission} onArena={onPersonalArena} />}
     {children}
     </div>
   </section></>;

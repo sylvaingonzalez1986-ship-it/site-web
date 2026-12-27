@@ -23,6 +23,16 @@ export function buildingRoomHref(id: IsometricBuilding) {
   return `/arene/placard?view=hub&room=${id}`;
 }
 
+/** Opening the overview of a resident hub is a local panel transition, even
+ * when legacy "?view=hub" is canonicalized. Rooms and other activities still
+ * use ordinary navigation feedback. */
+export function isKqResidentOverviewNavigation(search: string, nextView: string, showOverview: boolean): boolean {
+  const params = new URLSearchParams(search);
+  const current = params.get("view");
+  return showOverview && nextView === "hub" && (current === null || current === "hub")
+    && !params.has("room") && !params.has("support");
+}
+
 /** Resume bookmarked rooms and activities in the 3D village. */
 export function normalizeKqVillageLocation(search: string): string {
   const params = new URLSearchParams(search);

@@ -81,3 +81,29 @@ it("illustre les rendements décroissants de la seule formule de dégustation", 
   expect(rendered).toContain("350 pts de duels humains donnent 300 pts");
   expect(html({...fixture, rankingFormulaVersion: "ancienne"})).not.toContain("Exemples de conversion");
 });
+
+describe("Mobile rank, frozen semantics", () => {
+  it("explains frozen standings without offering a duel or simulating a grant", () => {
+    const pool=makeRankFixture(8);
+    const rendered=renderToStaticMarkup(createElement(KqRank,{inline:true,snapshot:{...pool,status:"frozen",endsAt:"2026-12-22T20:00:00Z"},onDuel:()=>{},onCompetition:()=>{}}));
+    expect(rendered).toContain("Figé");
+    expect(rendered).toContain("Saison clôturée");
+    expect(rendered).toContain("Part estimée");
+    expect(rendered).toContain("Aucun lot attribué");
+    expect(rendered).not.toContain("Préparer un duel humain");
+    expect(rendered).not.toContain("<progress");
+    expect(rendered).toContain("Classement distinct du Général");
+  });
+  it("uses only the actual next rank score as the progress target",()=>{
+    const fixture=makeRankFixture(8);
+    expect(html(fixture)).toContain("<progress");
+    expect(html({...fixture,summary:fixture.summary && {...fixture.summary,nextRank:null}})).not.toContain("<progress");
+    expect(html({...fixture,summary:fixture.summary && {...fixture.summary,nextRank:{rank:1,score:0}}})).not.toContain("<progress");
+  });
+  it("does not display a grant pending settlement",()=>{
+    const fixture=makeRankFixture(8);
+    const viewer=fixture.viewer && {...fixture.viewer,grant:{grams:9999,kind:"ranking"}};
+    expect(html({...fixture,viewer})).not.toContain("9999");
+    expect(html({...fixture,viewer,status:"settled"})).toContain("Attribution confirmée");
+  });
+});

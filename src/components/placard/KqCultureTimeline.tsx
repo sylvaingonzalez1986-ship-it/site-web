@@ -23,12 +23,14 @@ export function getKqCultureEventLabel(id: KqCultivationEventId) {
 export function getKqNextConfirmedCultureEvent(cycle?: KqCultureCycle) {
   return cycle?.events.find(event => event.status === "available" || event.status === "upcoming");
 }
-export function getKqCultureScene(state: Pick<KqGameState, "cultureCycle" | "stageIndex" | "phase">, serverNowMs: number, deferred: boolean) {
+export function getKqCultureScene(state: Pick<KqGameState, "cultureCycle" | "stageIndex" | "phase">, serverNowMs: number, deferred: boolean, farmObservation = false) {
   const { cultureCycle, stageIndex, phase } = state;
   const event = cultureCycle?.events[stageIndex];
   const decisionAvailable = event?.status === "available" && phase === "prepare";
   const harvestReady = stageIndex === 4 && phase === "resolved" && (event?.status === "resolved" || event?.status === "expired");
-  const resultPresent = phase === "rolled" || (phase === "resolved" && event?.status === "resolved");
+  // An already settled individual-farm milestone is a receipt, not a
+  // pending action. The existing server clock opens the next milestone.
+  const resultPresent = phase === "rolled" || (phase === "resolved" && event?.status === "resolved" && !farmObservation);
   const dryingReadyTime = Date.parse(cultureCycle?.dryingReadyAt ?? "");
   const drying = stageIndex === 5 && phase === "prepare" && dryingReadyTime > serverNowMs;
   const open = !cultureCycle || (stageIndex >= 5 && !drying) || ((decisionAvailable || resultPresent) && !deferred);
@@ -102,7 +104,7 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
     </div>
     <ol className={styles.steps} aria-label="Jalons de la culture">
       {cycle.events.map((event, index) => {
-        const status = farmObservation && event.status === "available" ? { label: "À vérifier", icon: CalendarClock } : farmObservation && event.status === "resolved" ? { label: "Bilan enregistré", icon: Check } : statuses[event.status];
+        const status = farmObservation && event.status === "available" ? { label: "À vérifier", icon: CalendarClock } : farmObservation && event.status === "resolved" ? { label: "Bilan enregistré", icon: Check } : farmObservation && event.status === "expired" ? { label: "Non observé", icon: Minus } : statuses[event.status];
         const Icon = status.icon;
         const current = cycle.stage === event.kind;
         const fill = segmentFill(event, index);
@@ -127,6 +129,6 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
         </details>}
       </div>
     </div> : null}
-    {expiredCount > 0 && <p className={styles.absence}>{number.format(expiredCount)} rendez-vous expiré{expiredCount === 1 ? "" : "s"} · résolution de base</p>}
+    {expiredCount > 0 && <p className={styles.absence}>{farmObservation ? `${number.format(expiredCount)} étape${expiredCount === 1 ? "" : "s"} non observée${expiredCount === 1 ? "" : "s"} · aucun bilan rétroactif` : `${number.format(expiredCount)} rendez-vous expiré${expiredCount === 1 ? "" : "s"} · résolution de base`}</p>}
   </section>;
 }

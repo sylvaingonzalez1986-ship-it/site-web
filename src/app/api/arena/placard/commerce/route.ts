@@ -20,7 +20,14 @@ export async function GET(request: Request) {
   const session = await getCurrentCustomerSessionByBackend("identity");
   if (!session) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   if (!kqObjectiveOwnerMatches(request, session.customerId)) return NextResponse.json({ error: "Compte changé." }, { status: 409 });
-  try { return NextResponse.json(await getKqCommerceSnapshot(session.customerId, new URL(request.url).searchParams.get("shop") === "1"), { headers: { "Cache-Control": "private, no-store", ...kqObjectiveOwnerHeaders(request, session.customerId) } }); }
+  try {
+    const query = new URL(request.url).searchParams;
+    const shopOnly = query.get("shop") === "1";
+    const snapshot = shopOnly && query.get("village") === "1"
+      ? await getKqCommerceSnapshot(session.customerId, true, true)
+      : await getKqCommerceSnapshot(session.customerId, shopOnly);
+    return NextResponse.json(snapshot, { headers: { "Cache-Control": "private, no-store", ...kqObjectiveOwnerHeaders(request, session.customerId) } });
+  }
   catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {

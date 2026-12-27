@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildingForActivity, buildingRoomHref, normalizeKqVillageLocation } from "./kanab-quest-world-mode";
+import { buildingForActivity, buildingRoomHref, normalizeKqVillageLocation, isKqResidentOverviewNavigation } from "./kanab-quest-world-mode";
 
 describe("village links", () => {
   it("opens the six isometric rooms and keeps activity bookmarks precise", () => {
@@ -73,4 +73,14 @@ describe("ancienne fiche ordinateur", () => {
     const url = "?view=workshop&catalog=equipment&equipment=SIFT-TRAY&from=market";
     expect(normalizeKqVillageLocation(url)).toBe(url);
   });
+});
+
+it("only treats an already-resident hub overview as local navigation",()=>{
+  expect(isKqResidentOverviewNavigation("?view=hub&world=3d","hub",true)).toBe(true);
+  expect(isKqResidentOverviewNavigation("?world=3d","hub",true)).toBe(true);
+  expect(isKqResidentOverviewNavigation("?view=hub&room=market","hub",true)).toBe(false);
+  expect(isKqResidentOverviewNavigation("?support=1","hub",true)).toBe(false);
+  expect(isKqResidentOverviewNavigation("?view=workshop","hub",true)).toBe(false);
+  expect(isKqResidentOverviewNavigation("?view=hub","competition",false)).toBe(false);
+  expect(isKqResidentOverviewNavigation("?view=hub","hub",false)).toBe(false);
 });

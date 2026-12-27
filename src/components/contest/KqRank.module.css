@@ -24,30 +24,81 @@
 .bar .action { border-image-source:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); }
 @media (prefers-reduced-motion:no-preference) { .action:active {transform:translateY(2px)} }
 .action:focus-visible,.sheet summary:focus-visible {outline:3px solid #0b7269;outline-offset:2px}
-.sheet {box-sizing:border-box; min-width:0; max-width:100%; overflow-wrap:anywhere; background:#fff4d8; color:#183829; padding:.65rem; font-size:1rem; text-align:left; line-height:1.35}
+/* Gaming hierarchy; existing Estran artwork and button skins, no new game rule. */
+.sheet {box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:break-word;background:#fff4d8;color:#183829;padding:.65rem;font-size:1rem;text-align:left;line-height:1.35;container-type:inline-size}
 .modal .sheet {padding-inline:0}
 .sheet small,.terms {font-size:.875rem}
 .sheet p {margin:.45rem 0}
-.header strong {font-size:1.05rem}
-.totals {display:grid; grid-template-columns:1fr .85fr 1.4fr; background:#124c41; color:#fff9de; margin:.45rem 0; border-radius:.35rem; padding:.35rem 0}
-.totals div {padding-inline:clamp(4px,1vw,12px); min-width:0}
-.totals div+div {border-inline-start:1px solid #96b09c}
-.totals b {display:block; font-size:clamp(1rem,3vw,1.35rem); color:#ffda78; font-variant-numeric:tabular-nums}
-.totals b small {color:#fff9de}
-.terms {padding-bottom:.5rem}
+.header {padding:.25rem .1rem .5rem;align-items:flex-start}
+.header strong,.header small,.season small {display:block}
+.header strong {font-size:clamp(1.05rem,3.8vw,1.35rem)}
+.header small {color:#315d52}
+.season {text-align:right}
+.season span {display:inline-block;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border:1px solid #315d52;padding:2px 6px;background:#d9e5d0;color:#204a3b}
+.season span[data-open=true] {background:#0d675a;color:#fff4d8}
+/* The rank is the hero, not a row of equally-weighted admin statistics. */
+.hero {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:0;position:relative;isolation:isolate;
+  background:linear-gradient(155deg,#205b52 0%,#153d43 48%,#112e36 100%);color:#fff4d8;
+  border:2px solid #183829;outline:1px solid #bba663;outline-offset:-5px;padding:.55rem .65rem;
+  clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px)}
+.hero > div {min-width:0}
+.hero small,.reward small {display:block;font-weight:700}
+.rankTile {display:flex;gap:.45rem;align-items:center}
+.rankArt {width:clamp(58px,23cqw,114px);height:auto;object-fit:contain;flex-shrink:0;filter:drop-shadow(0 3px 4px #07192399)}
+.rankNumber {display:block;line-height:.98;font-size:clamp(2.6rem,13cqw,4rem);font-weight:900;color:#ffda78;font-variant-numeric:tabular-nums;letter-spacing:-.06em;text-shadow:0 2px 0 #09292a}
+.rankCount {display:block;font-size:.78rem}
+.pointsTile {display:flex;flex-direction:column;justify-content:center;gap:.18rem;border-left:1px solid #8faa9280;padding-left:.55rem}
+.pointsTile small {font-size:.77rem}
+.pointsTile b {display:block;font-size:clamp(1.3rem,5.5cqw,1.9rem);color:#ffda78;line-height:1.04;font-variant-numeric:tabular-nums}
+.hero .rankProgress {grid-column:1/-1;padding:.35rem 0 0;margin-top:.35rem;border-top:1px solid #8faa9280}
+.rankProgress div {display:flex;justify-content:space-between;gap:.3rem;flex-wrap:wrap;font-size:.8rem}
+.rankProgress progress {display:block;width:100%;height:.55rem;margin-top:.3rem;accent-color:#e9ba53}
+.reward {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.45rem;margin:.5rem 0;background:#f8dfac;border:2px solid #876c3e;padding:.35rem .65rem;isolation:isolate}
+.reward img {width:clamp(60px,19cqw,96px);height:auto;object-fit:contain;mix-blend-mode:multiply;mask-image:radial-gradient(ellipse at center,#000 48%,transparent 73%)}
+.reward b {display:block;font-size:clamp(1.55rem,6.1cqw,2rem);font-weight:900;color:#183829;line-height:1.1;font-variant-numeric:tabular-nums}
+.reward span {display:block;font-size:.82rem;font-weight:650}
+.reward[data-settled=true] {background:#dae4cc;border-color:#516e58}
+.status {font-size:.89rem;line-height:1.35}
+.status strong {font-size:.9rem;font-weight:800;color:#714624}
+.status strong[data-eligible=true] {color:#075649}
+.frozenLabel {display:block;border-inline-start:3px solid #886437;padding:.24rem .4rem;background:#efdfba;margin-top:.3rem;font-size:.8rem;font-weight:700}
+.terms {padding:.35rem 0 .55rem;justify-content:flex-start;line-height:1.35;gap:.25rem 1rem}
+.terms span {min-width:0}
+.competition {border-top:1px solid #947b50;padding:.4rem 0;display:grid;grid-template-columns:minmax(0,1fr);gap:.2rem}
+.competition strong,.competition small {display:block;text-align:center}
+.competition strong {font-size:.88rem}
+.competition small {font-size:.78rem}
+.action.competitionAction {grid-row:1;width:100%;border-image-source:var(--game-control-blue,url("/placard/ui/estran-control-blue.svg"));color:#fff4d8;gap:.4rem;white-space:normal;text-align:center;min-width:44px}
+.duelAction {width:100%;margin-bottom:.5rem}
 .sheet details {border-top:1px solid #947b50}
-.sheet .action {margin-bottom:.65rem}
-.sheet summary {box-sizing:border-box; padding-block:.65rem; min-height:44px; cursor:pointer; font-weight:750; color:#075649}
+.sheet summary {box-sizing:border-box;padding:.6rem 0;min-height:44px;cursor:pointer;font-weight:750;color:#075649}
 .sheet ol {padding:0}
-.sheet li {padding:.25rem; border-bottom:1px dotted #947b50}
+.sheet li {padding:.25rem;border-bottom:1px dotted #947b50}
 .sheet li b {white-space:nowrap}
-@media (max-height:430px) {
-  .sheet {font-size:.94rem; padding-block:.3rem}
+.modal {max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));max-width:calc(100vw - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)))}
+.bar .action {min-width:44px;flex-shrink:0}
+@container (max-width:340px) {
+  .hero {padding:.45rem .55rem}
+  .rankTile {gap:.3rem}
+  .rankArt {width:clamp(52px,22cqw,76px)}
+  .competition {grid-template-columns:1fr}
+  .competitionAction {width:100%}
+}
+@container (max-width:245px) {
+  .hero {grid-template-columns:1fr}
+  .rankArt {width:68px}
+}
+@media (max-height:430px) and (min-width:600px) {
+  .sheet {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:.6rem}
+  .sheet .header,.sheet .terms,.sheet .competition,.sheet details,.sheet .frozen,.sheet .status,.sheet .duelAction {grid-column:1/-1}
+  .reward {margin:0}
+  .hero {min-height:92px;padding:.35rem .5rem;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+  .rankArt {width:64px}
+  .rankNumber {font-size:2.55rem}
+  .pointsTile b {font-size:1.35rem}
+  .reward img {width:72px}
+  .header {padding-block:.15rem .3rem}
+  .status {margin:.3rem 0}
   .bar {padding-block:3px}
-  .totals {margin:.25rem 0}
-  .sheet p {margin:.3rem 0}
 }
-@media (max-width:380px) {
-  .bar strong {max-width:54%}
-  .totals small {font-size:.8125rem}
-}
+@media (max-width:380px) { .bar strong {max-width:65%} }

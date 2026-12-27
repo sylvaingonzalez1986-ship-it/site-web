@@ -201,7 +201,7 @@ async function getProspectedShops(userId: string) {
   return { contacts: getKqProspectedShops(value.prospecting, value.used, value.relationVersion === 1 && value.relations && typeof value.relations === "object" ? value.relations : undefined), pricing: value.pricingVersion === 1 };
 }
 
-export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {
+export async function getKqCommerceSnapshot(userId: string, shopOnly = false, villageContacts = false) {
   uuid(userId);
   await settleKqStaffIfAvailable(userId);
   // Settle elapsed billing periods before reading the spendable wallet.
@@ -214,7 +214,10 @@ export async function getKqCommerceSnapshot(userId: string, shopOnly = false) {
   }
   // Previewing raw lots does not change the account, so reuse its fresh snapshot.
   const energy = await getKqEnergySummary(userId);
-  const prospectedShops = shopOnly ? undefined : await getProspectedShops(userId);
+  // Village requests keep the lightweight shop snapshot. A failed decorative
+  // contact reading must not hide the independently confirmed finance/client data.
+  const prospectedShops = !shopOnly ? await getProspectedShops(userId)
+    : villageContacts ? await getProspectedShops(userId).catch(() => undefined) : undefined;
   return { ...initial, rawLots, electricityOutstandingCents: energy.outstandingCents, ...(prospectedShops ? { prospectedShops: prospectedShops.contacts, ...(prospectedShops.pricing ? { shopPricingVersion: 1 as const } : {}) } : {}) };
 }
 export async function handleKqCommerceAction(userId: string, body: Record<string, unknown>) {

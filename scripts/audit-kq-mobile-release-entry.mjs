@@ -81,7 +81,12 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       const tap=async selector=>{const el=await page.waitForSelector(selector,{visible:true});await el.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));assert.ok(await el.evaluate(node=>{const r=node.getBoundingClientRect();return r.width>=44&&r.height>=44&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),selector+' not reachable');await el.tap();};
       const hud='[data-village-arena-daily]';
       const dailyMenu='dialog[open] [data-arena-daily-destination] [data-placard-nav="competition"]';
-      assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.path.endsWith('/competition-v8')&&c.query==='?action=board').length),0,'Pas de lecture lourde avant entrée Arène');
+      // The private daily-results feature now reads the existing authenticated board once in the calm village. Verify this is bounded, not a new polling loop.
+      const readBoardCount=()=>page.evaluate(()=>window.__calls.filter(c=>c.path.endsWith('/competition-v8')&&c.query==='?action=board').length);
+      await page.waitForFunction(()=>window.__calls.some(c=>c.path.endsWith('/competition-v8')&&c.query==='?action=board'));
+      assert.equal(await readBoardCount(),1,'Une seule lecture du classement dans le village');
+      await new Promise(resolve=>setTimeout(resolve,1700));
+      assert.equal(await readBoardCount(),1,'Aucune relecture périodique du classement au repos');
       assert.equal(await page.$eval(dailyMenu,el=>el.closest('nav').firstElementChild.contains(el)),true);
       await tap(dailyMenu);
       await page.waitForSelector('[data-kq-competition][data-arena-daily-state="open"]',{visible:true});

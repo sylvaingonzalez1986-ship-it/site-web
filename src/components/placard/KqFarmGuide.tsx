@@ -15,6 +15,9 @@ import { warehouseFirstStep } from "@/lib/kq-warehouse-first-step";
 import { coachAction } from "@/lib/kq-tutorial-coaching";
 import { KqTutorialLibrary } from "./KqTutorialLibrary";
 import { KqTutorialHand } from "./KqTutorialHand";
+import { KqPrintedArt } from "./KqPrintedArt";
+import { useKqLanguage } from "./KqLanguage";
+import { FIRST_MINUTE_DESTINATIONS, showFirstMinutes, showPracticeWhileWaiting } from "@/lib/kq-first-minutes";
 import styles from "./KqFarmGuide.module.css";
 import layout from "./KqMobileLayout.module.css";
 
@@ -94,6 +97,8 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
   onNavigate: (destination: FarmGuideDestination & { flowerId?: string }) => void;
   onActiveChange: (active: boolean, started: boolean, completed: boolean, shown: boolean) => void;
 }) {
+  const { lang } = useKqLanguage();
+  const en = lang === "en";
   const accountId = practiceOnly ? `essai:${ownerId ?? "guest"}` : ownerId ?? "guest";
   const [state, setState] = useState(() => readSylvainState(browserStorage, accountId));
   const stateRef = useRef(state);
@@ -119,7 +124,9 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
   const invite = state.mode === "invited" && history !== "checking";
   const hub = destination.view === "hub";
   const historyIssue = history === "error" || history === "partial";
-  const shown = (active || invite || state.mode === "paused") && destination.section !== "loic-dice";
+  const quickStart = showFirstMinutes({state,history,hub,authenticated:!!ownerId,practiceOnly});
+  const practiceWhileWaiting = !practiceOnly && !!ownerId && showPracticeWhileWaiting(state,current?.id,replay);
+  const shown = (active || invite || state.mode === "paused") && destination.section !== "loic-dice" && !(invite && !historyIssue && destination.section === "first-packs");
   const started = state.mode !== "invited";
 
   const apply = useCallback((action: GuideAction) => {
@@ -400,10 +407,32 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     <X size={20} aria-hidden="true" />
   </button>;
 
+  const beginFarm = () => {
+    apply({type:"start"});
+    onNavigate(FIRST_MINUTE_DESTINATIONS.farm);
+  };
+
   return <>
     <div ref={anchor} className={styles.anchor} data-farm-guide-anchor data-sylvain-guide
       data-guide-revision="parcours-5" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
-      {shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined} data-first-action={reviewingPlan ? "quote" : firstAction ? "bed" : undefined}>
+      {shown && quickStart ? <section className={`${styles.guide} ${styles.firstMinutes}`} data-kq-first-minutes data-invitation aria-labelledby={titleId}>
+        <header className={styles.firstMinuteHeader}>
+          <h2 id={titleId}>{en ? "Your first steps" : "Tes premiers gestes"}</h2>
+          <button type="button" data-sylvain-control="book" aria-label={en ? "Loïc’s guide" : "Guide de Loïc"} onClick={() => setBookOpen(true)}><BookOpen size={18} aria-hidden="true" />Guide</button>
+          <button type="button" data-sylvain-control="close" aria-label={en ? "Close guide" : "Fermer le guide"} onClick={() => toggleMode({type:"off"})}>{en ? "Later" : "Plus tard"}</button>
+        </header>
+        <div className={styles.firstMinutePaths} data-kq-palette="choices" role="group" aria-label={en ? "Choose how to start" : "Choisis ton premier geste"}>
+          <button type="button" className={styles.primary} data-sylvain-control="start" data-first-minute="farm" onClick={beginFarm}>
+            <KqPrintedArt kind="warehouse" variant="destination" className={styles.firstMinuteArt} /><span>{en ? "My farm" : "Mon bac"}</span>
+          </button>
+          <button type="button" data-first-minute="arena" onClick={() => onNavigate(FIRST_MINUTE_DESTINATIONS.arena)}>
+            <KqPrintedArt kind="arena" variant="destination" className={styles.firstMinuteArt} /><span>{en ? "Arena trial" : "Essai Arène"}</span>
+          </button>
+          <button type="button" data-first-minute="cards" onClick={() => onNavigate(FIRST_MINUTE_DESTINATIONS.cards)}>
+            <KqPrintedArt kind="buddies-pack" className={styles.firstMinuteArt} sizes="30px" /><span>{en ? "My packs" : "Mes packs"}</span>
+          </button>
+        </div>
+      </section> : shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined} data-first-action={reviewingPlan ? "quote" : firstAction ? "bed" : undefined}>
         <div ref={dialogue} className={styles.dialogue}>
           {invite && <Image src={`/placard/tutorial/sylvain-${portrait(current)}-v1.webp`} alt="" width={76} height={76} unoptimized className={styles.portrait} />}
           <div className={styles.copy}>
@@ -418,7 +447,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
             {active && otherLot && <p>Un autre lot est ouvert. Le lot suivi ne change pas sans ton choix.</p>}
           </div>
         </div>
-        <div className={`${styles.actions} ${layout.actionRow}`}>
+        <div className={`${styles.actions} ${layout.actionRow}`} data-first-minute-next={practiceWhileWaiting || undefined}>
           {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" onClick={() => {
             if (historyIssue) return setBookOpen(true);
             if (!hub) return toggleMode({ type: "start" });
@@ -429,6 +458,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
           {state.mode === "paused" ? <button type="button" className={styles.primary} data-sylvain-control="resume" onClick={() => toggleMode({ type: "resume" })}>Reprendre</button> : null}
           {canLocate ? <button type="button" className={styles.primary} data-sylvain-control="locate" onClick={locate}><MapPin size={16} aria-hidden="true" />{hasTarget ? "Me montrer" : "Y aller"}</button> : null}
           {active && replay ? <button type="button" className={styles.primary} data-sylvain-control="follow" onClick={() => toggleMode({ type: "follow" })}>Suivre ma partie</button> : null}
+          {practiceWhileWaiting && <button type="button" data-first-minute="arena" aria-label={en ? "Play the Arena trial while you wait" : "Essayer l’Arène pendant l’attente"} onClick={() => onNavigate(FIRST_MINUTE_DESTINATIONS.arena)}>{en ? "Arena" : "Arène"}</button>}
           <button type="button" data-sylvain-control="book" aria-label={invite ? "Les parcours" : "Guide de Loïc"} onClick={() => setBookOpen(true)}><BookOpen size={16} aria-hidden="true" /><span>{invite ? "Les parcours" : "Guide de Loïc"}</span></button>
           {active && otherLot && observations.focalLot ? <button type="button" data-loic-change-lot onClick={() => toggleMode({type:"follow-lot", evidence:observations.focalLot!})}>Suivre ce lot</button> : null}
           {active && emptyRoom ? <button type="button" onClick={() => onNavigate({ view:"game", href: state.cycle && getKqLoicCycleHref(state.cycle,"game") })}>Retour au suivi</button> : null}

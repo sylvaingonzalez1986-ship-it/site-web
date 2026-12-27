@@ -67,6 +67,19 @@ describe("frise du lot", () => {
     expect(render(opens)).toContain("à vérifier");
     expect(render(opens)).not.toContain("dés disponibles");
   });
+  it("separate le relevé déjà enregistré de l'action suivante et préserve la récolte", () => {
+    const origin = "2026-03-01T10:00:00.000Z";
+    const cycle = createKqCultureCycle({profile: getKqBuddieCultivationProfile("HH2026-001",2), businessStartedAt: origin, plantedAt: Date.parse(origin)});
+    cycle.events[1].status = "resolved";
+    const resolved = {cultureCycle:cycle, stageIndex:1, phase:"resolved" as const};
+    expect(getKqCultureScene(resolved,Date.parse(origin),false,true)).toMatchObject({open:false,harvestReady:false});
+    expect(getKqCultureScene(resolved,Date.parse(origin),false,false).open).toBe(true); // historical dice behavior
+    expect(getKqCultureScene({...resolved,phase:"rolled"},Date.parse(origin),false,true).open).toBe(true);
+    for (const status of ["resolved","expired"] as const) {
+      cycle.events[4].status=status;
+      expect(getKqCultureScene({...resolved,stageIndex:4},Date.parse(origin),false,true)).toMatchObject({open:false,harvestReady:true});
+    }
+  });
   it("affiche le délai réel et l’heure de Paris sans déverrouiller sur la seule horloge", () => {
     const businessStartedAt = "2026-03-01T10:00:00.000Z";
     const cycle = createKqCultureCycle({

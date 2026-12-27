@@ -1,3 +1,4 @@
+import { getDailyCulture } from "@/lib/kq-daily-tour";
 import { getKqVillageCultureActivity } from "@/lib/kanab-quest-village-activity";
 import { readRequestBody } from "@/lib/body-size-guard";
 import { getKqPlayerWorkErrorMessage } from "@/lib/kanab-quest-player-work-errors";
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   try {
     const snapshot = await getKqPlayerRunsSnapshot(session.customerId, selection);
     const payload = new URL(request.url).searchParams.get("resume") === "1"
-      ? { cultureActivity: getKqVillageCultureActivity(snapshot.activeRuns, snapshot.serverNow) }
+      ? { cultureActivity: getKqVillageCultureActivity(snapshot.activeRuns, snapshot.serverNow), dailyCulture: getDailyCulture(snapshot.activeRuns, snapshot.serverNow), serverNow: snapshot.serverNow }
       : snapshot;
     return NextResponse.json(payload, {
       headers: { "Cache-Control": "private, no-store, max-age=0" },

@@ -32,3 +32,29 @@ export function parseArenaHistory(raw:unknown,liveDay:string):{days:number;last:
   return {days:days.size,last:[...days].sort().at(-1)??null};
 }
 export function arenaDailyLabel(state:ArenaDaily) {return state.kind==="open"?"Partie ouverte":state.kind==="deposited"?"Partie déposée":state.kind==="loading"?"Lecture…":"État indisponible";}
+
+/** One authenticated closed personal entry, as published by board(). A lone
+ * deposit has null rank and points; zero points in a ranked duel is valid. */
+export type ArenaClosedResult = {day:string;rank:number;points:number}|{day:string;rank:null;points:null};
+export type ArenaClosedBoard = {liveDay:string;days:number;latest:ArenaClosedResult|null;latestDay:ArenaClosedResult|null};
+export function parseArenaClosedBoard(raw:unknown,liveDay:string,pulseNow:number):ArenaClosedBoard|null {
+  if(!raw||typeof raw!=="object")return null;
+  const board=raw as {day?:unknown;liveDay?:unknown;now?:unknown;me?:{id?:unknown};history?:unknown};
+  if(board.day!==liveDay||board.liveDay!==liveDay||typeof board.now!=="number"||!Number.isSafeInteger(board.now)||board.now<pulseNow||
+    typeof board.me?.id!=="number"||!Number.isSafeInteger(board.me.id)||board.me.id<=0||!Array.isArray(board.history))return null;
+  try {if(arenaDailyCycle(board.now).day!==liveDay)return null;}catch{return null;}
+  const allowed=new Set<string>();let day=liveDay;
+  for(let i=0;i<7;i++){day=previousArenaDay(day);allowed.add(day);}
+  const rows=new Map<string,ArenaClosedResult>();
+  for(const entry of board.history){
+    if(!entry||typeof entry.day!=="string"||!allowed.has(entry.day)||rows.has(entry.day))return null;
+    if(entry.rank===null&&entry.pts===null)rows.set(entry.day,{day:entry.day,rank:null,points:null});
+    else if(typeof entry.rank==="number"&&Number.isSafeInteger(entry.rank)&&entry.rank>=1&&typeof entry.pts==="number"&&Number.isFinite(entry.pts)&&entry.pts>=0&&entry.pts<=100)rows.set(entry.day,{day:entry.day,rank:entry.rank,points:entry.pts});
+    else return null;
+  }
+  const latest=[...rows.values()].sort((a,b)=>b.day.localeCompare(a.day))[0]??null;
+  return {liveDay,days:rows.size,latest,latestDay:rows.get(previousArenaDay(liveDay))??null};
+}
+export function arenaResultHref(day:string) {
+  return "/kanab-quest/arene-v9/index.html?vue=duels&jour="+encodeURIComponent(day);
+}

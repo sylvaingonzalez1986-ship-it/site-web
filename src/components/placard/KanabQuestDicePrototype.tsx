@@ -21,6 +21,7 @@ import { KqCultureOverview, getKqCultureOverviewCount } from "./KqCultureOvervie
 import { KqCultureZoneWater } from "./KqCultureZoneWater";
 import { KqCultureBuddies, hasKqFreePreparationZone } from "./KqCultureBuddies";
 import { getKqBuddieSelectionContext, KqBuddieCultivationStats } from "./KqBuddieCultivationStats";
+import { farmBilanHistory, hasRecoveredFarmBilan } from "./kq-farm-bilan-history";
 import { KqCultureTimeline, formatKqCultureRealDelay, getKqCultureEventLabel, getKqCultureScene, getKqDiceWaiting, getKqNextConfirmedCultureEvent } from "./KqCultureTimeline";
 import { hasReadKqDiceResult, KQ_DICE_RESULTS_READ_PREFIX, saveReadKqDiceResult } from "./kq-dice-result-read";
 import { formatKqFarmDate, getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
@@ -633,6 +634,7 @@ function KqGameSession({
   const [hydrated, setHydrated] = useState(false);
   const [rolling, setRolling] = useState(false);
   const rollInFlightRef = useRef(false);
+  const farmBilanInFlight = useRef(false);
   const lastRollPress = useRef(-Infinity);
   const rollPresentation = useRef<AbortController | null>(null);
   const savedLocalRoll = useRef<KqGameState | null>(null);
@@ -852,6 +854,7 @@ function KqGameSession({
     rollPresentation.current?.abort();
     rollPresentation.current = null;
     rollInFlightRef.current = false;
+    farmBilanInFlight.current = false;
     setRolling(false);
     setDiceMotionPhase("idle");
     cardSyncGeneration.current += 1;
@@ -915,7 +918,7 @@ function KqGameSession({
     && currentOccurrence !== undefined && openedZoneDice !== currentOccurrence;
   const { decisionAvailable: cycleDecisionAvailable, harvestReady: cycleHarvestReady, dryingReadyTime,
     drying: cycleDrying, open: cycleSceneOpen } = getKqCultureScene(state, cycleNowMs,
-      gateZoneDice || resultRead || deferredEvent !== undefined && deferredEvent === currentOccurrence);
+      gateZoneDice || resultRead || deferredEvent !== undefined && deferredEvent === currentOccurrence, farmObservation);
   const manualDryingChoice = isPlayerMode && !practiceSession && !!remoteRunId && !!state.warehouse
     && !state.campaign && cycleHarvestReady;
   const [dryingOffer, setDryingOffer] = useState<{ runId: string; methods: KqDryingMethod[]; airflow: Partial<Record<KqDryingMethod,KqDryerAirSnapshot>> } | null>(null);
@@ -1726,15 +1729,16 @@ function KqGameSession({
       return result.state;
     } catch (error) {
       if (!lifecycle.current.mounted || context !== cardContext.current) return null;
-      if (action === "roll" || action === "observe") {
+      if (action === "roll" || action === "observe" || action === "resolve" && farmObservation) {
         // A disconnected response can follow a successful transaction. Read the
         // selected run once, without replaying the action or charging its work.
         const snapshot = await getKqRemoteActiveRun(remoteRequest, { runId: remoteRunId }).catch(() => null);
         if (!lifecycle.current.mounted || context !== cardContext.current) return null;
         const stored = snapshot?.activeRun;
-        if (stored?.runId === remoteRunId && stored.state.stageIndex === state.stageIndex && (action === "observe" || stored.state.dice) && stored.state.phase !== "prepare") {
+        if (stored?.runId === remoteRunId && (action === "resolve" ? hasRecoveredFarmBilan(state, stored.state)
+          : stored.state.stageIndex === state.stageIndex && (action === "observe" || stored.state.dice) && stored.state.phase !== "prepare")) {
           setState(stored.state);
-          setRemoteNotice(action === "observe" ? "Vérification retrouvée dans la culture enregistrée." : "Lancer retrouvé dans la culture enregistrée.");
+          setRemoteNotice(action === "resolve" ? "Bilan déjà enregistré · retrouvé sans nouvelle action." : action === "observe" ? "Vérification retrouvée dans la culture enregistrée." : "Lancer retrouvé dans la culture enregistrée.");
           return stored.state;
         }
       }
@@ -3558,7 +3562,7 @@ function KqGameSession({
     });
   };
   const performTurnAction = async () => {
-    if (cardOperation.current || cardRecoveryRef.current || pendingBurnCode || rolling || (remoteAction !== null || careBusy) || diceVisualSyncing) return;
+    if (cardOperation.current || cardRecoveryRef.current || pendingBurnCode || rolling || (remoteAction !== null || careBusy) || diceVisualSyncing || farmBilanInFlight.current) return;
     if (culturePanel !== "play") {
       focusTurnElement("[data-culture-decision]");
       return;
@@ -3580,9 +3584,20 @@ function KqGameSession({
         next?.scrollIntoView({ block: "nearest", behavior: "instant" });
       });
     } else {
-      const nextState = await applyGameAction(primaryAction);
-      if (nextState?.phase === "prepare") focusTurnElement("[data-culture-situation]");
-      else if (nextState?.phase === "resolved" && !isKqCultureDead(nextState)) focusTurnElement(farmObservation && inWarehouseZone && !state.campaign ? "[data-culture-decision]" : "[data-culture-result]");
+      const context = cardContext.current;
+      if (farmObservation) farmBilanInFlight.current = true;
+      try {
+        const nextState = await applyGameAction(primaryAction);
+        if (nextState?.phase === "prepare") focusTurnElement("[data-culture-situation]");
+        else if (nextState?.phase === "resolved" && !isKqCultureDead(nextState)) {
+          if (farmObservation && nextState.stageIndex < 5) requestAnimationFrame(() => {
+            const receipt = gameViewportRef.current?.querySelector<HTMLElement>("[data-farm-last-bilan]");
+            receipt?.focus({ preventScroll: true });
+            receipt?.scrollIntoView({ block: "nearest", behavior: "instant" });
+          });
+          else focusTurnElement("[data-culture-result]");
+        }
+      } finally { if (context === cardContext.current) farmBilanInFlight.current = false; }
     }
   };
   const showTurnOptions = () => {
@@ -3633,7 +3648,7 @@ function KqGameSession({
               window.requestAnimationFrame(() => gameViewportRef.current?.querySelector<HTMLElement>("[data-culture-next-summary], [data-culture-waiting]")?.focus({ preventScroll: true }));
             }}>{farmObservation ? "Revenir plus tard" : "Jouer plus tard"}</button>}
             {culturePanel === "care" || culturePanel === "cards" ? <button type="button" className={styles.turnOptionsLink} data-culture-show-room onClick={showRoom}>Voir la salle</button> : !farmObservation && state.phase !== "resolved" && (!zoneFollowup || cardChoices.playableCount > 0) ? <button type="button" className={styles.turnOptionsLink} data-culture-options-action={cardChoices.playableCount > 0 ? "cards" : "options"} onClick={showTurnOptions}>{cardChoices.playableCount > 0 ? "Cartes" : "Soins"} <KqActionBadge count={cardChoices.playableCount > 0 ? playableActionCount : careActionCount} /></button> : null}
-            <small className={styles.turnActionContext} data-warning={!rolling && state.phase === "rolled" && (turnPreview?.dead || turnPreview?.rescued || preview?.total === 0) || undefined}>{farmObservation ? state.phase === "prepare" ? "Vérifie l’état actuel de la culture." : state.phase === "rolled" ? "Enregistre le relevé pour actualiser le suivi." : state.stageIndex === 4 ? "Consulte la suite de la récolte." : "Le relevé est enregistré. Passe à la suite." : actionContext}</small>
+            <small className={styles.turnActionContext} data-warning={!rolling && state.phase === "rolled" && (turnPreview?.dead || turnPreview?.rescued || preview?.total === 0) || undefined}>{farmObservation ? state.phase === "prepare" ? "Vérifie l’état actuel de la culture." : state.phase === "rolled" ? "Enregistre le relevé pour actualiser le suivi." : state.stageIndex === 4 ? "Consulte la suite de la récolte." : "Le relevé est enregistré." : actionContext}</small>
             <button type="button" className={state.phase === "prepare" ? styles.rollButton : styles.primaryButton}
               data-culture-primary-action data-action={primaryAction}
               disabled={Boolean(cardRecovery) || Boolean(pendingBurnCode) || (remoteAction !== null || careBusy) || rolling || diceVisualSyncing || culturePanel === "play" && state.phase === "prepare" && cultureRollBlocked}
@@ -3647,7 +3662,7 @@ function KqGameSession({
               {state.phase === "prepare" && !farmObservation ? <Dices aria-hidden="true" /> : null}
               {cardRecovery ? "Culture à vérifier" : rolling ? "Les dés roulent…" : diceVisualSyncing ? "Mise à jour des dés…" : (remoteAction !== null || careBusy) ? "Confirmation…"
                 : culturePanel !== "play" ? farmObservation ? "Revenir au suivi" : "Revenir aux dés" : state.phase === "prepare" ? cultureRollBlocked ? cultureWork.quote?.source === "blocked" ? "Culture en attente" : "Heures à vérifier" : farmObservation ? "Vérifier l’étape" : "Lancer les dés" : state.phase === "rolled" ? farmObservation ? "Enregistrer le bilan" : "Valider le résultat"
-                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 && !manualDryingChoice ? (farmObservation ? "Récolter" : "Lancer la récolte") : (farmObservation ? "Continuer le cycle" : "Fermer le résultat") : "Étape suivante"}
+                  : state.stageIndex === KQ_STAGES.length - 1 ? "Révéler la Récolte" : cycleView ? state.stageIndex === 4 && !manualDryingChoice ? (farmObservation ? "Récolter" : "Lancer la récolte") : (farmObservation ? "Voir la suite" : "Fermer le résultat") : "Étape suivante"}
             </button>
   </div>;
 
@@ -3668,7 +3683,7 @@ function KqGameSession({
     : null;
   const simpleZone = zoneBriefMode && !treatment;
   const topFarmReview = inWarehouseZone && farmObservation && cycleSceneOpen && !treatment && !state.campaign;
-  const farmReceipt = farmObservation && state.phase === "resolved" ? <div className={styles.farmFollowupReceipt} data-culture-result tabIndex={-1} role="status">
+  const farmReceipt = farmObservation && state.stageIndex >= 5 && state.phase === "resolved" ? <div className={styles.farmFollowupReceipt} data-culture-result tabIndex={-1} role="status">
     <div className={styles.farmReceiptHeading}><Check size={18} aria-hidden="true" /><strong>Bilan enregistré</strong></div>
     <div className={styles.farmReceiptMetrics}>
       {!healthInBed && lastStageReward?.observation?.measurement.vitality != null && <div><HeartPulse aria-hidden="true" /><KqProgressMeter label="Santé" value={lastStageReward.observation.measurement.vitality} max={100} valueLabel={`${lastStageReward.observation.measurement.vitality}/100`} /></div>}
@@ -3678,6 +3693,24 @@ function KqGameSession({
     {lastStageReward?.observation?.measurement.appliedYieldLossPercent != null && lastStageReward.observation.measurement.appliedYieldLossPercent > 0 && <p>Pertes déjà constatées : {lastStageReward.observation.measurement.appliedYieldLossPercent} %</p>}
     {lastStageReward?.observation?.outcome === null && <p>Données insuffisantes pour qualifier cet état.</p>}
   </div> : null;
+  const savedFarmBilans = farmObservation ? farmBilanHistory(state) : [];
+  const latestFarmBilan = savedFarmBilans.at(-1);
+  const farmBilanSummary = latestFarmBilan && <section className={styles.farmFollowupReceipt} data-farm-last-bilan data-culture-result={state.stageIndex < 5 && !cycleSceneOpen || undefined} tabIndex={-1} aria-label="Dernier bilan de la culture">
+    <div className={styles.farmReceiptHeading}><Check size={18} aria-hidden="true" /><strong>{getKqCultureEventLabel(latestFarmBilan.stage)} · {latestFarmBilan.status === "expired" ? "Étape non observée" : "Bilan enregistré"}</strong></div>
+    {state.phase === "resolved" && state.stageIndex < 5 && currentEvent?.id === latestFarmBilan.eventId && latestFarmBilan.status === "resolved" && <p>Récolte estimée actuelle · <strong>{displayedHarvestGrams.toLocaleString("fr-FR")} g</strong></p>}
+    {!cycleHarvestReady && <p>{latestFarmBilan.status === "expired" ? "La fenêtre est passée. Aucun bilan rétroactif." : "Ce bilan reste consultable, sans autre validation."}</p>}
+    <details className={styles.cultureDisclosure} data-farm-bilan-history><summary>Consulter les bilans passés ({savedFarmBilans.length})</summary>
+      {savedFarmBilans.slice().reverse().map(bilan => <section key={bilan.eventId} data-farm-bilan-event={bilan.eventId}>
+        <h3>{getKqCultureEventLabel(bilan.stage)} · {bilan.status === "expired" ? "Non observé" : "Enregistré"}</h3>
+        {bilan.status === "expired" ? <p>Aucun relevé enregistré pour cette étape.</p> : bilan.observation?.measurement ? <>
+          {bilan.observation.measurement.vitality !== null && <p>Santé lors du bilan : {bilan.observation.measurement.vitality}/100</p>}
+          {bilan.observation.measurement.waterPercent !== null && <p>Réserve d’eau lors du bilan : {bilan.observation.measurement.waterPercent} %</p>}
+          {bilan.observation.measurement.appliedYieldLossPercent !== null && <p>Pertes constatées : {bilan.observation.measurement.appliedYieldLossPercent} %</p>}
+          {bilan.observation.outcome === null && <p>Données insuffisantes pour qualifier cet état.</p>}
+        </> : <p>Aucun détail de relevé conservé pour cette étape.</p>}
+      </section>)}
+    </details>
+  </section>;
   const workOverview = <div className={styles.cultureWorkOverview}>
     {cultureWorkEnabled ? <KqCultureWorkStatus compact farmObservation={farmObservation} quote={cultureWork.quote} error={cultureWork.error} onRefresh={cultureWork.refresh}
       choices={cultureWork.choices} selectedChoice={cultureWork.selectedChoice} onSelectChoice={cultureWork.selectChoice} playerRemainingHours={cultureWork.playerRemainingHours}
@@ -3737,7 +3770,7 @@ function KqGameSession({
         data-culture-decision data-farm-followup data-phase={state.phase} tabIndex={-1}>
         <div className={styles.farmReviewHeading}>
           <div><h2>Bilan de l’étape</h2><small>{currentEvent ? getKqCultureEventLabel(currentEvent.kind) : "Suivi de culture"}</small></div>
-          <span data-state={state.phase}>{state.phase === "resolved" ? <Check aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}{state.phase === "resolved" ? "Cycle à valider" : state.phase === "rolled" ? "À enregistrer" : "À faire"}</span>
+          <span data-state={state.phase}>{state.phase === "resolved" ? <Check aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}{state.phase === "resolved" ? "Bilan enregistré" : state.phase === "rolled" ? "À enregistrer" : "À faire"}</span>
         </div>
         {state.phase === "prepare" && workOverview}
         {turnControls}
@@ -3865,6 +3898,7 @@ function KqGameSession({
         </div>
       </section>}
 
+      {farmBilanSummary}
       {simpleZone ? <details data-zone-culture-details className={styles.cultureDisclosure}>
         <summary>Détails de la culture</summary>
         <KqCultureRunStats xp={cardRecovery ? null : state.xp} projectedQuality={runProjection.projectedQuality} pressure={state.pressure} farmObservation={farmObservation} />

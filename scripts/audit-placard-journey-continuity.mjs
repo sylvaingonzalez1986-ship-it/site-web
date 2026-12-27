@@ -8,6 +8,7 @@ import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
 const releaseEntry = process.argv.includes('--release-entry');
+const dailyTour = process.argv.includes('--daily-tour');
 const checkoutSql = process.argv.includes('--checkout-sql');
 const postharvestChain = process.argv.includes('--postharvest-chain');
 const harvestRestart = process.argv.includes('--harvest-restart');
@@ -30,10 +31,11 @@ const resumeCareOnly = inputOrderOnly || process.argv.includes('--resume-care');
 const loicCleaning = process.argv.includes('--loic-cleaning');
 const loicWelcome = process.argv.includes('--loic-welcome');
 const loicZoneChoice = process.argv.includes('--loic-zone-choice');
-const loic = loicCleaning || loicWelcome || loicZoneChoice || process.argv.includes('--loic');
+const loicFirstMinutes = process.argv.includes('--loic-first-minutes');
+const loic = loicFirstMinutes || loicCleaning || loicWelcome || loicZoneChoice || process.argv.includes('--loic');
 const prizeDelivery = process.argv.includes('--arena-prize-delivery');
-const root = process.cwd(), output = resolve(root, releaseEntry ? 'output/kq-mobile-release' : loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
-const port = Number(process.env.KQ_JOURNEY_PORT ?? (releaseEntry || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart ? 0 : 3426));
+const root = process.cwd(), fixturePublic = resolve(root, process.env.KQ_FIXTURE_PUBLIC ?? 'public'), output = resolve(root, dailyTour ? 'output/kq-daily-tour' : releaseEntry ? 'output/kq-mobile-release' : loic ? 'output/parcours-loic' : prizeDelivery ? 'output/arena-prize-delivery' : 'output/placard-journey-continuity');
+const port = Number(process.env.KQ_JOURNEY_PORT ?? (dailyTour || releaseEntry || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart ? 0 : 3426));
 let origin = `http://127.0.0.1:${port}`;
 const preview = process.argv.includes('--preview');
 const preparationOnly = process.argv.includes('--preparation-only'), storageOnly = process.argv.includes('--storage-only');
@@ -51,7 +53,7 @@ const cultureCarouselVisualOnly = process.argv.includes('--culture-carousel-visu
 const cultureQualityOnly = process.argv.includes('--culture-quality-only');
 const cultureBadgesOnly = process.argv.includes('--culture-badges-only');
 const cultureCarouselOnly = cultureBadgesOnly || cultureQualityOnly || cultureCarouselVisualOnly || process.argv.includes('--culture-carousel-only');
-const reportName = releaseEntry ? 'fixture-report.json' : healthInBedOnly ? 'health-in-bed-report.json' : farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : bedDashboardOnly ? 'bed-dashboard-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayRestOnly ? 'cutaway-water-rest-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
+const reportName = dailyTour ? 'daily-tour-report.json' : releaseEntry ? 'fixture-report.json' : healthInBedOnly ? 'health-in-bed-report.json' : farmObservationOnly ? 'farm-observation-report.json' : diceResultOnly ? 'dice-result-once-report.json' : bedDashboardOnly ? 'bed-dashboard-report.json' : scheduleWaterOnly ? 'schedule-water-report.json' : cutawayRestOnly ? 'cutaway-water-rest-report.json' : cutawayWaterOnly ? 'cutaway-water-report.json' : careFocusOnly ? 'care-focus-target-report.json' : sowingTargetOnly ? 'sowing-target-report.json' : inputOrderOnly ? 'input-order-report.json' : leagueReport ? 'league-report.json' : returningVisit ? 'returning-visit-report.json' : sectionSignsOnly ? 'section-signs-report.json' : zoneHealthOnly ? 'zone-health-report.json' : resumeCareOnly ? 'resume-care-report.json' : trimJourneyOnly ? 'trim-journey-report.json' : cultureRelayOnly ? 'culture-relay-report.json' : cultureBadgesOnly ? 'culture-badges-report.json' : cultureQualityOnly ? 'culture-quality-report.json' : cultureCarouselVisualOnly ? 'culture-carousel-visual-report.json' : cultureCarouselOnly ? 'culture-carousel-report.json' : cultureWorkOnly ? 'culture-work-report.json' : sharedTrimOnly ? 'shared-trim-report.json' : financialSupportOnly ? 'financial-support-report.json' : workPlanOnly ? 'work-plan-report.json' : staffGuideOnly ? 'staff-guide-report.json' : workshopOnly ? 'workshop-report.json' : guideCompletionOnly ? 'guide-completion-report.json' : guideNavigationOnly ? 'guide-navigation-report.json' : guideOnly ? 'guide-report.json' : preparationOnly ? 'preparation-report.json' : storageOnly ? 'storage-report.json' : 'report.json';
 const targetId = 'c0a00002-0000-4000-8000-000000000002', decoyId = 'c0a00001-0000-4000-8000-000000000001';
 const planEmployeeId = 'c0a00003-0000-4000-8000-000000000003';
 const supportCheckoutUrls = {
@@ -63,7 +65,7 @@ const entry = `
 import React from'react';import{createRoot}from'react-dom/client';import'/src/app/globals.css';
 import{PlacardPlayerShell}from'/src/components/placard/PlacardPlayerShell';
 import{KqLanguageScope}from'/src/components/placard/KqLanguage';
-${cycleAlertFocusOnly ? "import '/src/components/placard/KanabQuestDicePrototype';" : ''}
+${farmObservationOnly ? "import '/src/components/placard/KanabQuestDicePrototype';" : ''}
 import{SupportPaymentReturn}from'/src/components/placard/SupportPaymentReturn';
 import{KqFinancialSupport}from'/src/components/placard/KqFinancialSupport';
 import{AdminSupportPanel}from'/src/components/admin/AdminSupportPanel';
@@ -82,10 +84,12 @@ import{getKqBuddieCultivationProfile}from'/src/lib/kanab-quest-buddie-cultivatio
 import{createKqIncidentState,seedKqIncident}from'/src/lib/kanab-quest-incidents';
 import{publicKqIncidentRun}from'/src/lib/kanab-quest-incident-run';
 import{getKqVillageCultureActivity}from'/src/lib/kanab-quest-village-activity';
+import{getDailyCulture}from'/src/lib/kq-daily-tour';
 import{getKqWarehouseRunSnapshot}from'/src/lib/kanab-quest-warehouse';
 import{assessFarmStage}from'/src/lib/kq-farm-stage-assessment';
+${dailyTour ? "import {makeRankFixture} from '/src/lib/kq-rank-test-fixture';" : ''}
 window.__guideIds={steps:FARM_GUIDE_STEPS.map(step=>step.id),chapters:FARM_GUIDE_CHAPTERS.map(chapter=>chapter.id)};
-const scenario=new URLSearchParams(location.search).get('scenario')||'preparation';
+const scenario=new URLSearchParams(location.search).get('scenario')||(${dailyTour}?'resume-care-return':'preparation');
 window.__supportState=scenario==='financial-support-return-legacy'?'creating':scenario==='financial-support-return-wrong'?'paid':'ready';
 window.__supportCheckoutState='ready';window.__supportPending=[];window.__holdSupportCheckout=false;window.__supportStatusFailure=false;
 const supportCheckoutUrls=${JSON.stringify(supportCheckoutUrls)};
@@ -122,8 +126,8 @@ const reserveDeliveryAt='2030-01-02T13:00:00Z';
 const reserveRows=()=>reserveOrderKey?[{productCode:'CARE-ORGANIC-FEED',quantity:reserveOrderArrived?1:0,...(reserveOrderArrived?{}:{deliveryAt:reserveDeliveryAt})}]:[];
 
 const workshopScenario=scenario==='workshop',staffGuideScenario=scenario==='staff-guide',staffPlanScenario=scenario==='staff-plan',storageScenario=${trimJourneyOnly}||scenario.startsWith('storage')||workshopScenario||staffPlanScenario;
-if(!${financialSupportOnly}&&!new URLSearchParams(location.search).has('view'))history.replaceState(null,'','?scenario='+scenario+'&view='+(${releaseEntry}?'hub':storageScenario?'harvests':'game&campaign=1'));
-let production=createKqReleveProduction();const act=action=>production=applyKqReleveProductionAction(production,action);
+if(!${financialSupportOnly}&&!new URLSearchParams(location.search).has('view'))history.replaceState(null,'','?scenario='+scenario+'&view='+(${dailyTour || releaseEntry}?'hub':storageScenario?'harvests':'game&campaign=1'));
+let production=createKqReleveProduction();if(${dailyTour})production.clock=Date.parse('2026-12-26T14:00:00Z');const act=action=>production=applyKqReleveProductionAction(production,action);
 if(${healthInBedOnly}){
  const inputs={"CARE-COMPOST-TEA":20,"CARE-TERRALBA-FRASS-N":10,"CARE-TERRALBA-EPSOM":10,"CARE-TERRALBA-K51":10};
  production.careAreaInventory={...production.careAreaInventory,...inputs};
@@ -297,7 +301,7 @@ if(${trimJourneyOnly}){
 const storageSnapshot=()=>({...baseStorage,...((scenario.startsWith('resume-care-return')||${cycleAlertFocusOnly})?{serverNow:new Date(production.clock).toISOString()}:{}),...(${trimJourneyOnly}?{serverNow:staffRaw.serverNow}:{}),lots:storageScenario?lots.map(lot=>${trimJourneyOnly}?{...lot,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}:lot):[]});
 const journeyFlowers=()=>lots.map(lot=>({id:lot.flowerId,runId:lot.flowerId,varietyCode:'HH2026-001',varietyName:lot.varietyName,quality:12,traits:[],combos:[],stats:{appearance:65,aroma:70,vigor:62,mastery:66,regularity:68,cannabinoids:71},rulesVersion:2,status:lot.flowerStatus,createdAt:lot.projection.harvestedAt,queuedAt:lot.flowerStatus==='queued'?staffNow:null,lockedAt:lot.flowerStatus==='locked'?staffNow:null,burnedAt:null,storage:lot.projection,trim:trimEvidence(lot.flowerId,lot.projection.harvestedAt)}));
 let storageMode='known',collectionMode='known',heritageMode='known',staffMode='known',storageDelay=0,allowPlay=false,actionMode='known',careMode=new URLSearchParams(location.search).get('careMode')??'known',careMutationMode='known';
-const deferred=[];window.__calls=[];window.__unexpected=[];window.__arenaPulseMode='open';
+const deferred=[];window.__calls=[];window.__unexpected=[];window.__arenaPulseMode='open';window.__arenaNow=Date.parse('2026-12-26T14:00:00Z');window.__arenaBoardMode='normal';if(${dailyTour}&&new URLSearchParams(location.search).get('dailyEmpty')==='1'){window.__dailyNoCulture=true;window.__arenaPulseMode='deposited';window.__arenaBoardMode='none';}
 const cultureWorkSteps=new Set();
 const cultureWorkReceipts=new Map();
 const pendingWorkQuotes=[];let nextWorkQuoteMode='known';
@@ -335,28 +339,42 @@ const request=async(input,init={})=>{
  const response=(payload,status=200)=>guardedRead&&objectiveOwner==='journey-local-fixture'
    ?Response.json(payload,{status,headers:{'X-Kq-Objective-Owner':objectiveOwner}}):baseResponse(payload,status);
  if(guardedRead&&objectiveOwner&&objectiveOwner!=='journey-local-fixture')return response({error:'Compte changé'},409);
-
- window.__calls.push({path,method,body,...(${releaseEntry || cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
- if(${releaseEntry}&&url.origin!==location.origin){window.__unexpected.push({path,method,status:403});return response({error:'Cible externe interdite dans la recette.'},403);}
+ window.__calls.push({path,method,body,...(${dailyTour || releaseEntry || cultureBadgesOnly || cultureRelayOnly}?{query:url.search}:{})});
+ if(${dailyTour || releaseEntry}&&url.origin!==location.origin){window.__unexpected.push({path,method,status:403});return response({error:'Cible externe interdite dans la recette.'},403);}
  if(method==='GET'&&path==='/api/arena/placard/competition-v8'){
   const owner=new Headers(init.headers).get('X-Kq-Objective-Owner');
   const headers={'X-Kq-Objective-Owner':'journey-local-fixture'};
   if(owner!=='journey-local-fixture')return Response.json({error:'Compte changé'},{status:409,headers});
   if(url.searchParams.get('action')==='pulse'){
    if(window.__arenaPulseMode==='unavailable')return response({error:'État indisponible'},503);
-   return Response.json({day:'2026-12-26',now:Date.parse('2026-12-26T14:00:00Z'),total:window.__arenaPulseMode==='deposited'?3:null},{headers});
+   return Response.json({day:window.__arenaNow>=Date.parse('2026-12-26T20:00:00Z')?'2026-12-27':'2026-12-26',now:window.__arenaNow,total:window.__arenaPulseMode==='deposited'?3:null},{headers});
   }
-  if(url.searchParams.get('action')==='board')return Response.json({day:'2026-12-26',liveDay:'2026-12-26',me:{id:5},history:window.__arenaPulseMode==='deposited'?[{day:'2026-12-25'},{day:'2026-12-23'}]:[]},{headers});
+  if(url.searchParams.get('action')==='board'){
+   const day=window.__arenaNow>=Date.parse('2026-12-26T20:00:00Z')?'2026-12-27':'2026-12-26';
+   const mode=window.__arenaBoardMode;
+   if(mode==='unavailable')return response({error:'Résultats momentanément indisponibles'},503);
+   const history=mode==='late'?[{day:'2026-12-26',rank:2,pts:64.5}]:mode==='alone'?[{day:'2026-12-26',rank:null,pts:null}]:mode==='malformed'?[{day:'2026-12-26',rank:2,pts:null}]:mode==='none'?[]:window.__arenaPulseMode==='deposited'?[{day:'2026-12-25',rank:1,pts:100},{day:'2026-12-23',rank:3,pts:30}]:[];
+   return Response.json({day:mode==='stale'?'2026-12-26':day,liveDay:day,now:window.__arenaNow,me:{id:5},history},{headers:mode==='wrong-owner'?{'X-Kq-Objective-Owner':'wrong-owner'}:headers});
+  }
  }
- if(${releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce'){
+ if(${dailyTour || releaseEntry}&&method==='GET'&&path==='/api/arena/placard/commerce'){
   const initial=getKqOperationsCommerce(createKqOperationsLesson('market'));
-  if(window.__worldStep==='zero')return response({...initial,revision:initial.revision+1,clients:0,prospectedShops:[]});
-  if(window.__worldStep==='wrong-owner')return Response.json({...initial,revision:initial.revision+9,clients:999,prospectedShops:[]},{headers:{'X-Kq-Objective-Owner':'other-account'}});
-  if(window.__worldStep==='unavailable')return response({error:'Lecture indisponible'},503);
-  if(window.__worldStep==='more')return response({...initial,revision:initial.revision+3,clients:initial.clients+4,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'},{id:'world-shop-fixture-2',name:'Boutique témoin 2',city:'Saint-Malo'},{id:'world-shop-fixture-3',name:'Boutique témoin 3',city:'Brest'}]});
-  if(window.__worldStep==='changed')return response({...initial,revision:initial.revision+2,clients:initial.clients+2,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'}]});
+  if(url.searchParams.get('shop')==='1'&&url.searchParams.get('village')!=='1'){const {prospectedShops,shopPricingVersion,...light}=initial;return response(light);}
+  if(window.__worldStep==='contact-only')return response({...initial,revision:initial.revision+2,clients:0,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'}]});
+  if(${dailyTour}&&window.__worldStep==='zero')return response({...initial,revision:initial.revision+1,clients:0,prospectedShops:[]});
+  if(${dailyTour}&&window.__worldStep==='wrong-owner')return Response.json({...initial,revision:initial.revision+9,clients:999,prospectedShops:[]},{headers:{'X-Kq-Objective-Owner':'other-account'}});
+  if(${dailyTour}&&window.__worldStep==='unavailable')return response({error:'Lecture indisponible'},503);
+  if(${dailyTour}&&window.__worldStep==='more')return response({...initial,revision:initial.revision+3,clients:initial.clients+4,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'},{id:'world-shop-fixture-2',name:'Boutique témoin 2',city:'Saint-Malo'},{id:'world-shop-fixture-3',name:'Boutique témoin 3',city:'Brest'}]});
+  if(${dailyTour}&&window.__worldStep==='changed')return response({...initial,revision:initial.revision+2,clients:initial.clients+2,prospectedShops:[{id:'world-shop-fixture',name:'Boutique témoin',city:'Rennes'}]});
   return response({...initial,prospectedShops:initial.prospectedShops??[]});
  }
+ if(${dailyTour}&&method==='GET'&&path==='/api/arena/rewards'){
+  const mode=window.__rankMode==='surprise'?'surprise':'normal';
+  const pool=makeRankFixture(mode==='surprise'?11:7,mode,120.5);
+  return response({...pool,status:window.__rankMode==='active'?'active':'frozen',endsAt:'2026-12-25T20:00:00Z'});
+ }
+ if(${dailyTour}&&method==='GET'&&path==='/api/arena/placard/objectives-arena')return response({error:'Historique Arène hors périmètre de la recette locale.'},503);
+ if(${dailyTour || releaseEntry}&&method==='GET'&&path==='/api/arena/chanvrier/progress')return response({error:'Palmarès non fourni dans la recette locale.'},503);
  if(method==='GET'&&path==='/api/arena/tutorial')return response({userId:'journey-local-fixture',chanvrier:null});
  if(${financialSupportOnly}&&method==='GET'&&path==='/api/arena/placard/equipment')return response({activeRun:true,cashCents:125000,readyLotCount:3,availableFlowerCount:2,curingFlowerCount:1,ownedCodes:[]});
  if(path==='/api/support'){
@@ -496,6 +514,12 @@ const request=async(input,init={})=>{
   if(storageMode==='malformed')return response({serverNow:baseStorage.serverNow,lots:null});
   const snapshot=storageSnapshot();return response(storageMode==='missing'?{...snapshot,lots:snapshot.lots.filter(lot=>lot.flowerId!==targetId)}:snapshot);
  }
+ if(${dailyTour}&&method==='GET'&&path.endsWith('/runs')&&url.searchParams.has('resume')){
+  const at=new Date(production.clock).toISOString(), result=projectSoloSession(await (await transport(input,init)).json());
+  const dailyCulture=window.__dailyMissing?null:window.__dailyNoCulture?[]:getDailyCulture(result.activeRuns,at)?.map(row=>({...row,eventId:window.__dailyEvent??row.eventId}));
+  return response({cultureActivity:getKqVillageCultureActivity(result.activeRuns,at),dailyCulture,serverNow:at});
+ }
+ if(${dailyTour}&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:!window.__dailyNoCulture,readyLotCount:window.__dailyNoCulture?0:1,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0});
  if((bedCareLinkScenario||scenario.startsWith('resume-care-return'))&&method==='GET'&&path.endsWith('/runs')&&url.searchParams.has('resume')){
   const result=projectSoloSession(await (await transport(input,init)).json());
   return response({cultureActivity:getKqVillageCultureActivity(result.activeRuns,new Date(production.clock).toISOString())});
@@ -593,6 +617,7 @@ const request=async(input,init={})=>{
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),
    quoteKey:'local-harvest-restart',entranceAirlock:false,items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
+ if(${dailyTour}&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations')return response({error:'Préparations non fournies dans la recette locale.'},503);
  if((${cultureCarouselOnly}||${trimJourneyOnly}||${zoneHealthOnly || inputOrderOnly || careFocusOnly || sowingTargetOnly || cutawayWaterOnly || diceResultOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
   const never={completedAt:null,expiresAt:null,pending:null};
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
@@ -678,13 +703,13 @@ else if(location.pathname==='/soutenir')fixtureRoot.render(<main style={{maxWidt
 else renderFixture('journey-local-fixture');
 `;
 const modules = {
-  ...(releaseEntry ? { 'arena-release-entry': `import React from 'react';import{createRoot}from'react-dom/client';
+  ...((dailyTour || releaseEntry || loicFirstMinutes) ? { 'arena-release-entry': `import React from 'react';import{createRoot}from'react-dom/client';
     import'/src/app/globals.css';import'/src/components/placard/kq-estran.css';
     import{ContestArenaHub}from'/src/components/contest/ContestArenaHub';
     createRoot(document.getElementById('root')).render(<ContestArenaHub activitiesLocked={false} notebookOpen={true} gameOpen={true} publicBeta={true}/>);` } : {}),
   entry: loic || prizeDelivery ? await readFile(resolve(root, prizeDelivery ? 'scripts/fixtures/arena-prize-delivery.jsx' : 'scripts/fixtures/loic-journey.jsx'), 'utf8') : entry,
   ...(financialSupportOnly ? { 'support-audit-scene': 'export { _roots as fiberRoots } from "@react-three/fiber"; export { Vector3 } from "three";' } : {}),
-  'warehouse-assets': `export default ${await readFile(resolve(root, 'public/placard/warehouse-v2/manifest.json'), 'utf8')};`,
+  'warehouse-assets': `export default ${await readFile(resolve(fixturePublic, 'placard/warehouse-v2/manifest.json'), 'utf8')};`,
   'next/image': `import React from'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={typeof src==='string'?src:src.src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>}`,
   'next/link': `import React from'react';export const useLinkStatus=()=>({pending:false});export default function Link({prefetch,scroll,replace,onNavigate,...props}){return <a {...props} onClick={event=>{props.onClick?.(event);if(${trimJourneyOnly}&&!event.defaultPrevented&&event.button===0&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey){const url=new URL(props.href,location.href);if(url.origin===location.origin){event.preventDefault();history.pushState({},'',url.pathname+url.search+url.hash);window.dispatchEvent(new Event('kq:placard-location'))}}}}/>}`,
   'next/navigation': `export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);export const useRouter=()=>({push:()=>{},replace:()=>{},refresh:()=>{}});`,
@@ -693,15 +718,15 @@ const modules = {
   '@/context/CartContext': `export const useCart=()=>({user:{id:'00000000-0000-4000-8000-000000000099'},isAuthenticated:true,authLoading:false,refreshSession:async()=>{}});`,
 };
 const fonts = `@font-face{font-family:Display;src:url('/src/app/fonts/BarlowCondensed-Latin-Black.woff2');font-weight:900}@font-face{font-family:Body;src:url('/src/app/fonts/SpaceGrotesk-Latin-Variable.woff2');font-weight:300 700}:root{--font-display:Display;--font-body:Body;--font-sans:Body}body{margin:0;background:#fff1d6}.fixture-tools{padding:12px 18px;font:12px Body;background:#182b24;color:#fff1d6}.fixture-tools p{margin:5px 0}.fixture-tools select{max-width:100%;margin-left:8px;color:#182b24}`;
-const server = await createServer({ root, configFile: false, envDir: false, cacheDir: resolve(output, 'vite-cache', loicZoneChoice ? 'loic-zone-choice' : reportName), publicDir: resolve(root, 'public'),
-  define: { "process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW": loic ? "undefined" : JSON.stringify("0") },
-  optimizeDeps: { ...(releaseEntry || storageOnly || loic || postharvestChain || checkoutSql ? { noDiscovery: true } : {}), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react',
+const server = await createServer({ root, configFile: false, envDir: false, cacheDir: resolve(output, 'vite-cache', loicZoneChoice ? 'loic-zone-choice' : reportName), publicDir: fixturePublic,
+  define: { "process.env.KQ_FIRST_MINUTES_FIXTURE": JSON.stringify(loicFirstMinutes), "process.env.NEXT_PUBLIC_KQ_ROOM_EQUIPMENT_PREVIEW": loic ? "undefined" : JSON.stringify("0") },
+  optimizeDeps: { ...(dailyTour || releaseEntry || storageOnly || loic || postharvestChain || checkoutSql ? { noDiscovery: true } : {}), include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'lucide-react', '@vercel/analytics/react',
     'cannon-es', 'three', '@react-three/fiber', 'three/addons/utils/BufferGeometryUtils.js', 'three/addons/geometries/RoundedBoxGeometry.js', 'three/addons/controls/OrbitControls.js',
     ...(loicWelcome ? ['gsap'] : [])] },
   resolve: { alias: { '@': resolve(root, 'src') }, dedupe: ['react', 'react-dom'] }, css: { postcss: { plugins: [tailwindcss({ base: root })] } },
   plugins: [{ name: 'journey-continuity-audit', enforce: 'pre', resolveId(id) { if (/\/CookieConsentProvider(?:\.tsx)?$/.test(id.replaceAll('\\', '/'))) return '\0@/components/cookies/CookieConsentProvider'; if (/\/src\/context\/CartContext(?:\.tsx)?$/.test(id.replaceAll('\\', '/'))) return '\0@/context/CartContext'; if (id.endsWith('/public/placard/warehouse-v2/manifest.json')) return '\0warehouse-assets'; if (id in modules) return '\0' + id; },
     async load(id) { if (id.startsWith('\0') && modules[id.slice(1)]) return (await transformWithOxc(modules[id.slice(1)], id + '.tsx', { lang: 'tsx', jsx: { runtime: 'automatic' } })).code; },
-    configureServer(vite) { vite.middlewares.use((req, res, next) => { if (req.url?.startsWith('/api/')) { res.statusCode = 403; res.end('Real API disabled'); return; } if (!['/', '/arene', '/arene/lots', '/arene/placard', '/soutenir', '/soutenir/retour'].includes(req.url?.split('?')[0])) return next(); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Démo locale du Quartier</title><style>${fonts}</style><div id="root"></div><script type="module" src="/@id/__x00__${releaseEntry && req.url?.split('?')[0] === '/arene' ? 'arena-release-entry' : 'entry'}"></script></html>`); }); },
+    configureServer(vite) { vite.middlewares.use((req, res, next) => { if (req.url?.startsWith('/api/')) { res.statusCode = 403; res.end('Real API disabled'); return; } if (!['/', '/arene', '/arene/lots', '/arene/placard', '/soutenir', '/soutenir/retour'].includes(req.url?.split('?')[0])) return next(); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.end(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Démo locale du Quartier</title><style>${fonts}</style><div id="root"></div><script type="module" src="/@id/__x00__${(dailyTour || releaseEntry || loicFirstMinutes) && req.url?.split('?')[0] === '/arene' ? 'arena-release-entry' : 'entry'}"></script></html>`); }); },
   }], server: { host: '127.0.0.1', port, strictPort: true, hmr: false, watch: null },
 });
 const results = [], errors = [], forbiddenRequests = [];
@@ -716,16 +741,18 @@ function mockSupportRedirect(provider, contributionId) {
 let browser, page;
 await mkdir(output, { recursive: true }); await server.listen();
 origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
+if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery || returningVisit || leagueReport || harvestRestart) && !preview) {
   try {
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
-    if (releaseEntry) await (await import('./audit-kq-mobile-release-entry.mjs')).auditMobileReleaseEntry({ origin, output, browser, root });
+    if (dailyTour) await (await import('./audit-kq-daily-tour.mjs')).auditDailyTour({ origin, output, browser, root });
+    else if (releaseEntry) await (await import('./audit-kq-mobile-release-entry.mjs')).auditMobileReleaseEntry({ origin, output, browser, root });
     else if (checkoutSql) await (await import('./audit-placard-checkout-sql.mjs')).auditCheckoutSql({ origin, output, browser });
     else if (postharvestChain) await (await import('./audit-placard-postharvest-chain.mjs')).auditPostharvestChain({ origin, output, browser, targetId, decoyId });
     else if (harvestRestart) await (await import('./audit-harvest-restart.mjs')).auditHarvestRestart({ origin, output, browser });
     else if (leagueReport) await (await import('./audit-league-report.mjs')).auditLeagueReport({ origin, output, browser });
     else if (returningVisit) await (await import('./audit-returning-visit.mjs')).auditReturningVisit({ origin, output, browser, targetId, decoyId });
     else if (prizeDelivery) await (await import('./audit-arena-prize-delivery.mjs')).auditArenaPrizeDelivery({ origin, output, browser });
+    else if (loicFirstMinutes) await (await import('./audit-kq-first-minutes.mjs')).auditFirstMinutes({ origin, output, browser, root });
     else if (loicCleaning) await (await import('./audit-loic-cleaning.mjs')).auditLoicCleaning({ origin, output, browser });
     else if (loicZoneChoice) await (await import('./audit-loic-journey.mjs')).auditLoicZoneChoice({ origin, output, browser });
     else await (await import('./audit-loic-journey.mjs')).auditLoicJourney({ origin, output, browser, welcomeOnly: loicWelcome });
@@ -1455,7 +1482,7 @@ if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery ||
     const runId='61000000-0000-4000-8000-000000000001';
     const action='dialog[data-warehouse-unified-zone][open] [data-culture-primary-action]';
     for (const width of (process.env.KQ_CYCLE_FOCUS_WIDTHS?.split(',').map(Number) ?? [390,844])) {
-      for(const [variant,label] of [['first','Vérifier l’étape'],['pending','Enregistrer le bilan'],['result','Continuer le cycle']]) {
+      for(const [variant,label] of [['first','Vérifier l’étape'],['pending','Enregistrer le bilan'],['result',null]]) {
         await page.setViewport({width,height:width===844?390:844,isMobile:true,hasTouch:true,isLandscape:width===844});
         // Each format replays the same synthetic run ID. Its local read receipt
         // from the previous result must not suppress the next format's fixture.
@@ -1464,6 +1491,18 @@ if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery ||
         });
         await page.goto(origin+'/arene/placard?scenario=resume-care-dice&view=workshop&diceCase='+variant,{waitUntil:'domcontentloaded'});
         const alert='[data-warehouse-cycle-queue="culture-1"]';
+        if(variant==='result') {
+          await page.waitForSelector('[data-plan-access-list]',{visible:true,timeout:120000});
+          assert.equal(await page.$(alert),null,'No mandatory alert for a settled receipt');
+          await page.goto(origin+'/arene/placard?scenario=resume-care-dice&view=game&zone=culture-1&run='+runId+'&diceCase=result',{waitUntil:'domcontentloaded'});
+          const receipt='dialog[data-warehouse-unified-zone][open] [data-farm-last-bilan]';
+          await page.waitForSelector(receipt,{visible:true,timeout:120000});
+          assert.equal(await page.$(action),null);
+          assert.equal((await mutations()).length,0);
+          await screenshot('cycle-focus-result-'+width);
+          results.push({width,variant,receiptOnly:true,noWrites:true});
+          continue;
+        }
         await page.waitForSelector(alert,{visible:true,timeout:120000});
         await keyClick(alert);
         await page.waitForFunction(()=>new URL(location.href).searchParams.get('focus')==='cycle');
@@ -1472,14 +1511,6 @@ if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery ||
         assert.equal(await page.$eval(action,n=>n.textContent.trim()),label);
         assert.equal((await mutations()).length,0,'Opening the alert must never settle or advance the game');
         await layout();await screenshot('cycle-focus-'+variant+'-'+width);
-        if(variant==='result') {
-          const before=(await fixture()).production.game;
-          await page.click(action);
-          await page.waitForSelector(action,{hidden:true});
-          assert.deepEqual((await fixture()).production.game,before);
-          assert.equal((await mutations()).length,0);
-          assert.ok(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('kq:dice-result-read:v1:'))));
-        }
         results.push({width,variant,visibleAction:true,noWrites:true});
       }
     }
@@ -1548,7 +1579,30 @@ if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery ||
           }
           assert.equal((await mutations()).length,0);
         }
-        if(variant==='result'){
+        if(variant==='result' && farmObservationOnly){
+          const receipt=zone+' [data-farm-last-bilan]';
+          await page.waitForSelector(receipt,{visible:true});
+          assert.equal(await page.$(scene),null,'No second validation for a settled farm milestone');
+          assert.equal(await page.$(action),null);
+          const before=(await fixture()).production.game;
+          assert.match(await page.$eval(receipt,n=>n.innerText),/Bilan enregistré/);
+          await press(receipt+' [data-farm-bilan-history] > summary');
+          assert.match(await page.$eval(receipt,n=>n.innerText),/Santé lors du bilan : 100\/100/);
+          assert.match(await page.$eval(receipt,n=>n.innerText),/Réserve d’eau lors du bilan : 67 %/);
+          await page.reload({waitUntil:'domcontentloaded'});
+          await page.waitForSelector(receipt,{visible:true});
+          assert.equal(await page.$(scene),null);
+          assert.deepEqual((await fixture()).production.game,before);
+          assert.equal((await mutations()).length,0,'History is read only, including after reload');
+          assert.equal((await page.evaluate(prefix=>Object.keys(localStorage).filter(key=>key.startsWith(prefix)),readKey)).length,0,'No read-marker required');
+          await page.goto(`${origin}/arene/placard?scenario=resume-care-dice&view=workshop`,{waitUntil:'domcontentloaded'});
+          await page.waitForSelector('[data-plan-access-list]',{visible:true});
+          await page.goto(url('result'),{waitUntil:'domcontentloaded'});
+          await page.waitForSelector(receipt,{visible:true});
+          await layout();
+          if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`bilan-lecture-${width}.png`)});
+        }
+        if(variant==='result' && !farmObservationOnly){
           await page.waitForSelector(scene+'[data-phase=resolved]',{visible:true});
           assert.equal(await page.$eval(action,node=>node.textContent.trim()),'Continuer le cycle');
           assert.equal(await page.$$eval(action,nodes=>nodes.filter(n=>n.getClientRects().length).length),1);
@@ -1583,7 +1637,7 @@ if ((releaseEntry || checkoutSql || postharvestChain || loic || prizeDelivery ||
           if(process.env.KQ_SKIP_JOURNEY_CAPTURES!=='1')await page.screenshot({path:resolve(output,`lancer-replie-${width}.png`)});
         }
       }
-      results.push({width,touch,firstRequiresOpening:true,unvalidatedStillVisible:true,unreadSurvivesReload:true,closedStaysClosed:true,nextTurnAvailable:true,simulationAlertsPreserved:farmObservationOnly||undefined,legacyScenariosHidden:farmObservationOnly||undefined,mutations:0});
+      results.push({width,touch,firstRequiresOpening:true,unvalidatedStillVisible:true,unreadSurvivesReload:true,closedStaysClosed:true,settledFarmReceiptReadOnly:farmObservationOnly||undefined,nextTurnAvailable:true,simulationAlertsPreserved:farmObservationOnly||undefined,legacyScenariosHidden:farmObservationOnly||undefined,mutations:0});
     }
   } else if (zoneHealthOnly) {
     const runId='61000000-0000-4000-8000-000000000001';

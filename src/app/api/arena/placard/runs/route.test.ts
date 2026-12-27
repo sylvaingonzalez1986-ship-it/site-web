@@ -74,7 +74,7 @@ describe("POST /api/arena/placard/runs", () => {
     });
     const response = await GET(new Request("http://localhost/api/arena/placard/runs?resume=1&userId=foreign"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ cultureActivity: { kind: "inspect", runId } });
+    expect(await response.json()).toEqual({ cultureActivity: { kind: "inspect", runId }, dailyCulture: [], serverNow: "2026-12-04T10:00:00Z" });
     expect(getKqPlayerRunsSnapshot).toHaveBeenCalledWith(customerId, {});
   });
 

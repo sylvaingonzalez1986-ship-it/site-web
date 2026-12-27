@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { KqLoicTable } from "./KqLoicTable";
 import { KqChapterHeading } from "./KqChapterHeading";
 import Image from "next/image";
-import { type ArenaDaily, arenaDailyLabel } from "@/lib/kq-arena-daily";
+import { type ArenaDaily, type ArenaClosedResult, arenaDailyLabel, arenaResultHref } from "@/lib/kq-arena-daily";
 import { useKqLanguage } from "./KqLanguage";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
@@ -41,10 +41,11 @@ function OpenChampionshipBoard({ shortcut, onBack }: { shortcut: boolean; onBack
 
 // Les résultats historiques de l'ancienne Table restent enregistrés côté serveur.
 // Aucun écran ni appel à l'ancienne API depuis l'Arène actuelle.
-export function KqCompetition({ onReturn, initialTab = "play", initialTutorial = false, tutorialOwnerId, daily = {kind:"unavailable"}, previousResult, weekDays, onRetryDaily }: {
+export function KqCompetition({ onReturn, initialTab = "play", initialTutorial = false, tutorialOwnerId, daily = {kind:"unavailable"}, previousResult, closedResult, weekDays, onRetryDaily }: {
   onReturn?: () => void;
   daily?: ArenaDaily;
   previousResult?: string | null;
+  closedResult?: ArenaClosedResult | null;
   weekDays?: number | null;
   onRetryDaily?: () => void;
   initialTab?: "play" | "duels";
@@ -108,7 +109,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
           {daily.kind === "unavailable" && onRetryDaily && <button type="button" data-arena-daily-retry onClick={onRetryDaily}>{t("Réessayer")}</button>}
         </div>
         <div className={styles.weekSummary} data-arena-week><div><strong>{t("Ta semaine")}</strong>{weekDays!=null?<><div className={styles.weekBar} role="progressbar" aria-label={t("Journées déposées sur les 7 dernières journées closes")} aria-valuenow={weekDays} aria-valuemax={7} aria-valuemin={0}>{Array.from({length:7},(_,i)=><span key={i} data-filled={i<weekDays||undefined}/>)}</div><small>{weekDays} / 7 · {t("Journées déposées sur les 7 dernières journées closes")}</small></>:<small>{t("Progression à vérifier")}</small>}</div><button type="button" onClick={()=>leaveFor(championship+"?vue=semaine")}>{t("Voir ma semaine")}</button></div>
-        {previousDate && <div className={styles.previousResult} data-arena-result="available"><strong>{t("Résultats disponibles")} · {previousDate}</strong><button type="button" onClick={()=>leaveFor(championship+"?vue=duels&jour="+encodeURIComponent(previousResult!))}>{t("Voir mes résultats")}</button></div>}
+        {previousDate && <div className={styles.previousResult} data-arena-result="available"><div><strong>{closedResult?.rank===null?(lang==="en"?"Entry closed":"Dépôt clos"):t("Résultats disponibles")} · {previousDate}</strong>{closedResult&&<p>{closedResult.rank===null?(lang==="en"?"No ranked duel":"Aucune confrontation classée"):"#"+closedResult.rank+" · "+closedResult.points.toLocaleString(lang==="en"?"en-GB":"fr-FR")+" pts"}</p>}</div><button type="button" onClick={()=>leaveFor(arenaResultHref(previousResult!))}>{closedResult?.rank===null?(lang==="en"?"Details":"Détails"):t("Voir mes résultats")}</button></div>}
         <h3 className={styles.modeHeading}>{t("Jouer autrement")}</h3>
         <div className={styles.matchSecondary} data-kq-palette="families">
           <div><button type="button" data-arena-daily-challenge onClick={()=>leaveFor(championship+"?vue=defi")}><MenuIllustration kind="daily"/><span>{t("Défi solo")}</span></button><p>{t("Sans effet sur le championnat.")}</p></div>

@@ -32,20 +32,33 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
   const vacant = pool.wholePoolGrams - shares - surprise.estimatedGrams;
   const next = summary?.nextRank;
   const grant = settled ? viewer?.grant : null;
+  const target = active && rank && rank > 1 && next && summary?.score != null && Number.isFinite(next.score)
+    && next.score > 0 && summary.score >= 0 && next.score >= summary.score ? next.score : null;
+  const progress = target != null && summary?.score != null ? Math.min(1, summary.score / target) : null;
+  const rewardLabel = settled ? "Lot attribué" : "Part estimée";
+  const rewardValue = grant ? grams(grant.grams) : settled ? viewer ? "Aucun" : "—" :
+    draw ? surprise.estimatedGrams ? "Tirage" : "0 g" : known && viewer?.eligible ? grams(viewer.estimatedGrams) : "—";
   return <section className={css.sheet} aria-label="Mon rang et mes gains">
-    <div className={css.header}><strong>Général · Pot de la Canopée</strong><small>{pool.seasonCode} · {active ? "En cours" : settled ? "Résultats" : pool.status === "frozen" ? "Figé" : "Hors période"}</small></div>
-    <div className={css.totals}>
-      <div><small>{rank ? "Classé" : known ? "Non classé" : "Rang"}</small><b>{rank ? "#" + rank : "—"} {summary && <small>/ {summary.totalPlayers}</small>}</b></div>
-      <div><small>Points</small><b>{summary?.score == null ? "—" : number(summary.score)}</b></div>
-      <div><small>{settled ? "Lot attribué" : "Part estimée"}</small><b>{grant ? grams(grant.grams) : settled ? viewer ? "Aucun" : "—" : draw ? surprise.estimatedGrams ? "Tirage" : "0 g" : known && viewer?.eligible ? grams(viewer.estimatedGrams) : "—"}</b></div>
+    <div className={css.header}><div><small>Classement général</small><strong>Pot de la Canopée</strong></div><div className={css.season}><span data-open={active}>{active ? "En cours" : settled ? "Résultats" : pool.status === "frozen" ? "Figé" : "Hors période"}</span><small>{pool.seasonCode}</small></div></div>
+    <div className={css.hero} data-ranked={Boolean(rank)} data-leader={rank === 1}>
+      <div className={css.rankTile}>
+        {rank && <img src="/placard/ui/competition/menu-v1/ranking.webp" width="112" height="112" alt="" className={css.rankArt}/>}
+        <div><small>{rank === 1 ? "En tête" : rank ? "Classé" : known ? "Non classé" : "Rang"}</small><b className={css.rankNumber}>{rank ? "#" + rank : "—"}</b>{summary && <span className={css.rankCount}>sur {summary.totalPlayers} joueurs</span>}</div>
+      </div>
+      <div className={css.pointsTile}><small>Points au Général</small><b>{summary?.score == null ? "—" : number(summary.score)}</b></div>
+      {progress != null && next && <div className={css.rankProgress}><div><span>Vers le rang #{next.rank}</span><strong>{number(next.score - (summary?.score ?? 0))} pts d’écart</strong></div><progress aria-label={"Score actuel vers le rang " + next.rank} value={progress} max={1}/></div>}
     </div>
-    <p role="status">{!viewer ? "Connecte-toi pour connaître ta part." : !summary ? "Classement indisponible : qualification à vérifier." :
-      <><strong>{viewer.eligible == null ? "Éligibilité à confirmer" : viewer.eligible ? "Éligible" : "Non éligible"}</strong>
+    <div className={css.reward} data-settled={settled}>
+      <img src="/contest/mascot/arena-customer-reward-pot-v3.webp" alt="" width="68" height="68" />
+      <div><small>{rewardLabel}</small><b>{rewardValue}</b><span>{settled ? grant ? "Attribution confirmée" : viewer ? "Aucun lot confirmé" : "Connecte-toi" : draw ? "Fleur Surprise" : pool.status === "frozen" ? "Attribution en attente" : "Estimation · non attribuée"}</span></div>
+    </div>
+    <p className={css.status} data-frozen={pool.status === "frozen"} role="status">{!viewer ? "Connecte-toi pour connaître ta part." : !summary ? "Classement indisponible : qualification à vérifier." :
+      <><strong data-eligible={viewer.eligible}>{viewer.eligible == null ? "Éligibilité à confirmer" : viewer.eligible ? "Éligible" : "Non éligible"}</strong>
       {active && !viewer.eligible && remaining != null && remaining > 0 ? " · Encore " + duels(remaining) + " sans achat, gagnés ou perdus" + (tasting ? ", ou un avis validé sur une fleur admissible achetée cette saison." : ".") :
-       !settled ? draw ? surprise.estimatedGrams ? " · Fleur Surprise : une chance sur " + surprise.eligiblePlayers + ". Aucun lot attribué." : " · Fleur Surprise : pas encore de gramme à tirer." : " · Aucun lot attribué. Estimation selon le relevé actuel." : grant?.kind === "surprise" ? " · Fleur Surprise" : null}</>}</p>
-    <div className={css.terms}><span>Clôture : <b>{rankDeadline(pool.endsAt)}</b></span><span>Remise : <b>{rankDelivery(pool.formulaVersion)}</b></span></div>
-    {onCompetition && <p><button className={css.action} type="button" onClick={onCompetition}>Classement de l’Arène</button> <small>Distinct de « Mon rang et mes gains ».</small></p>}
-    {active && known && onDuel && <button className={css.action} type="button" onClick={onDuel}>Préparer un duel humain</button>}
+       !settled ? draw ? surprise.estimatedGrams ? " · Fleur Surprise : une chance sur " + surprise.eligiblePlayers + ". Aucun lot attribué." : " · Fleur Surprise : pas encore de gramme à tirer." : " · Aucun lot attribué." : grant?.kind === "surprise" ? " · Fleur Surprise" : null}{pool.status === "frozen" && <span className={css.frozenLabel}>Saison clôturée · attribution en attente</span>}</>}</p>
+    {active && known && onDuel && <button className={`${css.action} ${css.duelAction}`} type="button" onClick={onDuel}>Préparer un duel humain</button>}
+    {onCompetition && <div className={css.competition}><span><small>Classement distinct du Général</small></span><button className={`${css.action} ${css.competitionAction}`} type="button" onClick={onCompetition}>Classement de l’Arène <span aria-hidden="true">→</span></button></div>}
+    <details className={css.rules}><summary>Dates et remise du lot</summary><div className={css.terms}><span>Clôture : <b>{rankDeadline(pool.endsAt)}</b></span><span>Remise : <b>{rankDelivery(pool.formulaVersion)}</b></span></div></details>
     {known && <details data-loic-rank-details data-loic-contributions={score ? "ready" : "unavailable"}><summary data-sylvain-target="general-points">Mes points et le rang suivant</summary>
       {score ? <><p>Carnet : {number(score.notebookScore)} pts · Duels : {number(score.placardScore)} pts · Entreprise : {number(score.businessScore)} pts.</p>
       {tasting && <p>Chaque fleur admissible distincte achetée avec avis validé vaut {ARENA_POINTS_PER_FLOWER} pts. Tes {number(score.duelSeasonPoints)} pts de duels sont convertis en {number(score.placardScore)} pts au Général, avec un rendement décroissant.</p>}</> : <p>Détail des contributions indisponible.</p>}

@@ -10,6 +10,7 @@ import { KQ_NOTEBOOK_PRACTICED } from "@/lib/kq-notebook-practice";
 import { KQ_NOTEBOOK_LEARNING_ROUTE, KQ_NOTEBOOK_LEARNING_CHANGED, readNotebookLearningProgress } from "@/lib/kq-notebook-learning";
 import { useKqPinnedMissionCode } from "./KqPinnedMission";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
+import type { KqWorldLifeSource } from "@/lib/kq-world-life";
 import { KqPrintedArt } from "./KqPrintedArt";
 import { ContestNotebookIllustration } from "@/components/contest/ContestNotebookIllustration";
 import { KqProgressMeter } from "./KqVisuals";
@@ -25,8 +26,8 @@ const objectivePaths = [
   { id: "notebook", name: "Carnet" },
 ] as const;
 
-export function KqPersonalObjectives({owner, onMission, onArena}: {
-  owner: string; onMission: (track?: KqMissionTrack) => void; onArena: (complete: boolean) => void;
+export function KqPersonalObjectives({owner, onMission, onArena, onMissionReading}: {
+  owner: string; onMissionReading?: (reading: KqWorldLifeSource["missions"], omitKeys: string[]) => void; onMission: (track?: KqMissionTrack) => void; onArena: (complete: boolean) => void;
 }) {
   const api = useKqTutorialApi();
   const pinned = useKqPinnedMissionCode();
@@ -52,12 +53,18 @@ export function KqPersonalObjectives({owner, onMission, onArena}: {
       const current = ++version;
       setReading(previous=>({owner,missions:null,arena:null,loading:true,stale:previous?.owner===owner&&previous.stale}));
       const [missions,arena] = await Promise.all([read("/api/arena/placard/missions"),read("/api/arena/placard/competition-v8?action=pulse")]);
-      if (!controller.signal.aborted && current === version) setReading({owner,missions:missions.value,arena:arena.value,loading:false,stale:missions.stale||arena.stale});
+      if (!controller.signal.aborted && current === version) {
+        setReading({owner,missions:missions.value,arena:arena.value,loading:false,stale:missions.stale||arena.stale});
+        const data = missions.stale || arena.stale ? null : missions.value as KqWorldLifeSource["missions"];
+        // These simulation paths already have their own claimable reward display.
+        const families = getKqSimulationFamilies(data);
+        onMissionReading?.(data, families?.flatMap(family => family.missions.flatMap(m => ["mission:" + m.code, "claimed:" + m.code])) ?? []);
+      }
     };
     void refresh();
     const unsub = api.subscribe(["focus","pageshow","arena:progress-updated","kq:missions-updated","kq:storage-updated","kq:market-updated","kq:commerce-updated","kq:staff-updated","kq:treasury-updated"], () => void refresh());
-    return () => { controller.abort(); unsub(); };
-  },[api,owner,revision]);
+    return () => { controller.abort(); unsub(); onMissionReading?.(null, []); };
+  },[api,owner,revision,onMissionReading]);
   // History can be heavier than the day's pulse. Only read it when the
   // player opens this specific tab, never from Quartier or another tab.
   useEffect(() => {

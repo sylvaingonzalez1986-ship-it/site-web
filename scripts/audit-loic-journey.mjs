@@ -184,8 +184,8 @@ async function journey(browser, origin, target, viewport, welcome) {
     phase = 'contrôler les deux choix de l’invitation';
     await wait(`${guide}[data-mode=invited]`);
     await wait(`${guide}[data-mode=invited] ${closeGuide}`);
-    assert.equal(await page.$eval(`${guide} h2`, node => node.textContent), 'Bienvenue chez toi !');
-    assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Aller à l’entrepôt');
+    assert.equal(await page.$eval(`${guide} h2`, node => node.textContent), 'Tes premiers gestes');
+    assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Mon bac');
     assert.equal(await page.$('[data-world-objective]'), null, 'L’objectif de reprise ne doit pas recouvrir le guide actif');
 
     await page.waitForFunction(() => typeof window.loicFixture?.read === 'function');

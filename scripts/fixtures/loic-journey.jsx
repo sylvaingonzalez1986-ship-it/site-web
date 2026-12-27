@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '/src/app/globals.css';
+import { KqLanguageScope } from '/src/components/placard/KqLanguage';
 import { PlacardPlayerShell } from '/src/components/placard/PlacardPlayerShell';
 import { QuarterCharacterGate } from '/src/components/contest/QuarterCharacterGate';
 import { createKqWarehouseEmpty, getKqWarehouseQuote } from '/src/lib/kanab-quest-warehouse';
@@ -25,7 +26,8 @@ const key = 'loic-local-fixture';
 const empty = createKqWarehouseEmpty();
 const startedAt = new Date().toISOString();
 const params = new URLSearchParams(location.search);
-const welcome = params.has('welcome');
+const firstMinutes = process.env.KQ_FIRST_MINUTES_FIXTURE === true;
+const welcome = params.has('welcome') || firstMinutes;
 const avatar = params.has('avatar');
 const zoneChoice = params.has('zone-choice');
 const firstPlan = proposeFirstWarehousePlan(empty);
@@ -55,7 +57,7 @@ api.addFirstCycle = () => {
 };
 window.loicFixture = api;
 const original = window.fetch.bind(window);
-if (welcome) installPlacardCardShopFixture(KQ_ACTIVE_CARDS, getKqBuddieCultivationProfile);
+if (welcome) installPlacardCardShopFixture(KQ_ACTIVE_CARDS, getKqBuddieCultivationProfile, firstMinutes ? ["welcome","empty","persist","poor"] : []);
 const shop = welcome ? window.fetch.bind(window) : null;
 window.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' ? input : input.url, location.href);
@@ -148,5 +150,6 @@ window.fetch = async (input, init = {}) => {
   if (path.endsWith('/missions')) return json({collectionActive:true, missions:[]});
   return request(input, init);
 };
-const village = <PlacardPlayerShell draftOwnerId={key}/>;
+const shell = <PlacardPlayerShell draftOwnerId={key}/>;
+const village = firstMinutes ? <KqLanguageScope>{shell}</KqLanguageScope> : shell;
 createRoot(document.getElementById('root')).render(avatar ? <QuarterCharacterGate ownerId={key}>{village}</QuarterCharacterGate> : village);

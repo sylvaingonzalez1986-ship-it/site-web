@@ -12,7 +12,7 @@ import { KqCut } from "./KqEmblem";
 import { useRouter } from "@/components/navigation/NavigationFeedback";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { KqTourReturn, useKqTourReturnSeen } from "./KqTourReturn";
 import { getKqTourReturn } from "@/lib/kanab-quest-tour-return";
 import type { KqStaffSnapshot } from "@/lib/kanab-quest-staff-types";
@@ -27,7 +27,7 @@ import { useKqWorldResume } from "./useKqWorldResume";
 import { useGameViewport } from "@/hooks/useGameViewport";
 import { useKqPress } from "./useKqPress";
 import { useGamePanelScroll } from "@/hooks/useGamePanelScroll";
-import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isPostHarvestRoom, POST_HARVEST_ROOMS, isIsometricBuilding, normalizeKqVillageLocation } from "@/lib/kanab-quest-world-mode";
+import { BUILDING_VIEWS, buildingForActivity, buildingRoomHref, isPostHarvestRoom, POST_HARVEST_ROOMS, isIsometricBuilding, normalizeKqVillageLocation, isKqResidentOverviewNavigation } from "@/lib/kanab-quest-world-mode";
 import { ArenaJourneyEntry } from "../contest/ArenaJourneyEntry";
 import retro from "../contest/ArenaRetro.module.css";
 import styles from "./PlacardPlayerShell.module.css";
@@ -40,10 +40,12 @@ import { kqPreparationStorage, readKqPreparationDraft, writeKqPreparationDraft }
 import type { KqPreparationSelection } from "@/lib/kanab-quest-preparation-selection";
 import { getKqMissionTarget } from "@/lib/kanab-quest-pinned-mission";
 import { KqMissionFocusProvider, KqPinnedMission } from "./KqPinnedMission";
-import { KqPersonalObjectives } from "./KqPersonalObjectives";
 import { KQ_MISSION_TRACKS, type KqMissionTrack } from "@/lib/kanab-quest-missions";
 import { KqStaffRecoveryProvider } from "./KqStaffRecoveryContext";
 import { useKqArenaDaily } from "./useKqArenaDaily";
+import type { DailyTourAction } from "@/lib/kq-daily-tour";
+import { arenaResultHref } from "@/lib/kq-arena-daily";
+import { clearFirstMinuteGuideForView } from "@/lib/kq-first-minutes";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import type { FarmGuideDestination } from "@/lib/kanab-quest-guide-navigation";
 import { KqPlayerWorkAvailabilityContext, useKqPlayerWorkAvailability } from "./KqPlayerActionTime";
@@ -228,8 +230,8 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
     if (legacyCollection) return "shop";
     return isPlacardView(requestedView) ? requestedView : "hub";
   }, [legacyStaffTrim, legacyEquipmentShop, legacySocial, legacyManagement, legacyCollection, requestedView]);
-  const arenaDaily = useKqArenaDaily(draftOwnerId, view === "competition" && guideSection !== "duels" && params.get("guide") !== "loic-dice");
   const supportOpen = !isTutorial && view === "hub" && !room && params.get("support") === "1";
+  const arenaDaily = useKqArenaDaily(draftOwnerId, !isTutorial && ((view === "hub" && !room && !supportOpen && guideShown === false) || (view === "competition" && guideSection !== "duels" && params.get("guide") !== "loic-dice")), gameGeneration);
   const quarterReturnHref = useMemo(() => {
     const query = new URLSearchParams(activityLocation);
     query.delete("support");
@@ -251,6 +253,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
   const [preparation, setPreparation] = useState<KqPreparationSelection | null>(() => readKqPreparationDraft(kqPreparationStorage(), draftOwnerId));
   const [pendingView, setPendingView] = useState<PlacardView | null>(null);
   const navigationTimerRef = useRef<number | null>(null);
+  const dailyTourScrollReset = useRef(false);
   const [workAvailability, setWorkAvailability] = useState<KqPlayerWorkAvailability>({ status: "loading" });
   const actionWorkAvailability = useKqPlayerWorkAvailability(!room && (view === "market" || view === "social" || view === "harvests" || view === "workshop") ? `${view}:${draftOwnerId}` : null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -304,10 +307,17 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
   const surfaceRef = useGameViewport<HTMLDivElement>(`${view}:${guideSection ?? ""}`, { restoreOnBack: true });
   useKqPress(surfaceRef);
 
-  const openView = useCallback((nextView: PlacardView, options: PlacardNavigationOptions & { cultureSection?: "active" | "prepare" } = {}, showOverview = false) => {
+  const openView = useCallback((nextView: PlacardView, options: PlacardNavigationOptions & { cultureSection?: "active" | "prepare" } = {}, showOverview = false, resetDailyTour = false) => {
     navigateWithDraftGuard(() => navigateAfterOverlays(() => {
     if (nextView === "shop" && options.catalog) nextView = "workshop";
     const url = new URL(window.location.href);
+    const residentOverview = isKqResidentOverviewNavigation(url.search, nextView, showOverview);
+    clearFirstMinuteGuideForView(url.searchParams,nextView);
+    // Set this only once the guarded local Tour opening is accepted.
+    if (residentOverview && resetDailyTour) {
+      if (panelRef.current && !panelRef.current.hidden) panelRef.current.scrollTop = 0;
+      else dailyTourScrollReset.current = true;
+    }
     const priorTrack = KQ_MISSION_TRACKS.find(track => track === url.searchParams.get("missionTrack"));
     if (nextView !== url.searchParams.get("view")) url.searchParams.delete("fromRoom");
     for (const key of ["view", "missionTrack", "culture", "support", "supportReturn", "catalog", "configure", "equipment", "from", "fromSection", "fromFlower", "fromLot", "fromListing", "fromBusiness", "fromGame", "pole", "staff", "workshop", "employee", "section", "business", "computerReturn", "flower", "capacityFor", "lot", "listing", "contact", "tour", "zone", "run", "campaign", "focus", "tab", "buddy", "module", "schoolModule", "schoolSection", "passage", "schoolPassage"]) url.searchParams.delete(key);
@@ -369,20 +379,29 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
       if ((nextView === "workshop" || nextView === "shop") && options.from === "game" && options.fromGame === "missions") url.searchParams.set("fromGame", "missions");
     }
     if (!isTutorial) url.search = normalizeKqWarehouseCultureLocation(url.search);
-    if (url.search === window.location.search) { if (nextView === "hub") setOverviewOpen(showOverview); return; }
+    if (url.search === window.location.search) {
+      if (nextView === "hub") setOverviewOpen(showOverview);
+      if (residentOverview) {
+        if (navigationTimerRef.current !== null) window.clearTimeout(navigationTimerRef.current);
+        navigationTimerRef.current = null;
+        setPendingView(null);
+      }
+      return;
+    }
     if (navigationTimerRef.current !== null) window.clearTimeout(navigationTimerRef.current);
+    navigationTimerRef.current = null;
     setProgressOpen(false);
     setOverviewOpen(showOverview);
-    setPendingView(!isTutorial && nextView === "game" ? "workshop" : nextView);
+    setPendingView(residentOverview ? null : !isTutorial && nextView === "game" ? "workshop" : nextView);
     window.dispatchEvent(new Event("game:navigate"));
     window.history.pushState({ ...window.history.state }, "", url.pathname + url.search + url.hash);
     window.dispatchEvent(new Event(LOCATION_EVENT));
-    navigationTimerRef.current = window.setTimeout(() => {
+    if (!residentOverview) navigationTimerRef.current = window.setTimeout(() => {
       setPendingView(null);
       navigationTimerRef.current = null;
     }, NAVIGATION_FEEDBACK_MS);
     }));
-  }, [isTutorial]);
+  }, [isTutorial, panelRef]);
 
   const rememberPreparation = useCallback((next: KqPreparationSelection) => {
     setPreparation(current => current?.heritageCode === next.heritageCode && current.deckCodes.length === next.deckCodes.length
@@ -507,6 +526,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
   const navigationFeedback = pendingView ? (
     <div
       className={styles.navigationFeedback}
+      data-kq-navigation-feedback
       role="status"
       aria-live="polite"
     >
@@ -594,6 +614,16 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
     fromFlowerId, fromLotId, fromListingId, fromBusinessView,
   };
 
+  // A local Tour opening must start at its introduction even when the URL
+  // and resident panel are unchanged. Other overview/Back scroll semantics
+  // remain untouched.
+  useLayoutEffect(() => {
+    if (dailyTourScrollReset.current && view === "hub" && overviewOpen && !room && !supportOpen && panelRef.current) {
+      dailyTourScrollReset.current = false;
+      panelRef.current.scrollTop = 0;
+    }
+  }, [view, overviewOpen, room, supportOpen, panelRef]);
+
   useEffect(() => {
     if (supportOpen) {
       headingRef.current?.focus({ preventScroll: true });
@@ -645,9 +675,21 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
     else navigateWithDraftGuard(() => setOverviewOpen(false));
   };
   const guide = <KqFarmGuide key={`${draftOwnerId ?? "guest"}:${isTutorial ? "essai" : "partie"}`} ownerId={draftOwnerId} practiceOnly={isTutorial} initialOpen={initialGuideOpen || guidedVisit}
-    destination={{ view: collectionOpen ? "collection" : view, section: view === "school" ? schoolSection : view === "workshop" ? warehouseSection : view === "market" ? marketSection : view === "competition" && params.get("guide") === "loic-dice" ? "loic-dice" : guideSection, pole: view === "treasury" ? "bank" : undefined }}
+    destination={{ view: collectionOpen ? "collection" : view, section: view === "school" ? schoolSection : view === "workshop" ? warehouseSection : view === "market" ? marketSection : view === "competition" && params.get("guide") === "loic-dice" ? "loic-dice" : view === "shop" && params.get("guide") === "first-packs" ? "first-packs" : guideSection, pole: view === "treasury" ? "bank" : undefined }}
     onNavigate={guideNavigate} onActiveChange={updateGuideActive} />;
   const showTourReturn = !panelOpen && guideShown === false && !isTutorial && !!draftOwnerId && !!tourReturn && tourReturn.at > seenAt;
+  const openDailyTour = useCallback(() => openView("hub", {}, true, true), [openView]);
+  const closeDailyTour = () => { dismissResume(); closeWorldActivity(); };
+  const openDailyAction = (action: DailyTourAction) => {
+    dismissResume();
+    if (action.kind === "culture") openView("game", { runId: action.culture.runId, zoneId: action.culture.zoneId, focusCycle: true });
+    else if (action.kind === "lot") {
+      if (action.exposed || action.matured) openView("harvests", { harvestSection: "storage", flowerId: action.flowerId });
+      else openView("market", { marketSection: "sales" });
+    }
+    else if(action.result) navigateWithDraftGuard(()=>navigateAfterOverlays(()=>window.location.assign(arenaResultHref(action.result!.day))));
+    else openView("competition");
+  };
   const buildingLesson = supportOpen ? null : tutorialForLocation({ view: warehouseView ? "workshop" : view, room, warehouse: warehouseSection, school: schoolSection, harvest: harvestSection });
   function renderWarehouseCulture(selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; healthInBed?: boolean; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) {
     const { zoneId, runId } = selection;
@@ -703,9 +745,12 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
         {view === "hub" ? <ArenaJourneyEntry /> : null}
         <div className={styles.viewStage} tabIndex={view === "competition" || (warehouseView && !isTutorial) ? -1 : undefined} key={warehouseView ? "workshop" : view} data-placard-stage={warehouseView ? "workshop" : view}>
         {view === "hub" ? (
-          <KqPlacardLobby onWorldLife={setWorldLife} worldOwnerId={!isTutorial && !room && !supportOpen ? draftOwnerId : undefined} gameGeneration={gameGeneration} onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
+          <KqPlacardLobby onWorldLife={setWorldLife} onOpen={openView} workAvailability={workAvailability} objectiveHost={!panelOpen && guideShown === false && !resumeDismissed && !showTourReturn ? objectiveHost : null} onFollowObjective={dismissResume} visitOwnerId={panelOpen ? draftOwnerId : undefined}
+            dailyOwnerId={!isTutorial && !room && !supportOpen ? draftOwnerId : undefined} dailyArena={arenaDaily.daily} dailyClosure={arenaDaily.latestClosure} dailyResultsStatus={arenaDaily.resultsStatus} onRetryResults={arenaDaily.retry} onPlayArena={()=>openView("competition")} gameGeneration={gameGeneration}
+            dailyAutoHost={!panelOpen && !pendingView && guideShown === false && !showTourReturn && !isTutorial && draftOwnerId ? objectiveHost : null}
+            onOpenTour={openDailyTour} onCloseTour={closeDailyTour} onDailyAction={openDailyAction}
+            onPersonalMission={track => openView("missions", {missionTrack:track})} onPersonalArena={complete => openView("competition", {competitionSection:complete ? "duels" : undefined})}
             teamPanel={panelOpen ? <KqQuarterTeamAccess onAvailabilityChange={setWorkAvailability} /> : undefined}>
-            {panelOpen && draftOwnerId && !isTutorial && <KqPersonalObjectives key={draftOwnerId} owner={draftOwnerId} onMission={track => openView("missions", { missionTrack: track })} onArena={complete => openView("competition", { competitionSection: complete ? "duels" : undefined })} />}
             <KqPinnedMission onChoose={() => openView("missions")} onContinue={code => { const target = getKqMissionTarget(code, isTutorial); if (target.view === "collection") { openCollection("buddies"); return; } openView(target.view, target.options); }} />
             {panelOpen && draftOwnerId && <KqVillageProgression owner={draftOwnerId} onDuel={() => openView("arena")} onShop={openEquipmentCatalog} />}
           </KqPlacardLobby>
@@ -732,7 +777,7 @@ function PlacardPlayerShellContent({ draftOwnerId, connectionKey, gameGeneration
           />}
           </>
         ) : view === "competition" ? (
-          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} daily={arenaDaily.daily} previousResult={arenaDaily.previousResult} weekDays={arenaDaily.weekDays} onRetryDaily={arenaDaily.retry} onReturn={isTutorial ? undefined : closeWorldActivity} onTutorialPracticeComplete={attemptId => {
+          <KqCompetition key={params.get("guide") === "loic-dice" ? "loic-dice" : guideSection ?? "play"} initialTutorial={params.get("guide") === "loic-dice"} tutorialOwnerId={draftOwnerId} daily={arenaDaily.daily} previousResult={arenaDaily.previousResult} closedResult={arenaDaily.closedResult} weekDays={arenaDaily.weekDays} onRetryDaily={arenaDaily.retry} onReturn={isTutorial ? undefined : closeWorldActivity} onTutorialPracticeComplete={attemptId => {
             if (!draftOwnerId || !attemptId) return;
             try { window.localStorage.setItem(`kq:loic:dice:proof:v1:${encodeURIComponent(draftOwnerId)}`, attemptId); } catch { /* The game result remains available. */ }
           }} initialTab={guideSection === "duels" ? "duels" : "play"} />
