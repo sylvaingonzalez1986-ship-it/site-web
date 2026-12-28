@@ -1,3 +1,4 @@
+import { pageShareMetadata } from "@/lib/page-share-metadata";
 import type { Metadata } from "next";
 import styles from "./StorefrontFrame.module.css";
 
@@ -8,12 +9,12 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://www.leschanvriersbretons.com/boutique",
   },
-  openGraph: {
+  ...pageShareMetadata({
     title: "Boutique CBD naturel — Les Chanvriers Bretons",
     description:
       "Un catalogue de CBD dont l'origine, le producteur ou la marque et les analyses disponibles sont présentés par référence.",
     url: "https://www.leschanvriersbretons.com/boutique",
-  },
+  }),
 };
 
 export default function BoutiqueLayout({

@@ -98,6 +98,9 @@ export default async function CategoryPage({
         description={categoryDescription}
         url={`${baseUrl}/boutique/${slug}`}
         products={filteredProducts}
+        producerCards={filteredProducts.map(product => ({
+          product, producer: resolveProductProducer(product, producersById, ownProducer),
+        }))}
       />
 
       <div className="retro-container">

@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { WebPageJsonLd } from "@/components/JsonLd";
+import { getSiteUrl } from "@/lib/site-url";
 import { Suspense } from "react";
 import Link from "@/components/navigation/NavigationLink";
 import { ArrowDownRight, ArrowRight, Check } from "lucide-react";
@@ -150,6 +152,15 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
         </div>
       </section>
 
+      <WebPageJsonLd
+        name="En direct des producteurs."
+        description="Notre récolte bretonne et celles des copains cultivateurs."
+        url={getSiteUrl()}
+        about={["Culture du chanvre en Bretagne", "Producteurs de fleurs de CBD"]}
+        producerCards={showFeaturedProducts ? featuredProducts.map(product => ({
+          product, producer: resolveProductProducer(product, producerById, ownProducer),
+        })) : []}
+      />
       {customSections.map((section) => (
         <CustomSection key={section.id} id={section.id} custom={section.custom} variant="band" />
       ))}

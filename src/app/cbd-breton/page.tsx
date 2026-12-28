@@ -180,6 +180,7 @@ export default async function CbdBretonPage() {
         name="CBD breton : production, origine et traçabilité"
         description="Définition du CBD breton et méthode pour distinguer culture, transformation, conditionnement et expédition en Bretagne."
         url={pageUrl}
+        producerCards={featuredProducts.map(product => ({ product, producer: ownProducer }))}
         about={["CBD breton", "Chanvre breton", "Producteur CBD Bretagne", "Traçabilité du CBD"]}
         dateModified={LAST_REVIEWED}
       />

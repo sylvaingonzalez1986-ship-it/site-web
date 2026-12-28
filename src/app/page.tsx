@@ -1,4 +1,5 @@
-﻿import type { Metadata } from "next";
+﻿import { pageShareMetadata } from "@/lib/page-share-metadata";
+import type { Metadata } from "next";
 import { HomeEditorialExperience } from "@/components/home/HomeEditorialExperience";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
 import { getCurrentProductRotationDay } from "@/lib/product-rotation-server";
@@ -16,17 +17,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://www.leschanvriersbretons.com",
   },
-  openGraph: {
+  ...pageShareMetadata({
     title: homeSeoTitle,
     description: homeSeoDescription,
     url: "https://www.leschanvriersbretons.com",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: homeSeoTitle,
-    description: homeSeoDescription,
-    images: ["/og-default.png"],
-  },
+  }),
 };
 
 export default async function HomePage() {

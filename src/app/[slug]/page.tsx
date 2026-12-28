@@ -1,3 +1,4 @@
+import { pageShareMetadata } from "@/lib/page-share-metadata";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CmsPageRenderer } from "@/components/cms/CmsPageRenderer";
@@ -48,12 +49,12 @@ export async function generateMetadata({ params }: CmsDynamicPageProps): Promise
     alternates: {
       canonical: canonicalUrl,
     },
-    openGraph: {
+    ...pageShareMetadata({
       title,
       description,
       url: canonicalUrl,
       type: "article",
-    },
+    }),
   };
 }
 

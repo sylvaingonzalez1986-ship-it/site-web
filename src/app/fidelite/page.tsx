@@ -1,15 +1,19 @@
+import { pageShareMetadata } from "@/lib/page-share-metadata";
 import type { Metadata } from "next";
 import Link from "@/components/navigation/NavigationLink";
 import { LoyaltyBadgeSummary } from "@/components/account/LoyaltyBadgeSummary";
 import { EditorialWorldHero } from "@/components/EditorialWorldHero";
 
+const title = "Programme fidélité";
+const description =
+  "Découvre les badges fidélité Les Chanvriers Bretons : seuils, réductions et avantages par palier.";
+const url = "https://www.leschanvriersbretons.com/fidelite";
+
 export const metadata: Metadata = {
-  title: "Programme fidélité",
-  description:
-    "Découvre les badges fidélité Les Chanvriers Bretons : seuils, réductions et avantages par palier.",
-  alternates: {
-    canonical: "https://www.leschanvriersbretons.com/fidelite",
-  },
+  title,
+  description,
+  alternates: { canonical: url },
+  ...pageShareMetadata({ title, description, url }),
 };
 
 export default function FidelitePage() {

@@ -1,3 +1,4 @@
+import { pageShareMetadata } from "@/lib/page-share-metadata";
 import type { Metadata } from "next";
 import { BlogPostGrid } from "@/components/blog/BlogPostGrid";
 import { BlogBuyingGuides } from "@/components/blog/BlogBuyingGuides";
@@ -19,12 +20,12 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://www.leschanvriersbretons.com/blog",
   },
-  openGraph: {
+  ...pageShareMetadata({
     title: "Journal du CBD — Les Chanvriers Bretons",
     description:
       "Origine, analyses et prix du CBD : des guides pratiques pour choisir, avec les actualités du chanvre et de ses producteurs.",
     url: "https://www.leschanvriersbretons.com/blog",
-  },
+  }),
 };
 
 export default async function BlogPage() {

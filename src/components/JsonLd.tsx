@@ -1,3 +1,5 @@
+import { farmMentions, farmNode, type ProducerCard, type PublicProducer } from "@/lib/producer-jsonld";
+import { OWN_PRODUCER_ID } from "@/lib/own-producer";
 import { headers } from "next/headers";
 import type { Product } from "@/data/products";
 import { BUSINESS_IDENTITY } from "@/lib/business-identity";
@@ -69,10 +71,6 @@ function organizationId(baseUrl: string): string {
 
 function websiteId(baseUrl: string): string {
   return `${baseUrl}/#website`;
-}
-
-function founderId(baseUrl: string): string {
-  return `${baseUrl}/#founder`;
 }
 
 function getProductUrl(baseUrl: string, product: Pick<Product, "category" | "id">): string {
@@ -161,7 +159,7 @@ export async function OrganizationJsonLd() {
     },
     image: { "@id": `${baseUrl}/#logo` },
     description:
-      "Maison bretonne consacrée au CBD et au chanvre. Le catalogue distingue la production des Chanvriers Bretons des références de producteurs partenaires et présente l'origine, la composition et les analyses disponibles par produit.",
+      "Les Chanvriers Bretons vendent leur récolte bretonne et une sélection de fleurs de producteurs français. Les commandes sont expédiées de Bretagne.",
     email: BUSINESS_EMAIL,
     telephone: BUSINESS_PHONE,
     identifier: [
@@ -189,15 +187,6 @@ export async function OrganizationJsonLd() {
       availableLanguage: "fr",
       areaServed: "FR",
     },
-    priceRange: "€5 - €80",
-    currenciesAccepted: "EUR",
-    founder: {
-      "@type": "Person",
-      "@id": founderId(baseUrl),
-      name: BUSINESS_IDENTITY.president,
-      jobTitle: "Président et responsable de publication",
-      image: `${baseUrl}/sylvain.png`,
-    },
     hasMerchantReturnPolicy: {
       "@type": "MerchantReturnPolicy",
       "@id": `${baseUrl}/#return-policy`,
@@ -223,7 +212,6 @@ export async function OrganizationJsonLd() {
     sameAs: [
       BUSINESS_IDENTITY.officialRegistryUrl,
       BUSINESS_IDENTITY.externalRegistryUrl,
-      BUSINESS_IDENTITY.externalMentions[0].url,
       ...BUSINESS_IDENTITY.socialProfileUrls,
     ],
     subjectOf: BUSINESS_IDENTITY.externalMentions.map((mention) => ({
@@ -254,14 +242,6 @@ export async function WebSiteJsonLd() {
     name: BUSINESS_NAME,
     url: baseUrl,
     publisher: { "@id": organizationId(baseUrl) },
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${baseUrl}/boutique?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
   };
 
   return <JsonLdScript nonce={nonce} data={jsonLd} />;
@@ -272,6 +252,7 @@ export async function WebPageJsonLd({
   description,
   url,
   about,
+  producerCards,
   products,
   dateModified,
 }: {
@@ -279,6 +260,7 @@ export async function WebPageJsonLd({
   description: string;
   url: string;
   about: string[];
+  producerCards?: ProducerCard[];
   products?: Product[];
   dateModified?: string;
 }) {
@@ -295,6 +277,7 @@ export async function WebPageJsonLd({
     inLanguage: "fr-FR",
     isPartOf: { "@id": websiteId(baseUrl) },
     publisher: { "@id": organizationId(baseUrl) },
+    ...farmMentions(baseUrl, producerCards),
     about: about.map((nameValue) => ({ "@type": "Thing", name: nameValue })),
     ...(products ? { mainEntity: productLinksJsonLd(name, products, baseUrl) } : {}),
   };
@@ -424,11 +407,13 @@ export async function CollectionPageJsonLd({
   description,
   url,
   products,
+  producerCards,
 }: {
   name: string;
   description: string;
   url: string;
-  products: Product[];
+  products?: Product[];
+  producerCards?: ProducerCard[];
 }) {
   const nonce = await getNonce();
   const baseUrl = getSiteUrl();
@@ -439,7 +424,12 @@ export async function CollectionPageJsonLd({
     name,
     description,
     url,
-    mainEntity: productLinksJsonLd(name, products, baseUrl),
+    "@id": url,
+    inLanguage: "fr-FR",
+    isPartOf: { "@id": websiteId(baseUrl) },
+    publisher: { "@id": organizationId(baseUrl) },
+    ...farmMentions(baseUrl, producerCards),
+    ...(products?.length ? { mainEntity: productLinksJsonLd(name, products, baseUrl) } : {}),
   };
 
   return <JsonLdScript nonce={nonce} data={jsonLd} />;
@@ -463,7 +453,7 @@ export async function ProductJsonLd({
   aggregateRating,
 }: {
   product: Product;
-  producer?: { id?: string; name: string };
+  producer?: PublicProducer;
   aggregateRating?: {
     ratingValue: number;
     ratingCount: number;
@@ -476,7 +466,10 @@ export async function ProductJsonLd({
   const productUrl = getProductUrl(baseUrl, product);
   const analysis = getProductAnalysisPublication(product);
   const analysisUrl = analysis.matchUnverified ? null : analysis.url;
-  const brandName = producer?.name ?? (product.producerId ? undefined : BUSINESS_NAME);
+  const farm = farmNode(baseUrl, { product, producer }, "detail");
+  // The producer label alone does not establish a separate commercial brand.
+  const brandName = farm && producer?.id === OWN_PRODUCER_ID && farm.name === BUSINESS_NAME
+    ? BUSINESS_NAME : undefined;
   const productImages = (product.images?.length ? product.images : [product.image]).map((image) =>
     absoluteUrl(baseUrl, image),
   );
@@ -503,13 +496,7 @@ export async function ProductJsonLd({
       "@type": "Brand",
       name: brandName,
     } : undefined,
-    manufacturer: producer
-      ? {
-          "@type": "Organization",
-          "@id": `${baseUrl}/#producer-${encodeURIComponent(producer.id ?? product.producerId ?? producer.name)}`,
-          name: producer.name,
-        }
-      : product.producerId ? undefined : { "@id": organizationId(baseUrl) },
+    manufacturer: farm,
     additionalProperty: additionalProperty.length > 0 ? additionalProperty : undefined,
     subjectOf: analysisUrl
       ? {

@@ -1,4 +1,5 @@
 import "server-only";
+import { pageShareMetadata } from "@/lib/page-share-metadata";
 
 import { cache } from "react";
 import type { Metadata } from "next";
@@ -38,26 +39,18 @@ export async function buildCmsStaticPageMetadata({
   const page = await getStaticCmsPageBySlug(slug);
   const canonicalUrl = `${getSiteUrl()}${canonicalPath}`;
 
-  if (!page) {
-    return {
-      title: fallbackTitle,
-      description: fallbackDescription,
-      alternates: { canonical: canonicalUrl },
-    };
-  }
-
-  const title = page.seoTitle?.trim() || page.title;
-  const description = page.seoDescription?.trim() || page.description;
+  const title = page ? page.seoTitle?.trim() || page.title : fallbackTitle;
+  const description = page ? page.seoDescription?.trim() || page.description : fallbackDescription;
 
   return {
     title,
     description,
     alternates: { canonical: canonicalUrl },
-    openGraph: {
+    ...pageShareMetadata({
       title,
       description,
       url: canonicalUrl,
       type: "article",
-    },
+    }),
   };
 }

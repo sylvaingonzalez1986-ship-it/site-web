@@ -1,3 +1,4 @@
+import { pageShareMetadata } from "@/lib/page-share-metadata";
 import type { Metadata } from "next";
 import Link from "@/components/navigation/NavigationLink";
 import { notFound } from "next/navigation";
@@ -55,12 +56,12 @@ export function getLocalCityMetadata(slug: string): Metadata {
     alternates: {
       canonical: canonicalUrl,
     },
-    openGraph: {
+    ...pageShareMetadata({
       title: `${title} | Les Chanvriers Bretons`,
       description,
       url: canonicalUrl,
       type: "website",
-    },
+    }),
   };
 }
 

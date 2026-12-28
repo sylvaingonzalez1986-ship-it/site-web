@@ -63,7 +63,8 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
       { name: "Accueil", url: getSiteUrl() },
       { name: "Boutique CBD", url: `${getSiteUrl()}/boutique` },
     ]} />
-    <CollectionPageJsonLd name="Boutique CBD" description="Production bretonne et producteurs partenaires : catégories et références du catalogue." url={`${getSiteUrl()}/boutique`} products={uniqueProducts} />
+    {/* Client filters change the grid via history. Keep its JSON-LD independent of that transient list. */}
+    <CollectionPageJsonLd name="Boutique CBD" description="Production bretonne et producteurs partenaires : catégories et références du catalogue." url={`${getSiteUrl()}/boutique`} />
     <BoutiquePageClient
       initialSearch={shopSearchParams({
         selection: query.selection, categorie: query.categorie, culture: query.culture,

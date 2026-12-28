@@ -1,4 +1,5 @@
-﻿import type { Metadata } from "next";
+﻿import { pageShareMetadata } from "@/lib/page-share-metadata";
+import type { Metadata } from "next";
 import { getCatalogCategoryBySlug } from "@/lib/catalog-categories";
 import { readPublicStoreByBackend } from "@/lib/data-backend";
 import { getSiteUrl } from "@/lib/site-url";
@@ -92,11 +93,11 @@ export async function generateMetadata({
     robots: hasPublishedProducts
       ? { index: true, follow: true }
       : { index: false, follow: true },
-    openGraph: {
+    ...pageShareMetadata({
       title: meta.title,
       description: meta.description,
       url: canonicalUrl,
-    },
+    }),
   };
 }
 
