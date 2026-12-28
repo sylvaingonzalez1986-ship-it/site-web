@@ -3,7 +3,6 @@ import {useKqBedCare,type KqBedCareRenderer} from "./useKqBedCare";
 import type {useWarehousePreparations} from "./useWarehousePreparations";
 import {kqBedUptake,kqBedCompanionUptake} from "./kq-bed-uptake";
 import {drawMineralisation} from "./kq-bed-meals";
-import {kqBedArtHour} from "./kq-v3-lumiere";
 import {drawZoneOlla} from "./drawZoneOlla";
 import type {KqZoneOlla} from "@/lib/kq-medium-recipes";
 import {getKqBedLitterActivity} from "@/lib/kq-bed-litter-activity";
@@ -134,7 +133,7 @@ function reading(props:BedProps):Reading{
  const actorOrigins=Object.fromEntries(actors.flatMap(a=>a.release?[[a.key,kqBedReleaseOrigin(a.release)]]:
   a.id<=2&&!explicitGroups.has(a.group)&&depositMarkers[a.group]?[[a.key,depositMarkers[a.group]]]:[]));
  const web=habitat&&isKqBedFoodWeb(habitat.foodWeb)?habitat.foodWeb:undefined;
- const scene:KqEcosystemScene={seed:spatial.seed,artHour:running?kqBedArtHour(cycle,observedAt??serverNow):undefined,waterProfile:spatial.waterByLayer??undefined,moisture:spatial.water===null?undefined:spatial.water/100,roots:growth?.primary??0,branches:growth?.branch(3,30)??0,shoot:growth?.shoot??0,plant:growth?kqBedCanopyFrame(growth):undefined,
+ const scene:KqEcosystemScene={seed:spatial.seed,waterProfile:spatial.waterByLayer??undefined,moisture:spatial.water===null?undefined:spatial.water/100,roots:growth?.primary??0,branches:growth?.branch(3,30)??0,shoot:growth?.shoot??0,plant:growth?kqBedCanopyFrame(growth):undefined,
    foliageTone:foliage.tone,rootAssociation:running&&bed.mycorrhiza?.state!=="ended"?clamp((bed.mycorrhiza?.progress??0)/8,0,1):0,
    mulch:spatial.cover,decay:spatial.decay??undefined,topdress:bed.topdress?{code:bed.topdress.code,decay:bed.topdress.layer.decomposedPercent/100}:undefined,fungi:fungal,actorIds:ids,
    actorLayers:Object.fromEntries(actors.map(a=>[a.key,a.layer])),
@@ -327,10 +326,9 @@ export function KqBedEcosystem(props:BedProps){
  const uptake=useMemo(()=>kqBedUptake(cycle,running,latest.observedAt),[cycle,running,latest.observedAt]);
  const companionUptake=useMemo(()=>kqBedCompanionUptake(bed,latest.observedAt),
   [bed,latest.observedAt]);
- const artHour=running?kqBedArtHour(cycle,serverNow??observedAt):undefined;
- const liveScene=useMemo(()=>({...latest.scene,trained,artHour,ollaX:props.olla?.x,
+ const liveScene=useMemo(()=>({...latest.scene,trained,ollaX:props.olla?.x,
   ...(previewMulch?{mulch:previewMulch,decay:0}:{uptake:uptake.filter(r=>r.taken>0),companionUptake})}),
-  [latest.scene,previewMulch,trained,props.olla?.x,uptake,companionUptake,artHour]);
+  [latest.scene,previewMulch,trained,props.olla?.x,uptake,companionUptake]);
  // The candidate cover is a paint-only preview. Recorded readings still use latest.scene.
  useEffect(()=>{
   const target=preview.current,ctx=target?.getContext("2d",{alpha:false});
@@ -338,7 +336,7 @@ export function KqBedEcosystem(props:BedProps){
   const renderPreview=()=>{
    const time=kqBedObservationSeconds(Date.now());
    renderer.draw(ctx,liveScene,time);
-   if(props.olla)drawZoneOlla(ctx,props.olla,clay,diffusing,still||!animatePreview?0:performance.now()/1000,liveScene.artHour);
+   if(props.olla)drawZoneOlla(ctx,props.olla,clay,diffusing,still||!animatePreview?0:performance.now()/1000);
    renderer.drawUptake(ctx,liveScene,time);
    renderer.drawCompanionUptake(ctx,liveScene,time);
   };
@@ -490,7 +488,6 @@ export function KqBedEcosystem(props:BedProps){
   };
   const rect=new ResizeObserver(refresh);
   rect.observe(el);
-  let followId:string|undefined,followX=0,followY=0,followTime=0;
   let framedPlant:KqEcosystemScene["plant"],frameHeight=0;
   let followStart:number|undefined,origin:Camera|undefined,focus:Camera|undefined,foundActor=false;
   const loop=(t:number)=>{
@@ -556,13 +553,6 @@ export function KqBedEcosystem(props:BedProps){
     zoom:boundedView.zoom,x:kqCutawayBounds({...boundedView,x:target.x+shift},el,canopy).x,
     y:target.y+(!beside&&!f.clean ? lift*el.height/s : 0)
    }:boundedView;
-   if(target&&f.tracked&&!gesture.current){
-    const strong=followId!==f.tracked||still||f.paused||t-followTime>350;
-    const ease=strong?1:1-Math.exp(-Math.max(0,t-followTime)/73);
-    camera.x=followX+=(camera.x-followX)*ease;
-    camera.y=followY+=(camera.y-followY)*ease;
-    followId=f.tracked;followTime=t;
-   }else followId=undefined;
    lastCam.current=camera;
    el.dataset.cutawayCenterY=String(Math.round(camera.y));
    const ox=el.width/2-s*camera.x,oy=el.height/2-s*camera.y;
@@ -576,8 +566,8 @@ export function KqBedEcosystem(props:BedProps){
     wetBands:waterMotion?next.wetBands:undefined,rootPulse:rootMotion?clamp((seconds-lastRootFrom)/2.4,0,1):undefined}:next.scene;
    hits.current=renderer.draw(ctx,visual,seconds,camera.zoom,f.picked?.id,path?{
     route:path.route,phase:path.phase,progress:still||f.paused?1:clamp((t-path.start)/KQ_BED_FLOW_PHASE_MS,0,1)
-   }:undefined,!!next.galleryLive&&!still,!!gesture.current?.changed&&!still&&!f.paused);
-   if(f.olla)drawZoneOlla(ctx,f.olla,clayRef.current,f.diffusing,seconds,visual.artHour);
+   }:undefined,!!next.galleryLive&&!still);
+   if(f.olla)drawZoneOlla(ctx,f.olla,clayRef.current,f.diffusing,seconds);
    if(!path&&!f.overlay&&!f.pin&&(!f.picked||f.picked.kind==="roots"||f.picked.kind==="companion"))
     renderer.drawCompanionUptake(ctx,visual,uptakeSeconds,f.picked?.kind==="companion"?f.picked.id:undefined);
    uptakeTargets.current=!path&&!f.overlay&&!f.pin&&(!f.picked||f.picked.kind==="roots")
