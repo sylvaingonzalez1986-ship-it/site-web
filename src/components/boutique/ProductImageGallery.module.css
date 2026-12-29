@@ -66,3 +66,12 @@
     aspect-ratio: 4 / 3;
   }
 }
+
+.compact { gap: .45rem; min-width: 0; }
+.compact .main { aspect-ratio: 4 / 5; min-width: 0; background: #fff; box-shadow: none; }
+.compact .badge, .compact .points { left: 7px; padding: 3px 5px; font-size: .59rem; line-height: 1.1; max-width: calc(100% - 14px); overflow-wrap: anywhere; }
+.compact .badge { top: 7px; }
+.compact .points { bottom: 7px; }
+.compact .thumbs { gap: .35rem; }
+.compact .thumb { width: 44px; height: 44px; }
+@media (max-width: 900px) { .compact .main { aspect-ratio: 3 / 4; } }

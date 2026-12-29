@@ -130,3 +130,31 @@
   text-decoration: underline;
   text-underline-offset: .18em;
 }
+
+.editorialPanel { margin-top: .25rem; position: relative; }
+.editorialAnalysis { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items:center; gap: .25rem .55rem; border:1px solid var(--teal,#08776b); padding:.55rem .65rem; background:var(--market-paper,#fff3d4); }
+.analysisHeading { display:flex; align-items:center; gap:.5rem; color:var(--teal,#08776b); min-width:0; }
+.analysisHeading > svg { flex:0 0 auto; }
+.analysisHeading h2 { font-size:.92rem; font-weight:800; color:var(--ink,#17352c); }
+.analysisHeading p { font-size:.72rem; color:var(--charcoal,#53645b); }
+.editorialAnalysis .analysis { width:auto; min-width:72px; max-width:100%; padding-inline:.55rem; white-space:normal; line-height:1.14; position:relative; font-size:.74rem; }
+.editorialAnalysis > p,.editorialAnalysis > a:not(.analysis) { grid-column:1/-1; }
+.editorialAnalysis > a:not(.analysis) { min-height:32px; margin-top:0; padding:0; }
+@media(max-width:900px){
+ .editorialMobile { display:grid; grid-template-columns:1fr; gap:3px; background:#fff3d7; color:#17392c; padding:7px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); }
+ .editorialMobile .mobileHeader { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+ .editorialMobile .mobileHeader span { font-size:.72rem; max-width:50%; font-weight:700; color:#08776b; }
+ .editorialMobile .mobileHeader strong { font-family:var(--font-display),sans-serif;font-weight:900;font-size:1.45rem;line-height:1; white-space:nowrap; }
+ .editorialMobile .mobileControls { display:flex; align-items:center; justify-content:space-between; gap:7px; }
+ .editorialMobile .mobileQuantity { display:flex; align-items:center; gap:4px; flex:0 0 auto; }
+ .editorialMobile .mobileQuantity span { min-width:34px;text-align:center; font-weight:800; font-size:.83rem; }
+ .editorialMobile .mobileQuantity button,.editorialMobile .mobileAdd { position:relative; min-height:44px; background:transparent; color:#153328; box-shadow:none; border:2px solid transparent; font-size:.85rem; }
+ .editorialMobile .mobileQuantity button { display:flex;align-items:center;justify-content:center; min-width:44px;padding:0; }
+ .editorialMobile .mobileQuantity button:disabled,.editorialMobile .mobileAdd:disabled { opacity:.5; cursor:not-allowed; }
+ .editorialMobile .mobileAdd { flex:1 1 auto;min-width:0;white-space:normal;line-height:1.15;padding:.15rem .5rem;font-size:.81rem; }
+ .mobileFees { font-size:.68rem;color:#596354;margin:0;line-height:1.35; }
+ .mobileFeedback { margin:0;font-size:.73rem;line-height:1.3; }
+ .mobileFeedback button { color:var(--teal,#00563f);background:transparent;border:0;text-decoration:underline;padding:0 4px;min-height:44px; }
+}
+@media(max-width:350px){.editorialMobile .mobileControls{gap:4px}.editorialMobile .mobileQuantity{gap:1px}.editorialMobile .mobileQuantity span{min-width:28px}.editorialMobile .mobileAdd{font-size:.76rem}}
+@media(max-height:450px){.editorialMobile{display:none}}

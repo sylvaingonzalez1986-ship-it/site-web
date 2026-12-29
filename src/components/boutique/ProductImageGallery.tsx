@@ -13,6 +13,7 @@ type ProductImageGalleryProps = {
   productName: string;
   badge?: string;
   bonusPoints?: number;
+  compact?: boolean;
 };
 
 export function ProductImageGallery({
@@ -21,6 +22,7 @@ export function ProductImageGallery({
   productName,
   badge,
   bonusPoints,
+  compact = false,
 }: ProductImageGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [videoOpen, setVideoOpen] = useState(false);
@@ -33,7 +35,7 @@ export function ProductImageGallery({
       : 0;
 
   return (
-    <div className={styles.gallery}>
+    <div className={`${styles.gallery} ${compact ? styles.compact : ""}`}>
       {videoUrl && (
         <ProductVideoModal
           open={videoOpen}
@@ -49,8 +51,8 @@ export function ProductImageGallery({
             alt={productName}
             fill
             priority
-            sizes="(max-width: 768px) 100vw, 50vw"
-            className={`object-cover ${photoStyles.image}`}
+            sizes={compact ? "(max-width: 768px) 44vw, 42vw" : "(max-width: 768px) 100vw, 50vw"}
+            className={`${compact ? "object-contain" : "object-cover"} ${photoStyles.image}`}
           />
         </div>
         <ProductImageZoom src={currentSrc} productName={productName} />

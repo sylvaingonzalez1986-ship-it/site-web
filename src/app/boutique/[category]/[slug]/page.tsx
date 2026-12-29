@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "@/components/navigation/NavigationLink";
+import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BreadcrumbJsonLd, ProductJsonLd } from "@/components/JsonLd";
 import { ProductAromas } from "@/components/boutique/ProductAromas";
-import { ProductDetailActions } from "@/components/boutique/ProductDetailActions";
+import { ProductDetailActions, ProductDetailAnalysis } from "@/components/boutique/ProductDetailActions";
+import { productProfilePreview } from "@/components/boutique/ProductDetailProfile";
+import { isProductInStock, getUnavailableProductLabel } from "@/lib/product-stock";
 import { ProductImageGallery } from "@/components/boutique/ProductImageGallery";
 import { ProductReviewAnchor } from "@/components/boutique/ProductReviewAnchor";
 import { ProductTastingBadge, ProductTastingSection } from "@/components/boutique/ProductTastingSection";
@@ -222,6 +225,8 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
     ? (flowerWeight === 1 ? " / g" : ` les ${flowerWeight.toLocaleString("fr-FR")} g`)
     : "";
 
+  const profile=productProfilePreview(product.description ?? "");
+  const inStock=isProductInStock(product);
   return (
     <section data-ui-commerce="product-page" className={styles.page} data-world="market">
       <ProductReviewAnchor productId={product.id} />
@@ -261,114 +266,51 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
           <span className="text-ink">{product.name}</span>
         </nav>
 
-        <article data-ui-commerce="product-shell" data-ui-shape="panel" className={styles.shell}>
-          <div className={styles.grid}>
-            {/* Product images */}
-            <div className={styles.gallery}>
-              <ProductImageGallery
-                images={allImages}
-                videoUrl={product.videoUrl}
-                productName={product.name}
-                badge={product.badge}
-                bonusPoints={product.bonusPoints}
-              />
-            </div>
-
-            {/* Product info */}
-            <div className={styles.info}>
+        <Link href={origin ? shopResultsHref(origin) : "/boutique"} scroll={origin ? false : undefined} className={styles.mobileBack}>
+          ‹ {origin ? "Retour aux résultats" : "Retour au marché"}
+        </Link>
+        <article className={styles.editorialShell} data-product-editorial-detail>
+          <div className={styles.identity}>
+            <div className={styles.identityTop}>
               <p className={styles.eyebrow}>{categoryLabel} · Sélection du Marché</p>
-              <h1 className={styles.title}>
-                {product.name}
-              </h1>
-
-              {(producer || showCultureBadge) && (
-                <div className={styles.meta}>
-                  {producer && (
-                    <p className="text-xs font-black uppercase tracking-[0.08em] text-charcoal">
-                      {product.category === "fleurs"
-                        ? (isOwnProduct(product) ? "Référence maison · " : "Producteur partenaire · ")
-                        : "Par "}
-                      <Link
-                        href={`/boutique?selection=all&producteur=${encodeURIComponent(producer.id)}#producteurs`}
-                        className="text-ink underline underline-offset-4"
-                        aria-label={`Découvrir ${brandName} et ses produits`}
-                      >
-                        {brandName}
-                      </Link>
-                    </p>
-                  )}
-                  {showCultureBadge && (
-                    <ProductCultureBadge
-                      cultureMode={product.cultureMode!}
-                      className="text-xs md:text-sm"
-                    />
-                  )}
-                </div>
-              )}
-
-              {product.category === "fleurs" && (
-                <p className="text-sm text-charcoal">
-                  {producer && (producer.location || producer.department || producer.region) && (
-                    <>Localisation du producteur · {producer.location || producer.department || producer.region}.{" "}</>
-                  )}
-                  Vendue par Les Chanvriers Bretons et expédiée de Bretagne.
-                </p>
-              )}
-
-              {!product.variantOptions?.length && (
-                <div className={styles.pricePanel}>
-                  <span className={styles.price}>
-                    {formatPrice(product.price)}{formatLabel}
-                  </span>
-                  {typeof product.originalPrice === "number" && product.originalPrice > product.price && (
-                    <span className="text-lg font-bold text-charcoal line-through">
-                      {formatPrice(product.originalPrice)}{formatLabel}
-                    </span>
-                  )}
-                  {hasActiveProductPromo(product) && (
-                    <span className="border-2 border-ink bg-yellow px-2 py-1 text-xs font-black uppercase text-ink">
-                      -{product.promoPercent}%
-                    </span>
-                  )}
-                </div>
-              )}
-
-              <ProductAromas product={product} />
-              {product.category !== "fleurs" && (
-                <p className={styles.description}>{product.description}</p>
-              )}
-              {product.category !== "fleurs" && tastingSummary ? <ProductTastingBadge summary={tastingSummary} /> : null}
-
-              <ProductDetailActions
-                product={product}
-                lowStockThresholdGrams={lowStockThresholdGrams}
-                shippingConfig={getShippingPricingConfig()}
-                afterOffer={product.category === "fleurs" && product.description?.trim() ? (
-                  <section aria-label="Profil de la fleur" data-product-profile-details className={styles.profileDetails}>
-                    <h2 className={styles.profileHeading}>Le profil en détail</h2>
-                    <p className={styles.description}>{product.description}</p>
-                  </section>
-                ) : null}
-                showDeliverySummary={product.category === "fleurs"}
-              />
-              {product.category === "fleurs" && tastingSummary ? <ProductTastingBadge summary={tastingSummary} /> : null}
-
-              <div className={styles.backLinks}>
-                {origin && <p className="w-full text-sm font-semibold">{[shopOriginLabel(origin), originProducerName].filter(Boolean).join(" · ")}</p>}
-                <Link data-ui-commerce="secondary" data-ui-shape="control"
-                  href={origin ? shopResultsHref(origin) : `/boutique/${categorySlug}`}
-                  scroll={origin ? false : undefined}
-                  className="btn-cartoon btn-secondary inline-flex h-10 items-center px-4 text-xs"
-                >
-                  {origin ? "← Retour aux résultats" : `Voir les ${getCatalogCategoryBySlug(categorySlug)?.sentenceLabel ?? "produits de la catégorie"}`}
-                </Link>
-                <Link data-ui-commerce="secondary" data-ui-shape="control"
-                  href="/boutique"
-                  className="btn-cartoon btn-secondary inline-flex h-10 items-center px-4 text-xs"
-                >
-                  Accueil du Marché
-                </Link>
-              </div>
+              <span className={`${styles.stockLabel} ${!inStock?styles.unavailable:""}`}><span aria-hidden="true">● </span>{inStock ? "En stock" : getUnavailableProductLabel(product,"En rupture")}</span>
+            </div>
+            <h1 className={styles.title}>{product.name}<span aria-hidden="true" className={styles.titleDot}>.</span></h1>
+            {producer && <p className={styles.originLine}>
+              <Link href={`/boutique?selection=all&producteur=${encodeURIComponent(producer.id)}#producteurs`} className="font-bold text-ink underline underline-offset-4" aria-label={`Découvrir ${brandName} et ses produits`}>{brandName}</Link>
+              {(producer.location || producer.department || producer.region) && <> · <span>{producer.location || producer.department || producer.region}</span></>}
+            </p>}
+          </div>
+          <div className={styles.editorialLead}>
+            <div className={styles.editorialGallery}>
+              <ProductImageGallery images={allImages} videoUrl={product.videoUrl} productName={product.name} badge={product.badge} bonusPoints={product.bonusPoints} compact />
+              {showCultureBadge && <div className={styles.galleryCulture}><ProductCultureBadge cultureMode={product.cultureMode!} className="text-xs md:text-sm"/></div>}
+            </div>
+            <section aria-label="Profil du produit" data-product-profile-details className={styles.editorialProfile}>
+              <h2 className={styles.editorialProfileTitle}>Le profil</h2>
+              {profile.preview ? <p className={styles.profilePreview}>{profile.preview}</p> : <p className={styles.profilePreview}>Description de cette référence non renseignée.</p>}
+              {profile.expanded && <details className={styles.profileDisclosure}><summary>Lire la description complète</summary><p>{product.description}</p></details>}
+            </section>
+          </div>
+          <div className={styles.editorialDetails}>
+            <ProductAromas product={product} />
+            <ProductDetailAnalysis product={product} editorial />
+            {producer && <Link href={`/boutique?selection=all&producteur=${encodeURIComponent(producer.id)}#producteurs`} aria-label={`Portrait de ${brandName}`} className={styles.editorialProducer}>
+              {producer.image && <div className={styles.producerPhoto}><Image src={producer.image} alt="" fill sizes="56px" /></div>}
+              <div><p className={styles.eyebrow}>{product.category === "fleurs" && isOwnProduct(product) ? "Référence maison" : "Le producteur"}</p><strong>{brandName}</strong>{(producer.location || producer.department || producer.region) && <small>{producer.location || producer.department || producer.region}</small>}</div><span aria-hidden="true">›</span>
+            </Link>}
+            {product.category === "fleurs" && <p className={styles.attribution}>Vendue par Les Chanvriers Bretons et expédiée de Bretagne.</p>}
+            {tastingSummary ? <ProductTastingBadge summary={tastingSummary} /> : null}
+            {!product.variantOptions?.length && <div className={styles.pricePanel}>
+              <span className={styles.price}>{formatPrice(product.price)}{formatLabel}</span>
+              {typeof product.originalPrice === "number" && product.originalPrice > product.price && <span className="text-lg font-bold text-charcoal line-through">{formatPrice(product.originalPrice)}{formatLabel}</span>}
+              {hasActiveProductPromo(product) && <span className="border-2 border-ink bg-yellow px-2 py-1 text-xs font-black uppercase text-ink">-{product.promoPercent}%</span>}
+            </div>}
+            <ProductDetailActions product={product} lowStockThresholdGrams={lowStockThresholdGrams} shippingConfig={getShippingPricingConfig()} showDeliverySummary={product.category === "fleurs"} editorial />
+            <div className={styles.backLinks}>
+              {origin && <p className="w-full text-sm font-semibold">{[shopOriginLabel(origin), originProducerName].filter(Boolean).join(" · ")}</p>}
+              <Link data-ui-commerce="secondary" data-ui-shape="control" href={origin ? shopResultsHref(origin) : `/boutique/${categorySlug}`} scroll={origin ? false : undefined} className="btn-cartoon btn-secondary inline-flex min-h-11 items-center px-4 text-xs">{origin ? "← Retour aux résultats" : `Voir les ${getCatalogCategoryBySlug(categorySlug)?.sentenceLabel ?? "produits de la catégorie"}`}</Link>
+              <Link data-ui-commerce="secondary" data-ui-shape="control" href="/boutique" className="btn-cartoon btn-secondary inline-flex min-h-11 items-center px-4 text-xs">Accueil du Marché</Link>
             </div>
           </div>
         </article>

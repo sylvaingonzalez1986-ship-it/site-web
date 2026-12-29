@@ -1,8 +1,8 @@
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { Product } from "@/data/products";
-import { ProductDetailActions } from "./ProductDetailActions";
+import { ProductDetailActions, ProductDetailAnalysis } from "./ProductDetailActions";
 
 vi.mock("@/context/CartContext", () => ({
   useCart: () => ({ addToCart: vi.fn(), cartLoading: false }),
@@ -63,7 +63,7 @@ describe("ProductDetailActions server-rendered offer controls", () => {
     expect(available).not.toContain("En réapprovisionnement");
     expect(available).toContain("Ajouter au panier");
   });
-  it("shows a real shipping estimate after the add button and before the profile and analysis", () => {
+  it("preserves the legacy contest order and shows a real shipping estimate", () => {
     const html = renderToStaticMarkup(createElement(ProductDetailActions, {
       product: { ...product, variantOptions: undefined, price: 4, analysisPdf: "/analyses/lot.pdf" },
       shippingConfig: { relayFeeEur: 4.9, homeFeeEur: 6.9, freeShippingThresholdEur: 89 },
@@ -74,6 +74,23 @@ describe("ProductDetailActions server-rendered offer controls", () => {
     expect(html.indexOf("Ajouter au panier")).toBeLessThan(html.indexOf("Total livré estimé"));
     expect(html.indexOf("Total livré estimé")).toBeLessThan(html.indexOf("Le profil en détail"));
     expect(html.indexOf("Le profil en détail")).toBeLessThan(html.indexOf('/analyses/lot.pdf'));
+  });
+
+  it("places the real published analysis before the editorial purchase controls, without duplicating it",()=>{
+    const selected={...product,variantOptions:undefined,price:4,analysisPdf:"/analyses/lot.pdf"};
+    const html=renderToStaticMarkup(createElement(Fragment,null,
+      createElement("section",{"data-product-profile-details":true},"Le profil"),
+      createElement(ProductDetailAnalysis,{product:selected,editorial:true}),
+      createElement(ProductDetailActions,{product:selected,editorial:true,shippingConfig:{relayFeeEur:4.9,homeFeeEur:6.9,freeShippingThresholdEur:89},showDeliverySummary:true})
+    ));
+    expect(html.indexOf("Le profil")).toBeLessThan(html.indexOf("/analyses/lot.pdf"));
+    expect(html.indexOf("/analyses/lot.pdf")).toBeLessThan(html.indexOf("Ajouter au panier"));
+    expect(html.match(/href="\/analyses\/lot.pdf"/gu)).toHaveLength(1);
+    expect(html).toMatch(/Total livré estimé<\/span> <strong>8,90\s*€/u);
+  });
+  it("does not invent a link or analysis when the document is missing",()=>{
+    const html=renderToStaticMarkup(createElement(ProductDetailAnalysis,{product,editorial:true}));
+    expect(html).toContain("Pas de document publié");expect(html).not.toContain('target="_blank"');
   });
 
 });
