@@ -14,6 +14,7 @@ import { useCmsStore } from "@/hooks/useCmsStore";
 import { getActiveCatalogCategories } from "@/lib/catalog-categories";
 import styles from "./Footer.module.css";
 import { CookieSettingsButton } from "@/components/cookies/CookieSettingsButton";
+import { MarketShelfMotionPreference } from "@/components/boutique/MarketShelfMotionPreference";
 
 const MARKET_SUPPORT_LINKS = [
   { href: "/analyse-laboratoire-cbd", label: "Lire une analyse CBD" },
@@ -60,10 +61,10 @@ function FooterLinkList({ links }: { links: FooterLink[] | readonly FooterLink[]
 export function Footer() {
   const pathname = usePathname();
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
-  return <FooterContent />;
+  return <FooterContent showMarketMotionPreference={pathname === "/boutique"} />;
 }
 
-function FooterContent() {
+function FooterContent({showMarketMotionPreference}: {showMarketMotionPreference: boolean}) {
   const { store, loading } = useCmsStore();
   const { pages: cmsPages } = useCmsPages();
   const footer = store.content.footer;
@@ -165,6 +166,7 @@ function FooterContent() {
               <h2 id="footer-information-title" className={styles.columnTitle}>Informations</h2>
               <FooterLinkList links={legalLinks} />
               <CookieSettingsButton className={styles.cookieSettings} />
+              {showMarketMotionPreference && <MarketShelfMotionPreference />}
             </section>
           </nav>
         </div>
