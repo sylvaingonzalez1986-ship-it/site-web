@@ -12,6 +12,7 @@ import {
   computeNeighborProducerIds,
 } from "@/lib/boutique-helpers";
 import { getProductCardTastingSummaries } from "@/lib/product-card-tasting-backend";
+import { getMarketShelfProducts } from "@/lib/market-shelf";
 import { getCurrentProductRotationDay } from "@/lib/product-rotation-server";
 import { shopSearchParams } from "@/lib/shop-origin";
 import { isContestNotebookEnabledServer } from "@/lib/contest-notebook-access";
@@ -72,6 +73,7 @@ export default async function BoutiquePage({ searchParams }: PageProps<"/boutiqu
       }).toString()}
       shippingConfig={getShippingPricingConfig()}
       rotationDay={rotationDay}
+      weeklyShelfProducts={getMarketShelfProducts(store.products, boutique.marketShelf, rotationDay)}
       boutique={boutique}
       producers={store.producers}
       ownProducer={ownProducer}

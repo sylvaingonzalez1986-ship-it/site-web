@@ -100,6 +100,18 @@ describe("admin store write safeguards", () => {
     expect(mocks.notifyIndexNow).toHaveBeenCalledWith(["/boutique"]);
   });
 
+  it("keeps a saved weekly shelf when an older editor omits it and accepts a deliberate manual choice", async () => {
+    const savedShelf = { enabled: true, mode: "weekly", productIds: ["a", "b", "c"], producerId: null };
+    mocks.readStore.mockResolvedValue({ ...store, content: { ...store.content, boutique: { ...store.content.boutique, marketShelf: savedShelf } } });
+    const old = await PUT(new Request("http://localhost/api/admin/store", { method:"PUT", body:JSON.stringify(store) }));
+    expect(old.status).toBe(200);
+    expect(mocks.writeStore.mock.calls[0][0].content.boutique.marketShelf).toEqual(savedShelf);
+    const changed = await PUT(new Request("http://localhost/api/admin/store", { method:"PUT", body:JSON.stringify({ ...store, content:{...store.content,boutique:{...store.content.boutique,marketShelf:{enabled:true,mode:"manual",productIds:["b","a","b"],producerId:null}}} }) }));
+    expect(changed.status).toBe(200);
+    expect(mocks.writeStore.mock.calls[1][0].content.boutique.marketShelf).toEqual({enabled:true,mode:"manual",productIds:["b","a"],producerId:null});
+    expect(mocks.writeStore.mock.calls[1][0].orders).toEqual(store.orders);
+  });
+
   it("keeps aroma choices from older editors but accepts explicit replacement, hiding and reset", async () => {
     mocks.readStore.mockResolvedValue({ ...store, products: [
       { id: "saved", aromaIds: ["pin"] }, { id: "hidden", aromaIds: [] },

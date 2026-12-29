@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { AdminMarketShelf } from "@/components/admin/AdminMarketShelf";
 import { ProductAromaField } from "@/components/admin/ProductAromaField";
 import { ProductStockNoticeField } from "@/components/admin/ProductStockNoticeField";
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
@@ -2091,6 +2092,8 @@ export function AdminPanel({ initialView, showContest }: { initialView: AdminVie
               </button>
             </div>
 
+            <AdminMarketShelf value={draft.content.boutique.marketShelf} products={draft.products} producers={draft.producers} ownProducer={ownProducer}
+              onChange={marketShelf=>setDraft(current=>({...current,content:{...current.content,boutique:{...current.content.boutique,marketShelf}}}))} />
             <div className="cartoon-panel mt-6 bg-white p-4">
               <label className="block text-xs font-semibold uppercase tracking-[0.1em] text-charcoal">
                 Seuil alerte stock bas (en g)

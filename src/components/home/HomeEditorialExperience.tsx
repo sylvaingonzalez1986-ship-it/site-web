@@ -13,7 +13,7 @@ import { HomeRewardsSection } from "@/components/home/HomeRewardsSection";
 import { CBD_NATUREL_CANONICAL_ANSWER } from "@/lib/cbd-natural-answer";
 import { getOwnProducer, resolveProductProducer } from "@/lib/own-producer";
 import { isRenderableImageSource } from "@/lib/image-source";
-import { getHomeFeaturedProducts } from "@/lib/home-featured-products";
+import { getMarketShelfProducts, normalizeMarketShelf } from "@/lib/market-shelf";
 import type { HomeSection, PublicStoreResponse } from "@/types/store";
 import styles from "./HomeEditorialExperience.module.css";
 
@@ -33,8 +33,8 @@ export function HomeEditorialExperience({ initialStore, rotationDay, gameOpen, s
   const { content, products, sections } = initialStore;
   const home = content.home;
   const homeSections = sections.home;
-  const showFeaturedProducts = isSectionVisible(homeSections, "products");
-  const featuredProducts = getHomeFeaturedProducts(products, rotationDay);
+  const showFeaturedProducts = isSectionVisible(homeSections, "products") && normalizeMarketShelf(content.boutique.marketShelf).enabled;
+  const featuredProducts = getMarketShelfProducts(products, content.boutique.marketShelf, rotationDay);
   const producerById = new Map(initialStore.producers.map(producer => [producer.id, producer]));
   const ownProducer = getOwnProducer(content.boutique);
   const customSections = homeSections.filter(

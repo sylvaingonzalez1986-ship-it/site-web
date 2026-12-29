@@ -9,6 +9,8 @@ import { ArrowRight, ChevronDown } from "lucide-react";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { CustomSection } from "@/components/CustomSection";
 import { ProductCard, type ShopCardOrigin } from "@/components/ProductCard";
+import { MarketShelf } from "@/components/boutique/MarketShelf";
+import { getMarketShelfProducer } from "@/lib/market-shelf";
 import { MarketShipping } from "@/components/boutique/MarketShipping";
 import { ProducerBar } from "@/components/boutique/ProducerBar";
 import { ShopPriceSortControl } from "@/components/boutique/ShopPriceSortControl";
@@ -96,6 +98,7 @@ type BoutiquePageClientProps = {
   initialSearch: string;
   shippingConfig: ShippingPricingConfig;
   rotationDay: number;
+  weeklyShelfProducts?: Product[];
   boutique: PublicStoreResponse["content"]["boutique"];
   producers: Producer[];
   ownProducer: Producer;
@@ -113,6 +116,7 @@ export function BoutiquePageClient({
   initialSearch,
   shippingConfig,
   rotationDay,
+  weeklyShelfProducts = [],
   boutique,
   producers,
   ownProducer,
@@ -232,6 +236,9 @@ export function BoutiquePageClient({
   const resultLabel = effectiveFilter === "all" ? null : effectiveFilter === "promos" ? "Promotions" : categoryLabels[effectiveFilter];
   const filtered = Boolean(farm || resultLabel || showcaseMode !== "all" || effectiveCultureFilter !== "all" || priceSort);
   const title = showcaseMode === "all" ? resultLabel ?? (flowersOnly ? "Les fleurs" : RESULTS_TITLE.all) : RESULTS_TITLE[showcaseMode];
+  // The storefront's original grid, filters, daily order, and return anchors stay untouched.
+  const shelfProducts = !filtered && !filtersOpen && !selectedProducerId ? weeklyShelfProducts : [];
+  const shelfProducer = getMarketShelfProducer(boutique.marketShelf, allProducts, shelfProducts, producers, ownProducer);
   const originControls = (
     <div className={styles.navigation} role="group" aria-label="Origine des produits">
       {marketTabs.map(({ mode, label, tutorial }) => (
@@ -369,6 +376,7 @@ export function BoutiquePageClient({
         return (
           <div key={section.id} className={spacingClass}>
             {stockCount > 0 && <MarketShipping config={shippingConfig} />}
+            {shelfProducts.length > 0 && <MarketShelf products={shelfProducts} producers={producers} producer={shelfProducer} onShowProducer={setProducer} />}
             {resultsHeading}
             <div data-shop-list-view="market" className={`${styles.grid} grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 xl:grid-cols-4`}>
               {displayedProducts.map((product, index) => {

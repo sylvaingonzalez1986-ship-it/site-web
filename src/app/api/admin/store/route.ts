@@ -11,6 +11,7 @@ import {
 import { ADMIN_STORE_STALE_MESSAGE, isAdminStoreRevision } from "@/lib/admin-store-revision";
 import { collectChangedStorefrontPaths, notifyIndexNow } from "@/lib/indexnow";
 import { countReplacementCharacters } from "@/lib/text-encoding-repair";
+import { normalizeMarketShelf } from "@/lib/market-shelf";
 import type { CmsStore } from "@/types/store";
 
 export const runtime = "nodejs";
@@ -88,6 +89,11 @@ export async function PUT(request: Request) {
     );
     const saved = await writeStoreByBackend({
       ...payload,
+      content: { ...payload.content, boutique: {
+        ...payload.content.boutique,
+        // Older Admin tabs that omit the new CMS control cannot erase a saved selection.
+        marketShelf: normalizeMarketShelf(payload.content.boutique?.marketShelf ?? current.content.boutique.marketShelf),
+      } },
       orders: current.orders,
       products: [...editableProducts, ...preservedPrintfulProducts],
     }, payload.adminRevision);

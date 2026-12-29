@@ -1,4 +1,5 @@
 import type { Product, VatRate } from "@/data/products";
+import type { MarketShelfConfig } from "@/lib/market-shelf";
 
 export type OrderStatus =
   | "new"
@@ -260,6 +261,7 @@ export type SiteContent = {
     emptyMessage: string;
     addButtonLabel: string;
     lowStockThresholdGrams: number;
+    marketShelf?: MarketShelfConfig;
     copainsSectionTitle: string;
     copainsSectionDescription: string;
     ownProducerLabel: string;

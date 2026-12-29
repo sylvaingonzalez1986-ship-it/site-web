@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Product, ProductCategory } from "@/data/products";
 import { getSiteUrl } from "@/lib/site-url";
+import { normalizeMarketShelf } from "@/lib/market-shelf";
 import type { BlogPost, CmsStore } from "@/types/store";
 
 const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
@@ -107,8 +108,16 @@ export function collectChangedStorefrontPaths(
     paths.add("/");
   }
 
+  const { marketShelf: previousShelf, ...previousBoutique } = previous.content.boutique;
+  const { marketShelf: nextShelf, ...nextBoutique } = next.content.boutique;
+  // This editorial choice changes only the shared shelf on these two pages.
+  if (differs(normalizeMarketShelf(previousShelf), normalizeMarketShelf(nextShelf))) {
+    paths.add("/");
+    paths.add("/boutique");
+  }
+
   if (
-    differs(previous.content.boutique, next.content.boutique) ||
+    differs(previousBoutique, nextBoutique) ||
     differs(previous.sections.boutique, next.sections.boutique) ||
     differs(previous.producers, next.producers)
   ) {

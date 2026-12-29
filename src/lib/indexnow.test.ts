@@ -50,6 +50,13 @@ describe("IndexNow", () => {
     ]);
   });
 
+  it("notifies only the two shared shelf pages when editorial selection changes", () => {
+    const previous=store([product()]);
+    const next=store([product()]);
+    next.content.boutique.marketShelf={enabled:true,mode:"manual",productIds:["heaven"],producerId:null};
+    expect(collectChangedStorefrontPaths(previous,next)).toEqual(["/","/boutique"]);
+  });
+
   it("notifies the regional pillar when producer information changes", () => {
     const previous = store([product()]);
     const next = {
