@@ -1,0 +1,13 @@
+import {beforeEach, expect, it, vi} from "vitest";
+const mocks=vi.hoisted(()=>({enabled:vi.fn(),session:vi.fn(),snapshot:vi.fn()}));
+vi.mock("@/lib/customer-backend",()=>({getCurrentCustomerSessionByBackend:mocks.session}));
+vi.mock("@/lib/kanab-quest-player-request-access",()=>({isKqGameRequestEnabled:mocks.enabled}));
+vi.mock("@/lib/supabase/kanab-quest-market-backend",()=>({getKqMarketSnapshot:mocks.snapshot}));
+import {GET} from "./route";
+const id='c0a00002-0000-4000-8000-000000000002';
+const request=(f=id)=>new Request(`http://localhost/api/arena/placard/jury-offers?flowerId=${f}&owner=forged`);
+beforeEach(()=>{vi.clearAllMocks();mocks.enabled.mockResolvedValue(true);mocks.session.mockResolvedValue({customerId:'real-owner'});mocks.snapshot.mockResolvedValue({lots:[]});});
+it('requires access and an authenticated owner',async()=>{mocks.enabled.mockResolvedValue(false);expect((await GET(request())).status).toBe(404);mocks.enabled.mockResolvedValue(true);mocks.session.mockResolvedValue(null);expect((await GET(request())).status).toBe(401);expect(mocks.snapshot).not.toHaveBeenCalled();});
+it('rejects invalid ID before reading',async()=>{expect((await GET(request('not-a-uuid'))).status).toBe(400);expect(mocks.snapshot).not.toHaveBeenCalled();});
+it('uses only the authenticated owner and exact preview, without returning foreign data',async()=>{const r=await GET(request());expect(r.status).toBe(200);expect(r.headers.get('cache-control')).toContain('no-store');expect(mocks.snapshot).toHaveBeenCalledWith('real-owner',[id],{previewOnly:true});expect(await r.json()).toEqual({preview:null});});
+it('masks backend errors',async()=>{mocks.snapshot.mockRejectedValue(Error('secret'));const r=await GET(request());expect(r.status).toBe(503);expect(JSON.stringify(await r.json())).not.toContain('secret');});

@@ -231,3 +231,15 @@ it("une vente confirmée appartient au bon lot et ne se confond pas avec l’off
   expect(observedMarkup(seen, {flowerId:"lot-a"}).achieved).toContain("sale");
   expect(observedMarkup({"[data-commerce-lot]:not([data-warehouse-extracts])":{"data-commerce-flower":"lot-a","[data-commerce-preparation] [data-preparation-details][open], [data-sale-conditions][open]":"yes"}},{flowerId:"lot-a"}).achieved).toEqual(["commerce"]);
 });
+
+it("never credits a jury receipt from another lot in the same cycle",()=>{
+ const cycle={flowerId:"lot-a",runId:"run-a"};
+ const foreign=observedMarkup({"[data-individual-jury-receipt], [data-loic-jury-history]":{"data-individual-jury-receipt":"lot-b"}},cycle);
+ expect(foreign.achieved).not.toContain("individualJury");
+ const selected=observedMarkup({"[data-individual-jury-receipt], [data-loic-jury-history]":{"data-individual-jury-receipt":"lot-a"}},cycle);
+ expect(selected.achieved).toContain("individualJury");
+ const history=observedMarkup({"[data-individual-jury-receipt], [data-loic-jury-history]":{"data-loic-jury-history":"lot-a"}},cycle);
+ expect(history.achieved).toContain("individualJury");
+ const pending=observedMarkup({"[data-open-individual-jury]:enabled, [data-confirm-individual-jury]:enabled":{"data-open-individual-jury":"lot-a"}},cycle);
+ expect(pending.relevant).toContain("individualJury");expect(pending.achieved).not.toContain("individualJury");
+});

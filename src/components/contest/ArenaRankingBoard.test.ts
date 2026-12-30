@@ -77,7 +77,7 @@ describe("village ranking board", () => {
     expect(failed).toContain("Réessayer");
     expect(failed).not.toContain("Joueur 86");
     const empty = render({ rows: [] });
-    expect(empty).toContain("Une dégustation validée, un duel ou des points d’entreprise suffisent");
+    expect(empty).toContain("Un avis validé, des points d’entreprise ou une qualification par l’Arène permettent");
     expect(empty).not.toContain("Réessayer");
   });
 

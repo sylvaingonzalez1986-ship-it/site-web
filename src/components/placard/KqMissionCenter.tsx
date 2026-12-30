@@ -29,7 +29,7 @@ const TRACK_TITLES: Record<KqMissionTrack, string> = {
   staff: "Personnel",
   social: "Réseaux",
   collection: "Collection",
-  jury: "Jury & duels",
+  jury: "Lots évalués",
   finance: "Finances",
   prospecting: "Prospection",
 };

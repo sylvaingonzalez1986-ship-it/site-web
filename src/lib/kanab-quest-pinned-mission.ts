@@ -35,6 +35,7 @@ export type KqMissionTarget = { view: KqMissionDestination; options?: { staffSec
 export function getKqMissionTarget(code: KqMissionCode, tutorial = false): KqMissionTarget {
   const definition = KQ_MISSION_DEFINITIONS.find(item => item.code === code)!;
   if (definition.track === "prospecting" && !tutorial) return { view: "market", options: { marketSection: "prospecting" } };
+  if (definition.track === "jury") return tutorial ? { view: "arena" } : { view: "harvests", options: { harvestSection: "storage" } };
   if (definition.track === "finance") return { view: "staff", options: { staffSection: "accounting" } };
   if (definition.track === "trim") return { view: "workshop", options: { warehouseSection: "processing" } };
   if (["cured_lots", "quality_cured_lots"].includes(definition.metric)) return { view: "harvests", options: { harvestSection: "storage" } };

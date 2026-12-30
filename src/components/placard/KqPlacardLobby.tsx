@@ -18,7 +18,7 @@ import { KqVisitChanges } from "./KqVisitChanges";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import type { PlacardMapOpen } from "./KqPlacardMap";
 import styles from "./KqPlacardLobby.module.css";
-import { dailyTourActions, dailyTourDate, markDailyTourSeen, mergeDailyTourSeen, parseDailyCulture, parseDailyTourSeen, parseDailyResultReceipts, parseDailyReminderPreference, shouldOpenDailyTour, type DailyCulture, type DailyTourAction, type DailyTourSeen } from "@/lib/kq-daily-tour";
+import { dailyTourActions, dailyTourDate, dailyCultureCopy, markDailyTourSeen, mergeDailyTourSeen, parseDailyCulture, parseDailyTourSeen, parseDailyResultReceipts, parseDailyReminderPreference, shouldOpenDailyTour, type DailyCulture, type DailyTourAction, type DailyTourSeen } from "@/lib/kq-daily-tour";
 import type { ArenaDaily, ArenaClosedResult } from "@/lib/kq-arena-daily";
 import { useKqLanguage } from "./KqLanguage";
 import type { KqMissionTrack } from "@/lib/kanab-quest-missions";
@@ -46,7 +46,7 @@ type LobbySnapshot = {
   cashCents: number;
 };
 
-export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective, dailyOwnerId, dailyArena, dailyClosure, dailyResultsStatus, onRetryResults, onPlayArena, gameGeneration, dailyAutoHost, onOpenTour, onCloseTour, onDailyAction, onPersonalMission, onPersonalArena, onWorldLife }: {
+export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, visitOwnerId, objectiveHost, onFollowObjective, dailyOwnerId, dailyArena, dailyClosure, dailyResultsStatus, onRetryResults, onPlayArena, gameGeneration, dailyAutoHost, onOpenTour, onAutoOpenTour, onCloseTour, onDailyAction, onPersonalMission, onPersonalArena, onWorldLife }: {
   visitOwnerId?: string;
   onOpen: PlacardMapOpen;
   workAvailability?: KqPlayerWorkAvailability;
@@ -63,6 +63,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   gameGeneration?: string;
   dailyAutoHost?: HTMLDivElement | null;
   onOpenTour?: () => void;
+  onAutoOpenTour?: () => boolean;
   onCloseTour?: () => void;
   onDailyAction?: (action: DailyTourAction) => void;
   onPersonalMission?: (track?: KqMissionTrack) => void;
@@ -105,6 +106,28 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const resumeHeading = useRef<HTMLHeadingElement>(null);
+  const lastPlayerInput = useRef(-Infinity);
+  const pressedPointers = useRef(new Set<number>());
+  useEffect(() => {
+    const pointers = pressedPointers.current;
+    const noteInput = () => { lastPlayerInput.current = performance.now(); };
+    const start = (event: PointerEvent) => { pointers.add(event.pointerId); noteInput(); };
+    const end = (event: PointerEvent) => { pointers.delete(event.pointerId); noteInput(); };
+    document.addEventListener("pointerdown", start, true);
+    document.addEventListener("pointerup", end, true);
+    document.addEventListener("pointercancel", end, true);
+    document.addEventListener("keydown", noteInput, true);
+    const clear = () => { pointers.clear(); noteInput(); };
+    window.addEventListener("blur", clear);
+    return () => {
+      document.removeEventListener("pointerdown", start, true);
+      document.removeEventListener("pointerup", end, true);
+      document.removeEventListener("pointercancel", end, true);
+      document.removeEventListener("keydown", noteInput, true);
+      window.removeEventListener("blur", clear);
+      pointers.clear();
+    };
+  }, []);
   const activityPolling = useRef<ReturnType<typeof startArenaVisiblePolling> | null>(null);
   const storagePolling = useRef<ReturnType<typeof startArenaVisiblePolling> | null>(null);
   const [attentionState, setAttentionState] = useState<{ api: typeof api; value: KqPlacardResumeAttention } | null>(null);
@@ -261,24 +284,50 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       try { window.localStorage.setItem(dailyKey, JSON.stringify(current));window.localStorage.setItem(resultReceiptKey,JSON.stringify(current.results??[])); } catch { /* Reopening is still prevented in this session. */ }
     };
     if (visitOwnerId) { mark(); return; }
-    if (!dailyAutoHost || !onOpenTour || !reminderReady || !reminders) return;
+    if (!dailyAutoHost || !onAutoOpenTour || !reminderReady || !reminders) return;
+    let opening = false;
+    let timer: number | undefined;
+    let deferredAttempts = 0;
     const tryOpen = () => {
-      if (dailyAutoHost.hidden || !dailyAutoHost.isConnected || document.hidden || document.querySelector("dialog[open], [data-team-expanded], [data-sylvain-guide]:not([hidden]), [data-village-paused], [data-village-visit], [data-village-building-open]")) return;
+      if (opening || dailyAutoHost.hidden || !dailyAutoHost.isConnected || document.hidden || document.querySelector("dialog[open], [data-activity-open=true], [data-team-expanded], [data-sylvain-guide]:not([hidden]), [data-village-paused], [data-village-visit], [data-village-building-open]")) return;
       if (!shouldOpenDailyTour(tourDay, tourActions, readSeen(), reminders)) return;
-      mark();
-      onOpenTour();
+      // Do not steal a deliberate tap or keyboard action during the transition.
+      const quietFor = performance.now() - lastPlayerInput.current;
+      if (pressedPointers.current.size || quietFor < 650) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(tryOpen, pressedPointers.current.size ? 200 : 650 - quietFor + 20);
+        return;
+      }
+      // Only a genuinely visible tour marks receipts (visitOwnerId above).
+      // A stale timer or a guarded navigation must not consume the reminder.
+      opening = onAutoOpenTour();
+      if (!opening && deferredAttempts++ < 3) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(tryOpen, 250);
+      }
     };
     // Observe only the local world; after a menu closes, a pending introduction can appear.
     const hostWorld = dailyAutoHost.parentElement;
     const observer = new MutationObserver(tryOpen);
-    if (hostWorld) observer.observe(hostWorld, { subtree: true, attributes: true, attributeFilter: ["hidden","open","data-team-expanded","data-village-paused","data-village-visit","data-village-building-open"] });
+    if (hostWorld) observer.observe(hostWorld, { subtree: true, attributes: true, attributeFilter: ["hidden","open","data-activity-open","data-team-expanded","data-village-paused","data-village-visit","data-village-building-open"] });
     document.addEventListener("visibilitychange", tryOpen);
-    const timer = window.setTimeout(tryOpen, 250);
+    timer = window.setTimeout(tryOpen, 250);
     return () => { observer.disconnect(); window.clearTimeout(timer); document.removeEventListener("visibilitychange", tryOpen); };
-  }, [dailyKey, resultReceiptKey, tourDay, dailyLoading, tourActions, api, visitOwnerId, dailyAutoHost, onOpenTour, reminders, reminderReady]);
+  }, [dailyKey, resultReceiptKey, tourDay, dailyLoading, tourActions, api, visitOwnerId, dailyAutoHost, onAutoOpenTour, reminders, reminderReady]);
 
   const resume = getKqPlacardResume(snapshot, storage, attention, workAvailability, culture);
-  const nextAction = resume.primary;
+  // Keep the summary and the daily card consistent without overriding urgent
+  // storage, inspection or finance advice. Use only a confirmed matching run.
+  const resumeDaily = resume.kind === "culture" && resume.primary
+    ? tourCultures?.find(item => !resume.primary?.options?.runId || item.runId === resume.primary.options.runId)
+    : undefined;
+  const resumeCopy = resumeDaily ? dailyCultureCopy(resumeDaily, lang) : undefined;
+  const nextAction = resume.primary && resumeDaily && resumeCopy ? {
+    ...resume.primary, eyebrow: en ? "Action required" : "Action requise",
+    title: resumeCopy.title, description: [resumeCopy.zone, resumeCopy.deadline].filter(Boolean).join(" · "),
+    buttonLabel: resumeCopy.button,
+    options: { ...resume.primary.options, runId: resumeDaily.runId, zoneId: resumeDaily.zoneId, focusCycle: true },
+  } : resume.primary;
   const worldOmitKeys = useMemo(() => kqWorldLifeOmitKeys({
     missionKeys: worldReads.scope===worldScope ? worldReads.missionOmit : [],
     pinnedMission,
@@ -289,7 +338,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const openResumeView = onOpen;
   const openPrimary = () => {
     if (!nextAction) return;
-    if (resume.kind === "storage") { onOpen("harvests", { harvestSection: "storage", flowerId: nextAction.options?.flowerId }); return; }
+    if (resume.kind === "storage" || resume.kind === "jury") { onOpen("harvests", { harvestSection: "storage", flowerId: nextAction.options?.flowerId }); return; }
     const { destination, options } = nextAction;
     openResumeView(destination === "shop" || destination === "storage" ? "workshop" : destination,
       options ?? (destination === "storage" ? { warehouseSection: "storage" } : destination === "shop" ? { catalog: true }
@@ -312,7 +361,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   // A confirmed wait is useful when it has a clear next time; do not surface incomplete data.
   const tourCompact = dailyAutoHost && tourActions.length > 0 && !dailyLoading && onOpenTour && createPortal(
     <section className={styles.worldObjective} aria-label={en?"Daily round":"Tour du jour"} data-kq-daily-shortcut>
-      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? en?"Crops":"Cultures" : action.kind === "lot" ? en?"Harvests":"Récoltes" : (action.result?.rank!=null||action.result?.protected===true) ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
+      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? (action.count === 1 ? dailyCultureCopy(action.culture, lang).title : en ? `${action.count} crops to check` : `${action.count} cultures à traiter`) : action.kind === "lot" ? en?"Harvests":"Récoltes" : (action.result?.rank!=null||action.result?.protected===true) ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
       <button type="button" onClick={onOpenTour}>{en?"My daily round":"Mon tour du jour"} <ArrowRight size={15} aria-hidden="true" /></button>
     </section>, dailyAutoHost);
   const compact = !tourCompact && objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || culture?.kind === "waiting" && resume.kind === "culture-waiting") && createPortal(

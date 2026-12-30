@@ -200,3 +200,47 @@ describe("Arena tasting-first rankings in PostgreSQL", () => {
     expect(rights.rows[0]).toEqual({ private_read: false, anonymous: false, authenticated: false, service: true });
   });
 });
+
+it("qualifies free closed card encounters, combines historical wins, and preserves scores and frozen rankings", async () => {
+  const reward=readFileSync("supabase/migrations/20261018000400_arena_reward_score_v3.sql","utf8");
+  await db.exec(`CREATE TABLE public.arena_customer_reward_seasons(season_code text PRIMARY KEY,status text,min_human_battles integer);
+    INSERT INTO public.arena_customer_reward_seasons VALUES('current','active',3);
+    CREATE TABLE public.kq_v8_attempts(owner_id uuid,day date,submitted_at timestamptz,entry jsonb,PRIMARY KEY(owner_id,day));
+    CREATE FUNCTION public.kq_arena_settle_customer_rewards_v3(text,jsonb,jsonb,text,integer,boolean) RETURNS boolean LANGUAGE plpgsql AS $$
+      DECLARE standing jsonb:=$2; v_season public.arena_customer_reward_seasons%rowtype;
+      BEGIN SELECT * INTO v_season FROM public.arena_customer_reward_seasons WHERE season_code=$1;
+      RETURN (standing->>'wins')::INTEGER+(standing->>'losses')::INTEGER>=v_season.min_human_battles; END$$;`);
+  await db.exec(reward.slice(reward.indexOf("CREATE FUNCTION public.kq_arena_reward_current_standings"),reward.indexOf("ALTER FUNCTION public.rpc_arena_freeze_customer_reward_snapshot")));
+  const cutover=readFileSync("supabase/migrations/20261230202000_kq_pot_card_qualification.sql","utf8");
+  await taste(1);
+  await db.exec(`INSERT INTO public.kq_rank_profiles(user_id,season_points,wins) VALUES('${user(2)}',100,2);
+    INSERT INTO public.kq_equipment_wallets VALUES('${user(3)}'); INSERT INTO public.business_fixture VALUES('${user(3)}',90);
+    INSERT INTO public.kq_v8_attempts VALUES
+    ('${user(2)}',current_date-2,((current_date-2)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(4)}',current_date-2,((current_date-2)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(4)}',current_date-3,((current_date-3)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(5)}',current_date-3,((current_date-3)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(4)}',current_date-4,((current_date-4)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(6)}',current_date-4,((current_date-4)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(7)}',current_date-4,NULL,NULL),
+    ('${user(8)}',current_date-5,((current_date-5)+time '20:00') AT TIME ZONE 'Europe/Paris','{}'),
+    ('${user(4)}',current_date+1,now(),'{}'),('${user(9)}',current_date+1,now(),'{}');`);
+  const original=await ranking();
+  await db.exec(cutover); await db.exec(cutover);
+  const rows=await ranking() as (Entry & {qualifyingMatches:number})[];
+  expect(rows.slice(0,original.length).map(({qualifyingMatches,...r})=>r)).toEqual(original);
+  expect(rows.find(r=>r.userId===user(2))?.qualifyingMatches).toBe(3);
+  expect(rows.find(r=>r.userId===user(4))).toMatchObject({score:0,qualifyingMatches:3});
+  expect(rows.some(r=>r.userId===user(5))).toBe(false);
+  expect(rows.some(r=>r.userId===user(8))).toBe(false);
+  expect(Number((await db.query<{n:string}>("SELECT rpc_kq_pot_qualification_progress('current',$1) n",[user(5)])).rows[0].n)).toBe(1);
+  expect(Number((await db.query<{n:string}>("SELECT rpc_kq_pot_qualification_progress('current',$1) n",[user(7)])).rows[0].n)).toBe(0);
+  const standings=(await db.query<{v:unknown[]}>("SELECT kq_arena_reward_current_standings('current') v")).rows[0].v;
+  expect(standings).toEqual(expect.arrayContaining([expect.objectContaining({playerId:user(4),score:0,qualifyingMatches:3})]));
+  const plan=(await db.query<{v:{topRewards:{userId:string}[]}}>("SELECT kq_arena_reward_plan_v3($1,100,3) v",[standings])).rows[0].v;
+  expect(plan.topRewards.map(r=>r.userId)).toEqual(expect.arrayContaining([user(1),user(2),user(4)]));
+  expect(plan.topRewards.some(r=>r.userId===user(3))).toBe(false);
+  await db.exec("UPDATE kq_seasons SET status='closed' WHERE season_code='current'; UPDATE arena_customer_reward_seasons SET status='frozen' WHERE season_code='current'");
+  const before=await db.query("SELECT * FROM kq_arena_leaderboard_snapshots");
+  await db.exec(cutover);expect((await db.query("SELECT * FROM kq_arena_leaderboard_snapshots")).rows).toEqual(before.rows);
+},30000);

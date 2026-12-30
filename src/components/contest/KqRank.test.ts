@@ -40,7 +40,7 @@ describe("Le Général, relevé privé",()=>{
   it("rend le siège inéligible vacant même en tête",()=>{
     const pool=makeRankFixture(7,"ineligible");
     expect(pool.viewer?.estimatedGrams).toBeNull();
-    expect(html(pool)).toContain("Encore 2 duels humains sans achat");
+    expect(html(pool)).toContain("Encore 2 rencontres classées sans achat");
     expect(html(pool)).not.toContain("Aucun lot attribué. Estimation");
   });
   it("ne présente pas une projection comme une attribution",()=>{

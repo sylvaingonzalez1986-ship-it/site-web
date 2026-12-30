@@ -1,7 +1,7 @@
 /** Pedagogical cursor only. These values never authorize a game command. */
 export type KqLoicIdentity = { zoneId?: string; runId?: string; flowerId?: string };
 export type KqLoicEvidence = KqLoicIdentity & { transferred?: true; sold?: true };
-export const KQ_LOIC_CYCLE_STEPS = ["harvest","drying","transfer","storage","trim","commerce","sale","returnBed"] as const;
+export const KQ_LOIC_CYCLE_STEPS = ["harvest","drying","transfer","storage","trim","individualJury","commerce","sale","returnBed"] as const;
 export type KqLoicCycleStep = typeof KQ_LOIC_CYCLE_STEPS[number];
 export type KqLoicCycle = KqLoicEvidence & { steps?: KqLoicCycleStep[] };
 export function isLoicCycleStep(value: string): value is KqLoicCycleStep {
@@ -49,7 +49,7 @@ export function reconcileKqLoicCycle(current: KqLoicCycle | undefined, evidence:
   return JSON.stringify(next) === JSON.stringify(current) ? current : next;
 }
 
-export function getKqLoicCycleHref(cycle: KqLoicCycle, view: "game" | "drying" | "storage" | "trim" | "sales" | "bed"): string | undefined {
+export function getKqLoicCycleHref(cycle: KqLoicCycle, view: "game" | "drying" | "storage" | "trim" | "jury" | "sales" | "bed"): string | undefined {
   const q = new URLSearchParams();
   if (view === "game" || view === "bed") {
     if (view === "bed") {
@@ -63,8 +63,8 @@ export function getKqLoicCycleHref(cycle: KqLoicCycle, view: "game" | "drying" |
       if (cycle.zoneId) q.set("zone", cycle.zoneId);
     }
   } else {
-    q.set("view", view === "sales" ? "market" : "workshop");
-    q.set("section", view === "trim" ? "processing" : view);
+    q.set("view", view === "sales" ? "market" : view === "jury" ? "harvests" : "workshop");
+    q.set("section", view === "trim" ? "processing" : view === "jury" ? "storage" : view);
     if (cycle.flowerId) q.set("flower", cycle.flowerId);
   }
   return `/arene/placard?${q}`;

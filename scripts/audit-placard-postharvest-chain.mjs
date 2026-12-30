@@ -9,12 +9,12 @@ export async function auditPostharvestChain({ origin, output, browser, targetId,
   const result=[];
   const loic = process.env.KQ_LOIC_CYCLE === "1";
   const guideKey = "kq:sylvain-guide:v1:journey-local-fixture";
-  for(const [width,height] of (process.env.KQ_POSTHARVEST_MOTION === '1' ? [[390,844]] : [[320,710],[390,844],[1280,900]])){
+  for(const [width,height] of (process.env.KQ_POSTHARVEST_MOTION === '1' ? [[390,844]] : [[320,710],[390,844],[844,390],[1280,900]])){
     const context=await browser.createBrowserContext();
     const page=await context.newPage();
     await page.setCacheEnabled(false);
-    const mobile=width<500;
-    await page.setViewport({width,height,hasTouch:mobile,isMobile:mobile});
+    const mobile=width<500||width===844;
+    await page.setViewport({width,height,hasTouch:mobile,isMobile:mobile,isLandscape:width===844});
     if (loic) await page.evaluateOnNewDocument((key,id)=>{
       if (!sessionStorage.getItem("loic-cycle-fixture")) {
         localStorage.setItem(key,JSON.stringify({mode:"active",completed:["warehouse","install","prepare","supplies","launch","next"],skipped:[],selected:null,cycle:{flowerId:id,steps:["harvest","drying"]}}));

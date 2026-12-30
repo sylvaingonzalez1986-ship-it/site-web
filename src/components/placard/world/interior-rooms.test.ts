@@ -19,11 +19,31 @@ const cutawayDestinations = {
   office: ["view=staff", "view=staff&section=team", "view=staff&section=candidates", "view=staff&section=accounting"],
   market: ["view=market&section=overview", "view=market&section=prospecting", "view=market&section=showcase", "view=market&section=management&business=brand", "view=market&section=management&business=merch", "view=market&section=management&business=marketing"],
   missions: ["view=missions", "view=missions&section=community"],
-  arena: ["view=arena", "view=harvests&section=storage"],
+  arena: ["view=competition", "view=harvests&section=storage"],
   shop: ["view=shop", "view=shop&tab=collection", "view=shop&section=buddies"],
 } as const;
 
 describe("public cutaway rooms", () => {
+  it("names the harbour office without changing the saved shop ID or its card destinations", () => {
+    const room = createInteriorRoom("shop");
+    expect(room.name).toBe("Capitainerie");
+    expect(room.id).toBe("shop");
+    const decor = createInteriorRoomArt(room, { cutaway: true });
+    const walls = new Group();
+    let settled = 0;
+    try {
+      for (const name of ["harbour-chart", "harbour-lifebuoy", "harbour-rope", "shop-loic-hand", "shop-flag"]) expect(decor.getObjectByName(name), name).toBeDefined();
+      addBuildingWallPrint(walls, "shop", () => { settled++; });
+      expect(settled).toBe(1);
+      expect(walls.children).toHaveLength(0);
+    } finally { disposeInteriorArt(decor); }
+
+    expect(room.objects.filter(object => object.href).map(object => [object.id, object.href])).toEqual([
+      ["packs", "/arene/placard?view=shop"],
+      ["collection", "/arene/placard?view=shop&tab=collection"],
+      ["buddies", "/arene/placard?view=shop&section=buddies"],
+    ]);
+  });
   it.each(Object.entries(cutawayDestinations))("%s draws its open foreground and links its activity furniture", (id, queries) => {
     const room = createInteriorRoom(id as keyof typeof cutawayDestinations);
     const objects = room.objects.filter(object => object.kind !== "exit");

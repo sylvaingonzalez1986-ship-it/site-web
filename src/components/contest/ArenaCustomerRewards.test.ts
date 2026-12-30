@@ -25,15 +25,15 @@ describe("customer reward eligibility and tied prizes", () => {
   it("shows an eligible tasting-only player's reward without requiring duels", () => {
     const html = render({ viewer: { rank: 1, battles: 0, tastedFlowerCount: 1, eligible: true, estimatedGrams: 27, grant: null } });
     expect(html).toContain("estimation 27 g");
-    expect(html).toContain("1 fleur(s) dégustée(s) · 0 duel(s) humain(s)");
-    expect(html).toContain("1 fleur achetée avec un avis validé ou 3 duels humains minimum");
+    expect(html).toContain("1 fleur(s) dégustée(s) · 0 rencontre(s) classée(s)");
+    expect(html).toContain("1 fleur achetée avec un avis validé ou 3 rencontres classées minimum");
     expect(html).not.toContain("duels requis terminés");
     expect(html).not.toContain("duel(s) humain(s) pour devenir éligible");
   });
 
   it("offers both eligibility paths to an unqualified v3 player", () => {
     const html = render({ viewer: { rank: 8, battles: 1, tastedFlowerCount: 0, eligible: false, estimatedGrams: null, grant: null } });
-    expect(html).toContain("Fais valider un avis sur une fleur achetée ou termine encore 2 duel(s) humain(s)");
+    expect(html).toContain("Fais valider un avis sur une fleur achetée ou termine encore 2 rencontre(s) classée(s)");
     expect(html).not.toContain("Tu occupes la place récompensée");
   });
 

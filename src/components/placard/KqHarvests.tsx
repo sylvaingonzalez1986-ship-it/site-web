@@ -24,9 +24,10 @@ const parisDate = new Intl.DateTimeFormat("fr-FR", {
   weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
 });
 
-export function KqHarvests({ embedded = false, section, initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse, onOpenDrying }: {
+export function KqHarvests({ embedded = false, section, initialFilter = "all", initialFlowerId, onSectionChange, onOpenArena, onOpenMarket, onOpenGame, onOpenWarehouse, onOpenDrying }: {
   embedded?: boolean;
   section: "overview" | "storage";
+  initialFilter?: "all" | "jury";
   initialFlowerId?: string;
   draftOwnerId?: string;
   onSectionChange: (section: "overview" | "storage", flowerId?: string) => void;
@@ -42,7 +43,8 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
   const [storage, setStorage] = useState<KqStorageSnapshot | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<string>(initialFilter);
+  useEffect(() => { setFilter(initialFilter); }, [initialFilter]);
   const [lastOpenedFlower, setLastOpenedFlower] = useState<string>();
   const targetFlowerId = initialFlowerId ?? lastOpenedFlower;
   const page = useRef<HTMLElement>(null);
@@ -127,7 +129,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
         primary: onOpenDrying ? <div className={styles.actions}><button type="button" className={styles.primary} onClick={() => onOpenDrying(row.id)}>Voir le lot au Séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : undefined,
       }} />;
     }
-    const { primary: mainAction, alternatives, reason, deadline, state } = getKqHarvestJourney(row, storage?.serverNow);
+    const { primary: mainAction, alternatives, reason, deadline, state } = getKqHarvestJourney(row, storage?.serverNow, !api.isTutorial);
     function control(action: NonNullable<typeof mainAction>, primary = false) {
       const label = action.label;
       return action.destination === "trim"
@@ -153,7 +155,7 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
   const filterLabel = (label: string, count: number) => !loaded ? label
     : `${label} · ${count}${errors.length ? ` connue${count > 1 ? "s" : ""}` : ""}`;
   const harvestCounts = [
-      { label: "Jury et duels", value: rows.filter(row => ["jury", "queued", "duel"].includes(row.state)).length, tone: "ink" as const },
+      { label: api.isTutorial ? "Jury et duels" : "Jury à traiter", value: rows.filter(row => ["jury", "queued", "duel"].includes(row.state)).length, tone: "ink" as const },
       { label: "Au Séchoir", value: rows.filter(row => row.drying).length, tone: "gold" as const },
       { label: "Stockage à vérifier", value: rows.filter(row => row.state === "storage" && !row.drying).length, tone: "ink" as const },
       { label: "Trim à terminer", value: rows.filter(row => row.state === "trim").length, tone: "gold" as const },
@@ -168,12 +170,12 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
     <nav className={styles.tabs} data-kq-palette="choices" aria-label="Parcours des récoltes">
       <button className={retro.sectionSign} type="button" data-harvest-overview aria-current={section === "overview" ? "page" : undefined} onClick={() => onSectionChange("overview", targetFlowerId)}>Toutes mes récoltes</button>
       <button className={retro.sectionSign} type="button" aria-current={section === "storage" ? "page" : undefined} onClick={() => onSectionChange("storage", targetFlowerId)}>Stockage & affinage</button>
-      <button className={retro.sectionSign} type="button" onClick={() => onOpenArena(targetFlowerId)}>Jury & duels</button>
+      {api.isTutorial && <button className={retro.sectionSign} type="button" onClick={() => onOpenArena(targetFlowerId)}>Jury & duels</button>}
     </nav>
     {section === "storage" ? <>
       {onOpenDrying ? <div className={styles.actions}><button type="button" data-harvest-drying onClick={() => onOpenDrying(targetFlowerId)}>Voir le séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : null}
       <KqHarvestStorage initialFlowerId={targetFlowerId} onOpenMarket={onOpenMarket} onOpenArena={onOpenArena} onOpenOverview={flowerId => onSectionChange("overview", flowerId)} onOpenWarehouse={onOpenWarehouse} showOverviewLink={false} /></> : <>
-      <div className={styles.toolbar}><label className={styles.filterControl}><span className={styles.visuallyHidden}>Filtrer les récoltes</span><select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">{filterLabel("Toutes les récoltes", rows.length)}</option><option value="jury">{filterLabel("Jury et duels", juryCount)}</option><option value="stock">{filterLabel("Préparation et vente", rows.length - juryCount)}</option></select><ChevronDown size={18} className={styles.filterChevron} aria-hidden="true" /></label><button type="button" aria-label="Actualiser les récoltes" onClick={() => void polling.current?.refresh()}><RefreshCw size={18} aria-hidden="true" /></button></div>
+      <div className={styles.toolbar}><label className={styles.filterControl}><span className={styles.visuallyHidden}>Filtrer les récoltes</span><select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">{filterLabel("Toutes les récoltes", rows.length)}</option><option value="jury">{filterLabel(api.isTutorial ? "Jury et duels" : "Jury à traiter", juryCount)}</option><option value="stock">{filterLabel("Préparation et vente", rows.length - juryCount)}</option></select><ChevronDown size={18} className={styles.filterChevron} aria-hidden="true" /></label><button type="button" aria-label="Actualiser les récoltes" onClick={() => void polling.current?.refresh()}><RefreshCw size={18} aria-hidden="true" /></button></div>
       {loaded && rows.length > 0 && errors.length ? <p className={styles.partialSummary} data-harvest-summary-unavailable>Liste partielle : seules les récoltes retrouvées sont comptées.</p> : null}
       {errors.map(error => <p role="alert" key={error} className={styles.error}>{error} <button type="button" onClick={() => void polling.current?.refresh()}>Réessayer</button></p>)}
       {targetFlowerId && selection !== "selected" ? <div ref={selectionNotice} className={styles.selectionNotice} data-harvest-selection={selection} tabIndex={-1} role={selection === "unavailable" ? "alert" : "status"}><div><strong>Lot {targetFlowerId.slice(0, 8)}</strong><p>{selection === "loading" ? "Recherche dans tes récoltes…" : selection === "unavailable" ? "Impossible de retrouver ce lot tant que les données sont indisponibles." : "Ce lot n’apparaît plus dans tes récoltes. Il a pu être vendu ou transformé."}</p></div>{selection !== "loading" ? <button type="button" data-harvest-selection-retry onClick={retrySelection}><RefreshCw size={15} aria-hidden="true" /> Réessayer</button> : null}</div> : null}
@@ -186,10 +188,10 @@ export function KqHarvests({ embedded = false, section, initialFlowerId, onSecti
           { label: "Terminer le séchage", detail: "Ouvre le lot au Séchoir. Une fois sec, transfère-le au Stockage.", art: "help-time" },
           { label: "Ranger et affiner", detail: "Au Stockage, l’affinage avance même hors connexion. Consulte la date sur le lot.", art: "warehouse" },
           { label: "Trimer dans l’Atelier", detail: "Toi ou un employé, pendant l’affinage.", art: "help-workshop" },
-          { label: "Jury individuel", detail: "Après le trim et l’affinage, fais noter ton lot au Stockage. Tu gardes le stock et la Fleur d’Arène.", art: "help-quality" },
+          { label: "Jury individuel", detail: "Après le trim et l’affinage, fais noter ton lot au Stockage. Ton lot garde son stock.", art: "help-quality" },
           { label: "Préparer la vente", detail: "Ouvre Commerce pour comparer les offres.", art: "commerce" },
         ]} />
-        <KqHelpNote>En duel classé ou en entraînement, tu dépenses la Fleur d’Arène au verdict. Le stock reste disponible.</KqHelpNote>
+        <KqHelpNote>Le jury et l’Arène sont distincts : tu peux vendre ton lot sans disputer de partie de cartes et dés.</KqHelpNote>
       </KqHelpDashboard></details>
     </>}
   </main>;

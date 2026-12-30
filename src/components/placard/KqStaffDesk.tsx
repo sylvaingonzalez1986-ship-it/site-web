@@ -214,11 +214,12 @@ function EmployeeWork({ employee, snapshot, prepare, disabled, fixedKind, onOpen
   </div>;
 }
 
-type TeamDeskProps = { initialTab?: KqStaffPanelId; onOpenTrim?: (employeeId: string) => void };
+type TeamDeskProps = { initialTab?: KqStaffPanelId; initialEmployeeId?: string; onOpenTrim?: (employeeId: string) => void };
 
-export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenTrim, onOpenShop, onAccountingChange }: {
+export function KqStaffDesk({ embedded = false, initialTab = "overview", initialEmployeeId, onOpenTrim, onOpenShop, onAccountingChange }: {
   embedded?: boolean;
   initialTab?: KqStaffPanelId | "accounting";
+  initialEmployeeId?: string;
   onOpenTrim?: TeamDeskProps["onOpenTrim"];
   onOpenShop?: (equipmentCode?: string) => void;
   onAccountingChange?: (accounting: boolean) => void;
@@ -239,18 +240,18 @@ export function KqStaffDesk({ embedded = false, initialTab = "overview", onOpenT
       <button type="button" className={retro.sectionSign} data-staff-department="team" aria-pressed={!accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(false); }}>Équipe</button>
       <button type="button" className={retro.sectionSign} data-staff-department="accounting" aria-pressed={accounting} onClick={() => { setJumpToPayroll(false); selectAccounting(true); }}>Comptabilité</button>
     </nav>
-    {accounting ? <KqTreasuryDesk embedded onOpenShop={openShop} onOpenPayroll={() => { setJumpToPayroll(true); selectAccounting(false); }} /> : <TeamDesk key={jumpToPayroll ? "payroll" : initialTab} initialTab={jumpToPayroll ? "payroll" : initialTab === "accounting" ? "overview" : initialTab} onOpenTrim={onOpenTrim} />}
+    {accounting ? <KqTreasuryDesk embedded onOpenShop={openShop} onOpenPayroll={() => { setJumpToPayroll(true); selectAccounting(false); }} /> : <TeamDesk key={jumpToPayroll ? "payroll" : initialTab} initialTab={jumpToPayroll ? "payroll" : initialTab === "accounting" ? "overview" : initialTab} initialEmployeeId={initialEmployeeId} onOpenTrim={onOpenTrim} />}
   </section>;
 }
 
-function TeamDesk({ initialTab = "overview", onOpenTrim }: TeamDeskProps) {
+function TeamDesk({ initialTab = "overview", initialEmployeeId, onOpenTrim }: TeamDeskProps) {
   const router = useRouter();
   const api = useKqTutorialApi();
   const player = useKqSocialPlayer();
   const [planMotionPaused, setPlanMotionPaused] = useState(false);
   const [tab, setTab] = useState<KqStaffPanelId>(initialTab);
   const [candidateCode, setCandidateCode] = useState<string | null>(null);
-  const [employeeId, setEmployeeId] = useState<string | null>(null);
+  const [employeeId, setEmployeeId] = useState<string | null>(initialEmployeeId ?? null);
   const [planningMode, setPlanningMode] = useState<"day" | "week">("week");
   const [employeeSheet, setEmployeeSheet] = useState<{ id: string; name: string; origin: HTMLElement | null } | null>(null);
   const [contractTarget, setContractTarget] = useState<{ id: string; mode: "manage" | "rehire"; origin: HTMLElement | null } | null>(null);
@@ -391,7 +392,7 @@ function TeamDesk({ initialTab = "overview", onOpenTrim }: TeamDeskProps) {
           const member = snapshot.state.employees.find(employee => employee.id === id);
           return member ? <KqStaffPortrait person={member} /> : null;
         }} />
-        <KqStaffWorkPlan snapshot={snapshot} snapshotReceivedAt={controller.snapshotReceivedAt} disabled={locked} motionPaused={tab !== "team" || planMotionPaused || !!employeeSheet} onToggleMotion={() => setPlanMotionPaused(value => !value)} selectedStation={assignment?.station} onSelectActor={() => { if (!locked) { setAssignment(null); setEmployeeId(null); } }} onOpenEmployee={openEmployeeSheet} onOpenPlanning={(id, mode) => openEmployeePlanning(mode, id)} employeeSheetDisabled={busy || !!controller.pending} onAssign={assignToPost} renderPortrait={employee => <KqStaffPortrait person={employee} />} renderScenePortrait={employee => <KqStaffPortrait person={employee} view="full" />} renderPlayerPortrait={player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : undefined} renderPlayerScenePortrait={player.profile ? <ChanvrierAvatar profile={player.profile} view="full" /> : undefined} />
+        <KqStaffWorkPlan initialEmployeeId={initialEmployeeId} snapshot={snapshot} snapshotReceivedAt={controller.snapshotReceivedAt} disabled={locked} motionPaused={tab !== "team" || planMotionPaused || !!employeeSheet} onToggleMotion={() => setPlanMotionPaused(value => !value)} selectedStation={assignment?.station} onSelectActor={() => { if (!locked) { setAssignment(null); setEmployeeId(null); } }} onOpenEmployee={openEmployeeSheet} onOpenPlanning={(id, mode) => openEmployeePlanning(mode, id)} employeeSheetDisabled={busy || !!controller.pending} onAssign={assignToPost} renderPortrait={employee => <KqStaffPortrait person={employee} />} renderScenePortrait={employee => <KqStaffPortrait person={employee} view="full" />} renderPlayerPortrait={player.profile ? <ChanvrierAvatar profile={player.profile} view="portrait" /> : undefined} renderPlayerScenePortrait={player.profile ? <ChanvrierAvatar profile={player.profile} view="full" /> : undefined} />
         {assignment ? <section className={styles.panel} data-staff-assignment-panel data-assignment-station={assignment.station} aria-labelledby="staff-assignment-heading">
           <header className={styles.sectionHeader}><h3 ref={assignmentHeading} id="staff-assignment-heading" tabIndex={-1}>{assignment.employeeId === "player" ? "Toi" : assignedEmployee?.name ?? "Salarié indisponible"} · {assignment.station === "training" ? "Formation" : KQ_STAFF_SKILLS[assignment.station]}</h3><button type="button" disabled={locked} onClick={() => { const station = assignment.station; setAssignment(null); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-staff-station="${station}"]`)?.focus()); }}>Annuler l’affectation</button></header>
           {assignment.employeeId === "player" && assignment.station !== "training" ? <KqPlayerWorkDesk key={`player:${assignment.station}`} snapshot={snapshot} prepare={prepare} disabled={locked} fixedKind={assignment.station} /> : assignedEmployee ? <EmployeeWork key={`${assignedEmployee.id}:${assignment.station}`} employee={assignedEmployee} snapshot={snapshot} prepare={prepare} disabled={locked} fixedKind={assignment.station} onOpenWeekly={() => openEmployeePlanning("week", assignedEmployee.id)} /> : <p>Ce salarié ne fait plus partie de l’équipe active. Choisis une autre personne sur le plan.</p>}

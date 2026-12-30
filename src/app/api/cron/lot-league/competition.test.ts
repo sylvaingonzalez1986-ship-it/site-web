@@ -29,25 +29,26 @@ describe("Ordonnancement indépendant des duels", () => {
     expect(rpc.mock.calls.map(([name]) => name)).toEqual(["rpc_kq_competition_pending", "rpc_kq_competition_write"]);
   });
 
-  it("règle les nouveaux duels même si le gel de la ligue échoue", async () => {
+  it("règle les nouveaux duels sans appeler la ligue retirée", async () => {
     rpc.mockImplementation(async (name: string) => {
       if (name === "rpc_kq_lot_league_freeze") throw new Error("league down");
       return { data: name === "rpc_kq_competition_pending" ? [{ id: "pair" }] : 1, error: null };
     });
     const result = await GET(request());
-    expect(result.status).toBe(503);
+    expect(result.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("rpc_kq_competition_write", { p_results: [{ id: "pair" }] });
+    expect(rpc).not.toHaveBeenCalledWith("rpc_kq_lot_league_freeze");
   });
 
-  it("n’admet rien de nouveau en maintenance et conserve la file historique", async () => {
+  it("n’admet rien en maintenance, la ligue historique est fermée", async () => {
     vi.stubEnv("KQ_GAME_MAINTENANCE", "true");
     expect((await GET(request())).status).toBe(200);
-    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["rpc_kq_lot_league_pending"]);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("ne lance jamais l’Arène sans son feu vert indépendant", async () => {
     vi.stubEnv("KQ_COMPETITION_RANKED_ENABLED", "false");
     expect((await GET(request())).status).toBe(200);
-    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["rpc_kq_lot_league_freeze", "rpc_kq_lot_league_pending"]);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

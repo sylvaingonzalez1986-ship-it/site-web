@@ -15,7 +15,7 @@ import css from "./KqRank.module.css";
 type Props = { shortLabel?: boolean; snapshot?: ArenaCustomerRewardPool; inline?: boolean; onDuel?: () => void; onCompetition?: () => void; className?: string };
 const number = (n: number) => n.toLocaleString("fr-FR", {maximumFractionDigits: 1});
 const grams = (n?: number | null) => n != null && Number.isFinite(n) ? number(n) + " g" : "Non disponible";
-const duels = (n:number) => n + (n === 1 ? " duel humain" : " duels humains");
+const duels = (n:number) => n + (n === 1 ? " rencontre classée" : " rencontres classées");
 
 function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
   if (!pool) return null;
@@ -26,7 +26,7 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
   const known = Boolean(summary && viewer);
   const rank = known ? viewer?.rank : null;
   const tasting = pool.rankingFormulaVersion === ARENA_FORMULA_VERSION;
-  const remaining = viewer ? Math.max(0, pool.minimumHumanBattles - viewer.battles) : null;
+  const remaining = viewer?.battles != null ? Math.max(0, pool.minimumHumanBattles - viewer.battles) : null;
   const draw = rank && rank > ARENA_CUSTOMER_REWARD_TOP_SIZE && viewer?.eligible;
   const shares = pool.topRewards.reduce((sum,row) => sum + row.estimatedGrams,0);
   const vacant = pool.wholePoolGrams - shares - surprise.estimatedGrams;
@@ -54,9 +54,9 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
     </div>
     <p className={css.status} data-frozen={pool.status === "frozen"} role="status">{!viewer ? "Connecte-toi pour connaître ta part." : !summary ? "Classement indisponible : qualification à vérifier." :
       <><strong data-eligible={viewer.eligible}>{viewer.eligible == null ? "Éligibilité à confirmer" : viewer.eligible ? "Éligible" : "Non éligible"}</strong>
-      {active && !viewer.eligible && remaining != null && remaining > 0 ? " · Encore " + duels(remaining) + " sans achat, gagnés ou perdus" + (tasting ? ", ou un avis validé sur une fleur admissible achetée cette saison." : ".") :
+      {active && !viewer.eligible && remaining != null && remaining > 0 ? " · Encore " + duels(remaining) + " sans achat, gagnées ou perdues" + (tasting ? ", ou un avis validé sur une fleur admissible achetée cette saison." : ".") :
        !settled ? draw ? surprise.estimatedGrams ? " · Fleur Surprise : une chance sur " + surprise.eligiblePlayers + ". Aucun lot attribué." : " · Fleur Surprise : pas encore de gramme à tirer." : " · Aucun lot attribué." : grant?.kind === "surprise" ? " · Fleur Surprise" : null}{pool.status === "frozen" && <span className={css.frozenLabel}>Saison clôturée · attribution en attente</span>}</>}</p>
-    {active && known && onDuel && <button className={`${css.action} ${css.duelAction}`} type="button" onClick={onDuel}>Préparer un duel humain</button>}
+    {active && known && onDuel && <button className={`${css.action} ${css.duelAction}`} type="button" onClick={onDuel}>Jouer à l’Arène</button>}
     {onCompetition && <div className={css.competition}><span><small>Classement distinct du Général</small></span><button className={`${css.action} ${css.competitionAction}`} type="button" onClick={onCompetition}>Classement de l’Arène <span aria-hidden="true">→</span></button></div>}
     <details className={css.rules}><summary>Dates et remise du lot</summary><div className={css.terms}><span>Clôture : <b>{rankDeadline(pool.endsAt)}</b></span><span>Remise : <b>{rankDelivery(pool.formulaVersion)}</b></span></div></details>
     {known && <details data-loic-rank-details data-loic-contributions={score ? "ready" : "unavailable"}><summary data-sylvain-target="general-points">Mes points et le rang suivant</summary>
@@ -67,7 +67,7 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
       {tasting && <p>L’entreprise cumule les points de surface moyenne cultivée sur les 720 dernières heures réelles, de ventes HT de la saison et de réputation actuelle. Chaque contribution progresse de moins en moins vite. Les dépenses ne sont pas déduites. Tu peux gagner des points même à perte. Les points d’entreprise seuls ne qualifient pas pour le Pot.</p>}
       <p>{next ? "Rang #" + next.rank + " : " + number(next.score) + " pts" + (summary?.score != null ? " · Écart : " + number(next.score - summary.score) + " pts." : ".") : rank === 1 ? "Tu es en tête." : "Pas encore de rang de référence."}
       {summary && summary.tied > 1 && " " + summary.tied + " ex æquo à ton rang."} {tasting && "À égalité de total, le Carnet départage, puis les duels et l’entreprise."}</p>
-      <p>Qualification : {viewer?.battles}/{pool.minimumHumanBattles} duels humains terminés{tasting && " ou " + (viewer?.tastedFlowerCount ?? "—") + "/1 fleur admissible avec avis validé"}. Un adversaire et une Fleur d’Arène sont nécessaires par duel.</p>
+      <p>Qualification : {viewer?.battles ?? "—"}/{pool.minimumHumanBattles} rencontres humaines classées terminées{tasting && " ou " + (viewer?.tastedFlowerCount ?? "—") + "/1 fleur admissible avec avis validé"}. Les rencontres classées de cartes comptent après 21 h. Les anciens duels de fleurs restent acquis. L’avis validé est une voie indépendante.</p>
     </details>}
     <details><summary>Répartition du Pot · {grams(pool.poolGrams)}</summary>
       <ArenaRewardFunding pool={pool} />
@@ -81,7 +81,7 @@ function RankSheet({snapshot: pool, onDuel, onCompetition}: Props) {
     </details>
     <details><summary>Pourquoi mon score change depuis le village ?</summary>
       <p>Le village additionne la cote, des bonus de saison et de réputation plafonnés, et l’entreprise. Seul le Général détermine les parts du Pot.</p>
-      <p>La Ligue des lots de 21 h, le jury individuel et l’entraînement ne comptent pas comme duels humains. Les missions et ton grade témoignent de ta progression, sans attribuer de part.</p>
+      <p>Le jury individuel et l’entraînement ne comptent pas comme rencontres humaines classées. Les missions et ton grade témoignent de ta progression, sans attribuer de part.</p>
     </details>
   </section>;
 }

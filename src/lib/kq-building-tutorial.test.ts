@@ -6,7 +6,7 @@ describe("L’aide de l’Arène", () => {
     expect(tutorialForLocation({ view: "competition" })).toBe("competition");
     const { moves } = BUILDING_TUTORIALS.competition;
     expect(moves.map(move => move.target)).toEqual([
-      "[data-arena-training]",
+      "[data-arena-other-modes]",
       "[data-arena-station=competition-table]",
       "[data-arena-station=competition-board]",
     ]);

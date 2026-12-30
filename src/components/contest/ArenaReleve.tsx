@@ -197,7 +197,7 @@ export function ArenaReleveMeeting({ meeting, onClose, onCompleted }: { meeting:
       : meeting === 'workshop' ? workshopComplete : definition.lessons.length > 0 && definition.lessons.every(id => completed.includes(id));
   const finish = () => { onCompleted?.(); onClose(); };
   const currentNav: PlacardNavKey = isCommerce ? COMMERCE_NAV[destination] : meeting === 'bank' ? 'treasury' : meeting === 'community' ? 'missions' : meeting === 'notebook' ? 'shop' : 'workshop';
-  const placeTitle = isCommerce ? COMMERCE_PLACES[destination] : meeting === 'bank' ? 'Banque' : meeting === 'community' ? 'Mes missions & personnage' : meeting === 'notebook' ? 'Maison des cartes · Collection' : 'L’Entrepôt';
+  const placeTitle = isCommerce ? COMMERCE_PLACES[destination] : meeting === 'bank' ? 'Banque' : meeting === 'community' ? 'Mes missions & personnage' : meeting === 'notebook' ? 'Capitainerie · Collection' : 'L’Entrepôt';
   const availableCommerce: PlacardNavKey[] = meeting === 'social' ? ['social', 'staff', 'treasury'] : isCommerce ? ['market', 'social', 'staff', 'treasury', 'harvests', 'workshop'] : [];
   const unavailable = Object.fromEntries(NAV_KEYS.filter(key => key !== 'hub' && key !== currentNav && !availableCommerce.includes(key)).map(key => [key, 'Reviens aux rencontres pour choisir un autre exercice.'])) as Partial<Record<PlacardNavKey, string>>;
   const guide: ReleveGuideStep[] = complete ? [{ id: 'meeting-complete', selector: '[data-releve-finish-meeting]', title: 'Une nouvelle corde à ton arc', instruction: 'Tu as essayé les gestes de cette rencontre. Termine-la pour choisir un autre exercice.' }]

@@ -13,7 +13,7 @@ import styles from "./ArenaCustomerRewards.module.css";
 export type ArenaCustomerRewardPool = {
   summary?: RankSummary | null;
   rankingRevision?: string | null;
-  viewer?: { rank: number | null; battles: number; tastedFlowerCount?: number; eligible?: boolean; estimatedGrams: number | null; grant: { grams: number; kind: string } | null } | null;
+  viewer?: { rank: number | null; battles: number | null; tastedFlowerCount?: number; eligible?: boolean; estimatedGrams: number | null; grant: { grams: number; kind: string } | null } | null;
   rankingFormulaVersion?: string;
   minimumTastedFlowers?: number | null;
   seasonCode: string;
@@ -86,12 +86,12 @@ export function ArenaCustomerRewardPot({
   const [diceRolling, setDiceRolling] = useState(false);
   const [diceError, setDiceError] = useState("");
   const viewer = rewardPool?.viewer;
-  const viewerEntry = viewer?.rank ? { rank: viewer.rank, wins: viewer.battles, losses: 0 } : null;
+  const viewerEntry = viewer?.rank ? { rank: viewer.rank, wins: viewer.battles ?? 0, losses: 0 } : null;
   const viewerReward = viewer?.estimatedGrams !== null && viewer?.estimatedGrams !== undefined
     ? { rewardRank: viewer.rank, estimatedGrams: viewer.estimatedGrams } : null;
   const viewerBattles = viewer?.battles ?? 0;
   const tastingEligible = rewardPool?.rankingFormulaVersion === ARENA_FORMULA_VERSION;
-  const eligibilityCopy = tastingEligible ? `1 fleur achetée avec un avis validé ou ${rewardPool?.minimumHumanBattles ?? 3} duels humains minimum` : `${rewardPool?.minimumHumanBattles ?? 3} duels officiels minimum`;
+  const eligibilityCopy = tastingEligible ? `1 fleur achetée avec un avis validé ou ${rewardPool?.minimumHumanBattles ?? 3} rencontres classées minimum` : `${rewardPool?.minimumHumanBattles ?? 3} duels officiels minimum`;
   const viewerEligible = viewer?.eligible ?? Boolean(rewardPool && viewerBattles >= rewardPool.minimumHumanBattles);
   const viewerIsSurpriseEligible = Boolean(rewardPool && viewerEntry && viewerEligible && viewerEntry.rank > 10);
   const [selectedRank, setSelectedRank] = useState(1);
@@ -123,8 +123,8 @@ export function ArenaCustomerRewardPot({
     ? `Tu occupes la place récompensée #${viewerReward.rewardRank} · estimation ${viewerReward.estimatedGrams} g.`
     : viewerIsSurpriseEligible
       ? "Tu as une chance dans La Fleur Surprise, comme chaque participant éligible hors Top 10."
-      : viewerEntry && rewardPool && !viewerEligible
-        ? tastingEligible ? `Fais valider un avis sur une fleur achetée ou termine encore ${Math.max(0, rewardPool.minimumHumanBattles - viewerBattles)} duel(s) humain(s) pour devenir éligible.` : `${rewardPool.minimumHumanBattles - viewerBattles} duel(s) officiel(s) à terminer pour devenir éligible.`
+      : viewer && rewardPool && !viewerEligible && viewer.battles != null
+        ? tastingEligible ? `Fais valider un avis sur une fleur achetée ou termine encore ${Math.max(0, rewardPool.minimumHumanBattles - viewerBattles)} rencontre(s) classée(s) pour devenir éligible.` : `${rewardPool.minimumHumanBattles - viewerBattles} duel(s) officiel(s) à terminer pour devenir éligible.`
         : viewerPseudo
           ? "Entre au classement général pour rejoindre la récompense client."
           : "Connecte-toi pour suivre ta place et ton éligibilité.";
@@ -192,7 +192,7 @@ export function ArenaCustomerRewardPot({
       {!rewardPool ? <p className={styles.availability} role="status">{loading ? "Comptage du bocal…" : unavailable ? "Le compteur est momentanément indisponible. Réessaie en actualisant la page." : "Aucune dotation disponible pour le moment."}</p> : null}
       {rewardPool ? <div className={styles.personal} aria-live="polite">
         <div><span className={styles.eyebrow}>Ta place dans la récolte</span><p>{settled ? viewer?.grant ? `Tu as remporté ${viewer.grant.grams} g de fleurs${viewer.grant.kind === "surprise" ? " avec la Fleur Surprise" : " au classement"}. ${prizeRules ? "Commande ton lot pour 0 €, livraison comprise." : "Retrouve ton bon dans le panier."}` : viewer ? "Aucune récompense attribuée à ton compte pour cette saison." : "Les récompenses sont attribuées. Connecte-toi pour consulter ton résultat." : !open ? "Les lancers sont fermés. Les gains restent estimatifs jusqu’à leur attribution." : statusCopy}</p>
-          {open && viewerEntry ? <small>Rang #{viewerEntry.rank} · {tastingEligible ? `${viewer?.tastedFlowerCount ?? 0} fleur(s) dégustée(s) · ${viewerBattles} duel(s) humain(s)` : `${Math.min(viewerBattles, rewardPool.minimumHumanBattles)}/${rewardPool.minimumHumanBattles} duels requis terminés`}</small> : null}
+          {open && viewerEntry ? <small>Rang #{viewerEntry.rank} · {tastingEligible ? `${viewer?.tastedFlowerCount ?? 0} fleur(s) dégustée(s) · ${viewerBattles} rencontre(s) classée(s)` : `${Math.min(viewerBattles, rewardPool.minimumHumanBattles)}/${rewardPool.minimumHumanBattles} duels requis terminés`}</small> : null}
         </div>
         {settled && viewer?.grant ? prizeRules
           ? <Link href="/arene/lots">Commander mon lot <Gift size={17} aria-hidden="true" /></Link>

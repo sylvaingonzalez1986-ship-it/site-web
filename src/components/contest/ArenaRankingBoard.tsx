@@ -53,14 +53,14 @@ const titles = { general: "Le classement général", tasting: "Les meilleurs tes
 const intros = {
   general: "Découvre des fleurs, remporte des duels et développe ton entreprise. Chaque progrès compte.",
   tasting: "Une nouvelle fleur achetée et un avis validé : 100 points de plus pour tes découvertes.",
-  duels: "Affronte les autres chanvriers. Chaque point gagné en duel fait progresser ton score.",
+  duels: "Les points de duels historiques restent acquis au Général.",
   business: "Cultive, développe tes ventes et construis ta réputation. Trois façons de grandir.",
 };
 const scoreHeadings = { general: "Score général", tasting: "Points dégustation", duels: "Points duels", business: "Points entreprise" };
 const emptyMessages = {
-  general: "Le tableau attend ses premiers joueurs. Une dégustation validée, un duel ou des points d’entreprise suffisent pour entrer.",
+  general: "Le tableau attend ses premiers joueurs. Un avis validé, des points d’entreprise ou une qualification par l’Arène permettent d’entrer.",
   tasting: "Aucun testeur classé pour le moment. Fais valider un avis sur une fleur achetée pour gagner tes premiers points.",
-  duels: "Pas encore de duel au tableau. Termine un duel officiel pour entrer dans le classement.",
+  duels: "Aucun point de duel historique à afficher. Le classement des cartes et dés est distinct.",
   business: "Pas encore d’entreprise classée. Développe ton entreprise pour marquer tes premiers points.",
 };
 
@@ -71,7 +71,7 @@ function TastingRules() {
 }
 
 function DuelRules() {
-  return <><p>Seuls les points gagnés en duels contre d’autres joueurs pendant la saison comptent. Les défis contre les bots sont exclus. Les gains diminuent progressivement, sans plafond : 100 points de duels rapportent 158,5 points au classement ; 400 en rapportent 317.</p><p>Calcul : 100 × log₂(1 + points de duels humains / 50).</p></>;
+  return <><p>Les points acquis en anciens duels humains pendant la saison restent comptabilisés. Les rencontres classées de cartes qualifient pour le Pot sans modifier ce barème. Les défis contre les bots sont exclus. Les gains diminuent progressivement, sans plafond : 100 points de duels rapportent 158,5 points au classement ; 400 en rapportent 317.</p><p>Calcul : 100 × log₂(1 + points de duels humains / 50).</p></>;
 }
 
 function BusinessRules() {

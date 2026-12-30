@@ -286,3 +286,18 @@ describe("v3 reward scoring, frozen evidence and exact allocations", () => {
     expect(rights.rows[0].allowed).toBe(true);
   });
 });
+
+
+it("settles card-qualified zero-point players using the identical verified preview, preserving recorded wins",async()=>{
+  const cutover=readFileSync("supabase/migrations/20261230202000_kq_pot_card_qualification.sql","utf8");
+  await db.exec(cutover.slice(cutover.lastIndexOf("DO $guard$"),cutover.lastIndexOf("COMMIT;")));
+  const rows=[standing(1),{...standing(2),score:0,tastedFlowerCount:0,qualifyingMatches:3},{...standing(3),score:0,tastedFlowerCount:0,qualifyingMatches:2}];
+  await setStandings(rows,true,100);
+  const plan=tsPlan(rows,100);expect(await sqlPlan(rows,100)).toEqual(plan);
+  expect(plan.topRewards.map(r=>r.userId)).toEqual([player(1),player(2)]);
+  expect(plan.topRewards[1]).toMatchObject({score:0,wins:0,losses:0});
+  await settle(plan,true);
+  const grants=await db.query<{user_id:string}>("SELECT user_id FROM arena_customer_reward_grants ORDER BY user_id");
+  expect(grants.rows.map(r=>r.user_id)).toEqual([player(1),player(2)]);
+  expect(await settle(plan,true)).toMatchObject({alreadySettled:true});
+},30000);

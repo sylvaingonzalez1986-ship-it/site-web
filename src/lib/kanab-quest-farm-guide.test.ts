@@ -52,10 +52,10 @@ describe("contextual story", () => {
     expect(getFarmGuideAdvice(chapter, {}).instruction).not.toContain("pas encore de lot");
     expect(getFarmGuideAdvice(chapter, { storageEmpty: true }).instruction).toContain("pas encore de lot");
   });
-  it("keeps curing before jury and explains consumption before entering a duel", () => {
+  it("keeps curing before an individual jury without consuming stock", () => {
     const chapter = getFarmGuideChapter({ view: "arena" });
-    expect(getFarmGuideAdvice(chapter, { curing: true }).target).toBe("[data-culture-open-storage]");
-    expect(getFarmGuideAdvice(chapter, {}).instruction).toContain("stock récolté reste conservé");
+    expect(getFarmGuideAdvice(chapter, { curing: true }).target).toBe("[data-conservation-lot]");
+    expect(getFarmGuideAdvice(chapter, {}).instruction).toContain("stock reste intact");
     expect(FARM_GUIDE_CHAPTERS.findIndex(c => c.id === "storage")).toBeLessThan(FARM_GUIDE_CHAPTERS.findIndex(c => c.id === "jury"));
   });
   it("distinguishes an offer from a receipt and does not announce sales early", () => {

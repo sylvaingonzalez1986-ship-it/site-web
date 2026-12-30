@@ -13,6 +13,7 @@ describe("l’identité du premier lot de Loïc", () => {
     const sold = reconcileKqLoicCycle(transferred,{flowerId:"lot-a",sold:true});
     expect(sold).toEqual({...lot,transferred:true,sold:true});
     expect(getKqLoicCycleHref(sold!,"bed")).toBe("/arene/placard?view=game&zone=bac");
+    expect(getKqLoicCycleHref(sold!,"jury")).toBe("/arene/placard?view=harvests&section=storage&flower=lot-a");
     expect(getKqLoicCycleHref(sold!,"sales")).toBe("/arene/placard?view=market&section=sales&flower=lot-a");
   });
   it("permet un changement volontaire sans transférer ni vendre automatiquement", () => {

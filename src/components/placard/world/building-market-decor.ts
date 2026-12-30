@@ -1,5 +1,6 @@
 import { ExtrudeGeometry, Group, Mesh, Shape, ShapeGeometry } from "three";
 import type { Art } from "./interior-art";
+import { MAP_ENTRANCES } from "../KqPlacardMap.scene";
 import { Assembly, CHARACTER_COLORS, characterMaterial } from "./village-character-art";
 import { createVillageLoicHead } from "./village-loic";
 import { garmentPanel, garmentVolume, type ClothSection } from "./village-npc-tailoring";
@@ -164,66 +165,76 @@ function shopWindow(a: Art) {
   }
 }
 
+// The chart uses the actual village's landmark anchors. It is an illustrated
+// orientation aid, never a new activity, status display or player record.
+function harbourChart(room: Art) {
+  const a = room.pivot("harbour-chart", [-3.23, 2.12, -4.25]);
+  a.bevelBox(3.55, 2.32, .16, .055, 0, 0, 0, "walnut");
+  a.box(3.34, 2.11, .047, 0, 0, .105, "paper");
+  a.box(3.20, 1.98, .02, 0, 0, .14, "blue");
+  // Schematic coastline, quays and streets; markers are projected from the
+  // source anchors rather than inventing locations or a second village.
+  silhouette(a, [[-1.58,.95],[1.56,.95],[1.56,-.44],[1.12,-.57],[.77,-.7],[.32,-.64],[-.16,-.77],[-.51,-.66],[-.91,-.76],[-1.27,-.55],[-1.58,-.32]],0,0,.165,"cream");
+  for (const y of [-.87,-.79]) for (const x of [-1.25,-.68,.22,.93]) a.box(.25,.023,.013,x,y,.177,"windowGlass");
+  const project = ([x,y]: readonly [number,number]): [number,number] => [(x-768)/1536*2.85, (.53-y/1024)*1.6];
+  const here=project(MAP_ENTRANCES.shop);
+  for (const [id, point] of Object.entries(MAP_ENTRANCES)) {
+    const [x,y]=project(point); const isPort=id==="shop";
+    if (!isPort) a.rod([here[0],here[1],.186],[x,y,.186],.027,"stone");
+    a.cylinder(isPort ? .105 : .073,.032,x,y,.202,isPort?"gold":"darkTeal",isPort ? .105 : .073,[Math.PI/2,0,0]);
+    a.sphere(isPort ? .046 : .032,x,y,.235,"paper",[1,1,.28]);
+  }
+  a.torus(.18,.016,1.26,.68,.193,"darkTeal");
+  for(let n=0;n<4;n++){const th=n*Math.PI/2;a.rod([1.26,.68,.2],[1.26+Math.cos(th)*.24,.68+Math.sin(th)*.24,.2],.03,n%2?"darkTeal":"gold");}
+}
+
 function decorateShop(a: Art) {
   shopWindow(a);
-  a.box(3.3, .029, 2.45, -.65, .026, 1.16, "earth");
-  for (let i = 0; i < 9; i++) a.box(.345, .016, 2.35, -.65 + (i - 4) * .35, .047, 1.16, i % 2 ? "paper" : "teal");
-  for (const x of [-4.04, 3.97]) {
-    const z = -4.11;
-    a.box(2.15, 2.82, .13, x, 1.51, z - .19, "darkTeal");
-    for (const side of [-1, 1]) a.box(.13, 2.9, .52, x + side * 1.08, 1.49, z, "teal");
-    for (let row = 0; row < 4; row++) {
-      const y = .31 + row * .67;
-      a.box(2.16, .11, .51, x, y, z, "teal");
-      a.box(2.1,.065,.07,x,y+.035,z+.253,"honey");
-      a.box(2.08,.015,.022,x,y+.029,z+.296,"walnut");
-      for(const edge of [-1,1]) a.box(.094,.034,.022,x+edge*.926,y+.036,z+.303,"brass");
-      for (let col = 0; col < 5; col++) card(a, x + (col - 2) * .39, y + .26, z + .15,
-        (col + row) % 3 === 0 ? "gold" : "teal", (col + row) % 3 === 0 ? "sail" : "star");
-    }
-    a.box(2.36,.13,.57,x,2.98,z,"wood");
-    a.box(2.29,.041,.041,x,2.947,z+.293,"honey");
-    for(const dx of [-1.08,1.08]){
-      a.box(.083,.11,.050,x+dx,.18,z+.273,"forgedIron");
-      a.box(.083,.11,.050,x+dx,2.857,z+.273,"brass");
-    }
+  harbourChart(a);
+  // Blue woven entry runner leads to the harbour officer's reception desk.
+  a.bevelBox(2.35,.034,2.52,.012,-.65,.027,1.24,"darkTeal");
+  for (const x of [-1.7,.4]) a.box(.04,.009,2.37,x,.052,1.24,"gold");
+  for (const z of [.08,2.40]) a.box(2.13,.009,.045,-.65,.052,z,"paper");
+  // A single, low archive cabinet replaces the two oversized card displays.
+  const x = 3.75, z = -4.07;
+  a.bevelBox(2.2,1.72,.59,.049,x,.88,z,"darkTeal");
+  for(const yy of [.27,.86,1.5]) a.box(2.25,.085,.65,x,yy,z,"honey");
+  for(const xx of [x-1.0,x+1.0]) a.box(.12,1.67,.66,xx,.89,z,"teal");
+  for(let row=0;row<2;row++) for(let i=0;i<5;i++) {
+    const xx=x-.81+i*.39, yy=.55+row*.63;
+    a.bevelBox(.29,.47,.32,.018,xx,yy,z,"wood");
+    a.box(.25,.41,.026,xx,yy,z+.176,row?"teal":"gold");
+    a.box(.13,.04,.031,xx,yy+.065,z+.195,"paper");
   }
-  const flagZ = -4.27;
-  a.rod([1.44, 2.96, flagZ], [2.58, 2.96, flagZ], .071, "wood");
-  const cloth = a.pivot("shop-flag", [1.576,2.96,flagZ]);
-  for (let row = 0; row < 9; row++) for (let col = 0; col < 8; col++) {
-    const fold = Math.cos(col * 1.46 + row * .18);
-    cloth.box(.13, .087, .025, col * .124, -.09 - row * .083, fold * .035, row % 2 ? "ink" : "paper", [0, fold * .15, 0], 1 + fold * .095);
+  a.box(2.32,.12,.74,x,1.77,z,"walnut");
+  // Nautical instruments on the archive counter and left wall.
+  a.torus(.28,.057,x-.52,2.09,z+.12,"brass");
+  a.cylinder(.217,.065,x-.52,2.09,z+.12,"paper",.217,[Math.PI/2,0,0]);
+  a.rod([x-.52,1.96,z+.19],[x-.42,2.19,z+.19],.044,"darkTeal");
+  a.box(.61,.08,.42,x+.41,1.9,z,"paper",[0,.21,0]);
+  a.cylinder(.08,.27,x+.73,1.98,z+.21,"gold");
+  // A lifebuoy and coiled rope, kept against the wall, never covering a hit target.
+  const ring=a.pivot("harbour-lifebuoy",[-5.25,1.54,1.65]);
+  ring.torus(.43,.11,0,0,0,"paper",[0,Math.PI/2,0]);
+  for(let i=0;i<4;i++){const t=i*Math.PI/2;ring.box(.19,.21,.23,.015,Math.cos(t)*.43,Math.sin(t)*.43,"red",[t,0,0]);}
+  a.rod([-5.34,2.02,1.65],[-5.17,1.93,1.65],.055,"wood");
+  const rope=a.pivot("harbour-rope",[-4.82,.065,2.92]);
+  for(let i=0;i<5;i++)rope.torus(.34-i*.046,.053,0,.055+i*.018,0,"honey",[Math.PI/2,0,0]);
+  a.cylinder(.33,.56,4.65,.28,-.48,"wood",.38);
+  for(const yy of [.12,.47])a.cylinder(.39,.07,4.65,yy,-.48,"slate");
+  a.torus(.27,.055,4.65,.59,-.48,"honey",[Math.PI/2,0,0]);
+  // Preserve the Breton flag, its named animation pivot and Loïc's original
+  // gestures. Loïc now greets players behind the central album counter.
+  const flagZ=-4.25;
+  a.rod([1.48,3.54,flagZ],[2.62,3.54,flagZ],.071,"wood");
+  const cloth=a.pivot("shop-flag",[1.576,3.54,flagZ]);
+  for(let row=0;row<9;row++)for(let col=0;col<8;col++){
+    const fold=Math.cos(col*1.46+row*.18);
+    cloth.box(.13,.087,.025,col*.124,-.09-row*.083,fold*.035,row%2?"ink":"paper",[0,fold*.15,0],1+fold*.095);
   }
-  cloth.box(.42, .41, .041, .149, -.24, .023, "paper");
-  for (let i = 0; i < 8; i++) {
-    const x = -.006 + i % 3 * .15, y = -.11 - Math.floor(i / 3) * .12;
-    silhouette(cloth, [[0, .043], [.015, .01], [.044, -.025], [0, -.013], [-.044, -.025], [-.015, .01]], x, y, .047, "ink");
-  }
-  const z = -4.0;
-  const height = (x: number) => 3.47 + .014 * x * x;
-  for (let i = 0; i < 9; i++) {
-    const x = (i - 4) * 1.01;
-    a.rod([x - .54, height(x - .54), z], [x + .54, height(x + .54), z], .022, "earth");
-    silhouette(a, [[-.26, 0], [.26, 0], [.018, -.48]], x, height(x), z + .014, i % 2 ? "gold" : "teal");
-  }
-  for (const side of [-1, 1]) flowers(a, .08 + side * .68, 1.47, -4.06, "blue", .68);
-  for (const z of [-1.65, -.55, .55]) {
-    a.bevelBox(.105, .72, .66, .026, -5.34, 1.54, z, "walnut");
-    a.box(.026, .57, .49, -5.284, 1.54, z, "paper");
-    a.box(.02, .51, .42, -5.263, 1.54, z, z < -1 ? "gold" : "teal");
-    a.sphere(.13, -5.25, 1.57, z, "paper", [.12, 1.13, .67]);
-    a.box(.021, .036, .25, -5.245, 1.36, z, "paper");
-  }
-  loic(a, -2.36, -3.19, "cards");
-  for (const x of [-4.78, 4.55]) {
-    const barrelZ = x < 0 ? .34 : -.55;
-    a.cylinder(.47, .72, x, .36, barrelZ, "wood", .49);
-    for (const y of [.13, .62]) a.cylinder(.5, .085, x, y, barrelZ, "slate");
-    flowers(a, x, .72, barrelZ, x < 0 ? "blue" : "gold", 1.03);
-  }
-  crate(a, 3.56, 0, 2.63, 1.1, .75);
-  for (let i = 0; i < 4; i++) card(a, 3.21 + i * .23, .32, 2.7, i % 2 ? "gold" : "teal", i % 2 ? "sail" : "star", .73);
+  cloth.box(.42,.41,.041,.149,-.24,.023,"paper");
+  for(let i=0;i<8;i++){const xx=-.006+i%3*.15,yy=-.11-Math.floor(i/3)*.12;silhouette(cloth,[[0,.043],[.015,.01],[.044,-.025],[0,-.013],[-.044,-.025],[-.015,.01]],xx,yy,.047,"ink");}
+  loic(a,-.65,-.27,"cards");
 }
 
 function lamp(a: Art, x: number, y: number, z: number, paint: Pigment) {
@@ -495,6 +506,13 @@ export function furnishMarketStation(a: Art, objectId: string, w: number, d: num
     }
   } else if (objectId === "collection") {
     counter(a, w, d, "teal");
+    // The central album desk doubles as the harbour reception counter.
+    a.cylinder(.195,.035,0,.49,d*.495,"paper",.195,[Math.PI/2,0,0]);
+    a.torus(.188,.024,0,.49,d*.522,"brass");
+    for(let n=0;n<4;n++){const th=n*Math.PI/2;a.rod([0,.49,d*.54],[Math.cos(th)*.15,.49+Math.sin(th)*.15,d*.54],.035,n%2?"darkTeal":"gold");}
+    a.cylinder(.115,.065,w*.41,1.055,-d*.37,"brass");
+    a.sphere(.102,w*.41,1.11,-d*.37,"brass",[1,.74,1]);
+    a.sphere(.027,w*.41,1.195,-d*.37,"gold");
     for (const side of [-1, 1]) {
       const x = side * w * .2;
       a.box(w * .399, .07, d * .69, x, 1.062, 0, "darkTeal");

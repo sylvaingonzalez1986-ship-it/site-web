@@ -7,7 +7,7 @@ describe("Kanab Quest hub next action", () => {
     const pending = { activeRun: false, readyLotCount: 0, availableFlowerCount: 2, curingFlowerCount: 1, trimFlowerCount: 1, equipmentGoalAffordable: false };
     expect(getKqPlacardNextAction(pending)).toMatchObject({ destination: "workshop", title: "1 lot à trimmer", buttonLabel: "Faire le trim", href: "/arene/placard?view=workshop&section=processing&workshop=trim" });
     expect(getKqPlacardNextAction(pending).description).toContain("toi-même");
-    expect(getKqPlacardNextAction({ ...pending, trimFlowerCount: 0 }).destination).toBe("arena");
+    expect(getKqPlacardNextAction({ ...pending, trimFlowerCount: 0 }).destination).toBe("storage");
     expect(getKqPlacardNextAction({ ...pending, activeRun: true }).destination).toBe("game");
   });
   it("sends unready flowers to storage while preserving completed-lot and jury priorities", () => {
@@ -15,14 +15,14 @@ describe("Kanab Quest hub next action", () => {
     expect(getKqPlacardNextAction(pending)).toMatchObject({ destination: "storage", buttonLabel: "Ouvrir le stockage" });
     expect(getKqPlacardNextAction(pending).description).toContain("2 lots sont en affinage");
     expect(getKqPlacardNextAction({ ...pending, curingFlowerCount: 1 }).description).toContain("1 lot est en affinage");
-    expect(getKqPlacardNextAction({ ...pending, availableFlowerCount: 1 }).destination).toBe("arena");
+    expect(getKqPlacardNextAction({ ...pending, availableFlowerCount: 1 }).destination).toBe("storage");
     expect(getKqPlacardNextAction({ ...pending, readyLotCount: 1 }).destination).toBe("market");
     expect(getKqPlacardNextAction({ ...pending, activeRun: true }).destination).toBe("game");
   });
   it("prioritizes the open gameplay loop before optional spending", () => {
     expect(getKqPlacardNextAction({ activeRun: true, readyLotCount: 2, availableFlowerCount: 1, equipmentGoalAffordable: true }).destination).toBe("game");
     expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 2, availableFlowerCount: 1, equipmentGoalAffordable: true }).destination).toBe("market");
-    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 1, equipmentGoalAffordable: true }).destination).toBe("arena");
+    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 1, equipmentGoalAffordable: true }).destination).toBe("storage");
     expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 0, equipmentGoalAffordable: true }).destination).toBe("game");
     expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 0, equipmentGoalAffordable: false }).destination).toBe("game");
   });
@@ -30,7 +30,7 @@ describe("Kanab Quest hub next action", () => {
   it("pluralizes pending lots and flowers", () => {
     expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 1, availableFlowerCount: 0, equipmentGoalAffordable: false }).title).toBe("1 lot à valoriser");
     expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 3, availableFlowerCount: 0, equipmentGoalAffordable: false }).title).toBe("3 lots à valoriser");
-    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 2, equipmentGoalAffordable: false }).description).toContain("2 Fleurs sont prêtes");
+    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 2, equipmentGoalAffordable: false }).description).toContain("2 lots sont prêts");
   });
 });
 
@@ -99,8 +99,8 @@ describe("Quartier resume priorities", () => {
     expect(summary.facts).toHaveLength(2);
     expect(summary.facts[0]).toContain("culture est sauvegardée");
     expect(summary.facts[1]).toContain("3 lots prêts à vendre");
-    expect(summary.additionalFacts).toEqual([expect.stringContaining("2 Fleurs d’Arène"), expect.stringContaining("affinage")]);
-    expect(summary.factActions.find(action => action.id === "jury")).toMatchObject({ destination: "arena" });
+    expect(summary.additionalFacts).toEqual([expect.stringContaining("2 lots prêts"), expect.stringContaining("affinage")]);
+    expect(summary.factActions.find(action => action.id === "jury")).toMatchObject({ destination: "harvests", options: {harvestSection:"storage"} });
     expect(summary.factActions.find(action => action.id === "ready-lots")).toMatchObject({ destination: "market", options: { marketSection: "sales" } });
     expect(summary.factActions.find(action => action.id === "curing")).toMatchObject({ destination: "workshop", options: { warehouseSection: "storage" } });
   });
@@ -116,7 +116,7 @@ describe("Quartier resume priorities", () => {
     const allFacts = [...result.facts, ...result.additionalFacts];
     expect(result.kind).toBe("culture");
     expect(result.facts).toHaveLength(2);
-    expect(allFacts).toEqual(expect.arrayContaining([expect.stringContaining("trimmer"), expect.stringContaining("rangement"), expect.stringContaining("3 lots"), expect.stringContaining("2 Fleurs"), expect.stringContaining("factures et des ventes")]));
+    expect(allFacts).toEqual(expect.arrayContaining([expect.stringContaining("trimmer"), expect.stringContaining("rangement"), expect.stringContaining("3 lots"), expect.stringContaining("2 lots prêts"), expect.stringContaining("factures et des ventes")]));
     expect(new Set(allFacts).size).toBe(allFacts.length);
     expect(result.canRefreshAttention).toBe(true);
     expect(result.factActions.map(action => action.id)).toEqual(["trim-required", "ready-lots", "jury"]);
@@ -156,7 +156,7 @@ describe("Quartier resume priorities", () => {
     const lot = stored(); lot.projection.stage = "ready";
     const pending = { ...idle, curingFlowerCount: 1 };
     expect(getKqPlacardResume(pending, storage(lot)).kind).toBe("curing");
-    expect(getKqPlacardResume({ ...pending, availableFlowerCount: 1 }, storage(lot))).toMatchObject({ kind: "jury", tone: "ready", primary: { destination: "arena" } });
+    expect(getKqPlacardResume({ ...pending, availableFlowerCount: 1 }, storage(lot))).toMatchObject({ kind: "jury", tone: "ready", primary: { destination: "storage" } });
   });
 
   it("keeps safe waiting secondary to an active culture and distinguishes unreadable storage", () => {
@@ -172,3 +172,11 @@ it("opens the exposed lot directly only when one lot is flagged", () => {
   expect(getKqPlacardResume(idle, storage(stored(0), exposed)).primary?.options?.flowerId).toBe("lot-expose");
   expect(getKqPlacardResume(idle, storage(exposed, { ...stored(50), flowerId: "second" })).primary?.options).toBeUndefined();
 });
+
+ it("targets the unique pending jury lot and never another evaluated one",()=>{
+ const ready={...stored(),flowerId:"pending",projection:{...stored().projection,stage:"ready" as const}};
+ const observed={...ready,flowerId:"evaluated",individualJury:{scoreTenths:83}};
+ const r=getKqPlacardResume({...idle,availableFlowerCount:1},storage(ready,observed));
+ expect(r.primary).toMatchObject({destination:"storage",options:{flowerId:"pending"},buttonLabel:"Présenter au jury"});
+ expect(getKqPlacardResume({...idle,readyLotCount:1},storage(observed)).primary).toMatchObject({destination:"market"});
+ });

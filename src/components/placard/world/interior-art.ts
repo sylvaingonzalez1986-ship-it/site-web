@@ -902,7 +902,7 @@ const cutawayPalettes: Partial<Record<InteriorRoom["id"], {
   market: { wall: "apricot", trim: "darkTeal", floor: ["honey", "apricot"], tiles: false },
   missions: { wall: "plaster", trim: "blue", floor: ["cream", "plaster"], tiles: true },
   arena: { wall: "wood", trim: "darkTeal", floor: ["honey", "wood"], tiles: false },
-  shop: { wall: "cream", trim: "darkTeal", floor: ["cream", "apricot"], tiles: true },
+  shop: { wall: "cream", trim: "darkTeal", floor: ["honey", "wood"], tiles: false },
 };
 
 function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPalettes)[InteriorRoom["id"]]>, textures?: InteriorTextures) {
@@ -920,7 +920,7 @@ function makeCutaway(room: InteriorRoom, palette: NonNullable<(typeof cutawayPal
     for (let iz = 0; iz < nz + (shift ? 1 : 0); iz++) {
       const start = Math.max(0, iz - shift), end = Math.min(nz, iz + 1 - shift);
       const tone = 0.92 + ((ix * 7 + iz * 3) % 5) * 0.019;
-      const accent = room.id === "shop" ? (ix + iz) % 2 : Number((ix * 3 + iz) % 7 === 0);
+      const accent = room.id === "shop" ? Number((ix + iz) % 5 === 0) : Number((ix * 3 + iz) % 7 === 0);
       const seam = bank ? 0.008 : 0.015;
       a.box(tw - seam, 0.025, (end - start) * td - seam, left + (ix + 0.5) * tw,
         0, rear + (start + end) * td / 2, palette.floor[accent], ZERO, tone);

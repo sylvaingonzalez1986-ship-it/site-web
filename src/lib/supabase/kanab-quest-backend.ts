@@ -2456,6 +2456,7 @@ export async function getKqArenaLeaderboardInternal(options: { forceRefresh?: bo
       tastedFlowerCount: Number(entry.tastedFlowerCount ?? 0),
       duelSeasonPoints: Number(entry.duelSeasonPoints ?? 0),
       rating: Number(entry.rating ?? 1000),
+      ...(typeof entry.qualifyingMatches === "number" ? { qualifyingMatches: entry.qualifyingMatches } : {}),
       wins: Number(entry.wins ?? 0),
       losses: Number(entry.losses ?? 0),
     })),

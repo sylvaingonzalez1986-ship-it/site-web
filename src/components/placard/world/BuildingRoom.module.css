@@ -87,3 +87,17 @@
 
 .sceneFallback { margin: 4px 0; font-size: .79rem; text-align: center; }
 .scene:has(canvas[data-live="true"]) .sceneFallback { display: none; }
+
+/* La Capitainerie exposes every card choice directly. Secondary village
+ * directions stay separate from the three furniture destinations. */
+.room[data-building-room="shop"] .sign > span { min-width: 0; overflow-wrap: anywhere; }
+.harbourSection { margin: 0 0 2px; font: 800 1rem/1.2 var(--font-display), sans-serif; }
+.harbourRoutes { margin-top: 6px; border-top: 1px solid currentColor; }
+.harbourRoutes summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; font-weight: 750; padding: 6px 4px; }
+.harbourRoutes[open] summary svg { transform: rotate(180deg); }
+.harbourRouteGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.room .harbourRouteGrid .sign { min-width: 0; padding: 6px; gap: 3px; justify-content: center; font-weight: 700; font-size: .82rem; }
+.harbourRouteGrid .sign > span:first-child { flex: 0 0 26px; width: 26px; height: 26px; }
+@media (max-width: 680px) {
+  .room[data-building-room="shop"] .related .sign strong { font-size: clamp(14px, 4vw, 18px); }
+}

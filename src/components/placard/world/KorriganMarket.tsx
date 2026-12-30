@@ -25,7 +25,7 @@ const outcomes = {
 } satisfies Record<KorriganKind, string>;
 const rewardDestination = {
   loss: null, x5: "Caisse", x10: "Caisse", x50: "Caisse",
-  epic: "Album Buddies", botte: "Maison des cartes · Botte du Chanvrier", buddie: "Maison des cartes · Buddies",
+  epic: "Album Buddies", botte: "Capitainerie · Botte du Chanvrier", buddie: "Capitainerie · Buddies",
 } satisfies Record<KorriganKind, string | null>;
 const odds = Object.keys(outcomes) as KorriganKind[];
 const gramsLabel = (grams: number) => `${grams.toLocaleString("fr-FR")} g`;

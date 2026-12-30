@@ -14,7 +14,7 @@ export const LOIC_POINT_PATHS = [
     id: "arena",
     title: "Jouer à l’Arène",
     intro: "Joue tes six étapes en solo. Ton résultat affronte ensuite ceux des autres joueurs.",
-    detail: "À la Table de dés, choisis Partie du jour, ton Buddie et tes Bottes. Valide les six étapes avant 21 h, heure de Paris. Les duels se lancent dès que les autres joueurs terminent, même si tu as quitté le jeu. Le classement du championnat est distinct du Général. L’entraînement reste hors classement.",
+    detail: "À la Table de dés, choisis Partie du jour, ton Buddie et tes Bottes. Valide les six étapes avant 21 h, heure de Paris. Les résultats peuvent être provisoires avant 21 h, puis les rencontres classées closes comptent pour la qualification au Pot. Le classement de l’Arène est distinct du Général. L’entraînement reste hors classement.",
     action: "Essayer la Table de dés",
     destination: { view: "competition", href: "/arene/placard?view=competition&guide=loic-dice" },
   },
@@ -231,19 +231,19 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   individualJury: {
     title: "Noter ce lot sans duel",
-    body: "Au Stockage, sélectionne Jury individuel une fois le lot rangé, le trim terminé et l’affinage confirmé. Le reçu garde la note du même lot ; il n’utilise pas ta Fleur d’Arène.",
-    action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: { view: "workshop", section: "storage" },
+    body: "Dans Mes récoltes, ouvre le Stockage puis Présenter au jury une fois le lot rangé, le trim terminé et l’affinage confirmé. La note concerne ce lot, sans adversaire ni consommation de stock. Compare ensuite ses offres.",
+    action: "Repérer le jury du lot", targets: ["individual-jury", "storage"], destination: HARVESTS,
   },
   arenaBoard: {
     title: "Retrouver les résultats des duels",
-    instruction: "Ouvre « Classement des duels » directement dans le menu de l’Arène.",
+    instruction: "Ouvre « Classement » directement dans le menu de l’Arène.",
     body: "Après les six étapes, Aujourd’hui affiche ton rang provisoire. Dans Cette semaine, tes cinq meilleurs scores sur les sept dernières journées closes comptent sur 500. Ouvre Mes duels pour revoir le critère décisif, ou Ma division pour suivre ta qualification. Tu peux consulter la semaine et ta division avant de jouer.",
     action: "Repérer le tableau de l’Arène", targets: ["arena-board"], destination: { view: "competition" },
   },
   generalPoints: {
     title: "Retrouver ses points au Général",
     instruction: "Ouvre « Mon rang et mes gains », puis « Mes points et le rang suivant » si le relevé est disponible.",
-    body: "Le Général additionne les points du Carnet, des duels humains de Fleurs et de l’entreprise. Dans Jury & duels, une Fleur jugée en entraînement avance aussi la mission « Premier duel terminé ». La Table de dés a son propre classement, sans effet sur cette mission ni sur le Général.",
+    body: "Le Général additionne les points du Carnet, les points déjà acquis en anciens duels de fleurs et ceux de l’entreprise. Le jury individuel avance les missions de lots évalués. Les rencontres classées de cartes comptent après 21 h pour la qualification au Pot, sans changer le barème du Général. Un avis validé constitue une voie indépendante ; aucun duel n’est obligatoire.",
     action: "Repérer Mon rang et mes gains", targets: ["general-points", "general-rank"], destination: { view: "hub" },
   },
   commerce: {
@@ -269,7 +269,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   cards: {
     title: "Retrouver tes cartes",
-    body: "La Maison des cartes réunit les packs disponibles et les albums. Regarde les Buddies que tu peux cultiver et les cartes Botte du Chanvrier que tu peux jouer pendant un cycle.",
+    body: "La Capitainerie réunit les packs disponibles et les albums. Regarde les Buddies que tu peux cultiver et les cartes Botte du Chanvrier que tu peux jouer pendant un cycle.",
     action: "Repérer les packs et les albums", targets: ["cards"], destination: { view: "shop" },
   },
   accounts: {
@@ -418,7 +418,7 @@ export function getSylvainGuide(state: SylvainState, observations: SylvainObserv
       || (launched && lesson.kind === "initial")) status = "available";
     return { lesson, status };
   });
-  const contextualPriority: SylvainLessonId[] = ["care","harvest","drying","transfer","storage","trim","commerce","sale","returnBed"];
+  const contextualPriority: SylvainLessonId[] = ["care","harvest","drying","transfer","storage","trim","individualJury","commerce","sale","returnBed"];
   const contextual = [...contextualPriority, ...CONTEXT_LESSONS].find(id => relevant.has(id)
     && lessons.some(entry => entry.lesson.id === id && entry.status === "available"));
   const selection = state.selected && lessons.find(entry => entry.lesson.id === state.selected);

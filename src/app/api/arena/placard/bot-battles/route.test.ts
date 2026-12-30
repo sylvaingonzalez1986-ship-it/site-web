@@ -45,10 +45,10 @@ describe("POST /api/arena/placard/bot-battles", () => {
     else process.env.KQ_PLAYER_API_LIVE = previousFlag;
   });
 
-  it("draws the training opponent server-side and ignores any requested bot", async () => {
+  it("retires official bot flower battles without consuming a lot", async () => {
     const response = await POST(request({ flowerId, botCode: "bot-maya" }));
-    expect(response.status).toBe(201);
-    expect(finalizeKqPlayerBotBattle).toHaveBeenCalledWith(customerId, flowerId);
+    expect(response.status).toBe(410);
+    expect(finalizeKqPlayerBotBattle).not.toHaveBeenCalled();
   });
 
   it("rejects a missing Flower before drawing an opponent", async () => {

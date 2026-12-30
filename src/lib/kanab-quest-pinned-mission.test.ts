@@ -55,6 +55,7 @@ describe("pinned mission facts and destinations", () => {
     expect(getKqMissionTarget("trim-one")).toEqual({ view: "workshop", options: { warehouseSection: "processing" } });
     expect(getKqMissionTarget("collection-five")).toEqual({ view: "collection" });
     expect(getKqMissionTarget("staff-first-task")).toEqual({ view: "staff" });
-    expect(getKqMissionTarget("jury-one")).toEqual({ view: "arena" });
+    expect(getKqMissionTarget("jury-one")).toEqual({ view: "harvests", options: { harvestSection: "storage" } });
+    expect(getKqMissionTarget("jury-one", true)).toEqual({ view: "arena" });
   });
 });

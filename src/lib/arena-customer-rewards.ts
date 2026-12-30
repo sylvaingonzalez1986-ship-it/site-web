@@ -63,6 +63,7 @@ export type ArenaCustomerRewardStanding = {
   wins: number;
   losses: number;
   tastedFlowerCount?: number;
+  qualifyingMatches?: number;
   rankingFormulaVersion?: string;
 };
 
@@ -123,11 +124,11 @@ export function projectArenaCustomerRewardPool(poolGrams: number): ArenaCustomer
 }
 
 export function isArenaCustomerRewardEligible(
-  standing: Pick<ArenaCustomerRewardStanding, "playerId" | "wins" | "losses" | "tastedFlowerCount" | "rankingFormulaVersion">,
+  standing: Pick<ArenaCustomerRewardStanding, "playerId" | "wins" | "losses" | "qualifyingMatches" | "tastedFlowerCount" | "rankingFormulaVersion">,
   minBattles = ARENA_CUSTOMER_REWARD_MIN_BATTLES,
 ) {
   return standing.playerId.trim().length > 0 && (
-    standing.wins + standing.losses >= Math.max(0, Math.floor(minBattles))
+    (standing.qualifyingMatches ?? standing.wins + standing.losses) >= Math.max(0, Math.floor(minBattles))
     || standing.rankingFormulaVersion === ARENA_FORMULA_VERSION && (standing.tastedFlowerCount ?? 0) >= 1
   );
 }

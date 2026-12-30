@@ -39,3 +39,13 @@ test('la preuve de contraste manque, est dupliquée ou échoue malgré un boolé
     const f=fixture();f.results[0].contrast=mutate(f.results[0].contrast);assert.equal(run({fixture:f,manual:physical()}).mobileFoundationReady,false);
   }
 });
+
+test('le menu unifié exige le détail Capitainerie et ne réintroduit pas le Jury historique',()=>{
+  const f=fixture();
+  assert.ok(REQUIRED_CONTRAST.includes('shop:rest-detail'));
+  assert.ok(!REQUIRED_CONTRAST.some(key=>key.startsWith('arena:')));
+  f.results[0].contrast=f.results[0].contrast.filter(row=>!(row.key==='shop'&&row.state==='rest-detail'));
+  assert.equal(run({fixture:f,manual:physical()}).mobileFoundationReady,false);
+  const old=fixture();old.results[0].contrast.push({...old.results[0].contrast.find(row=>row.key==='shop'&&row.state==='rest'),key:'arena'});
+  assert.equal(run({fixture:old,manual:physical()}).mobileFoundationReady,false);
+});

@@ -226,7 +226,7 @@ export async function getKqEquipmentShopSnapshot(userId: string, requestedTentNu
     cashCents: Number(wallet.data.cash_cents ?? 0),
     reputation: Number(wallet.data.reputation ?? 0),
     activeRun: Number(activeRuns.count ?? 0) > 0,
-    readyLotCount: Number(readyLots.count ?? 0),
+    readyLotCount: Number(readyLots.count ?? 0) + (availableFlowers.individualUnpersistedCount ?? 0),
     availableFlowerCount: availableFlowers.availableFlowerCount,
     curingFlowerCount: availableFlowers.curingFlowerCount,
     ...(availableFlowers.trimFlowerCount !== undefined ? { trimFlowerCount: availableFlowers.trimFlowerCount } : {}),

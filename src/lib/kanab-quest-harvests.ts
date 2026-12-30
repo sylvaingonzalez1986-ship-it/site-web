@@ -54,7 +54,7 @@ type HarvestAction = { destination: "storage"; label: string }
   | { destination: "arena"; label: string }
   | { destination: "market"; label: string; section: KqHarvestMarketSection };
 
-export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
+export function getKqHarvestActions(row: KqHarvestRow, individualOnly = false): HarvestAction[] {
   if (row.drying) return [];
   const status = (row.lot?.individualJury ? "burned" : row.lot?.flowerStatus) ?? row.flower?.status ?? "unknown";
   const trim = getKqTrimPresentation(row.lot ? row.lot.trim : row.flower?.trim);
@@ -64,7 +64,9 @@ export function getKqHarvestActions(row: KqHarvestRow): HarvestAction[] {
   if (overflow) actions.push({ destination: "storage", label: "Protéger le surplus" });
   if (status === "available" && trim.status !== "ready") actions.push({ destination: "trim", label: trim.buttonLabel });
   if (step === "jury" || step === "queued" || step === "duel") {
-    if (!(step === "jury" && overflow && row.lot)) actions.push(step === "jury" && row.lot ? {destination:"storage",label:"Présenter au jury individuel"} : { destination: "arena", label: step === "jury" ? "Présenter au jury" : "Suivre le duel" });
+    if (!(step === "jury" && overflow && row.lot)) actions.push(
+      individualOnly ? { destination: "storage", label: step === "jury" && row.lot ? "Présenter au jury" : "Vérifier le lot" }
+        : step === "jury" && row.lot ? {destination:"storage",label:"Présenter au jury individuel"} : { destination: "arena", label: step === "jury" ? "Présenter au jury" : "Suivre le duel" });
   } else if (step === "empty") {
     actions.push({ destination: "market", section: "dashboard", label: "Voir mon stock en vente" });
   } else if (status === "burned" && (step === "ready" || step === "curing")) {
@@ -95,7 +97,7 @@ export function getKqHarvestJuryCue(row: KqHarvestRow, serverNow?: string) {
     };
   }
   if (projection?.stage !== "ready") return { message: "Vérifie l’état de l’affinage avant de passer au jury.", date: null };
-  if (trim.status === "ready") return { message: "Affinage et trim terminés. Le jury individuel évalue ce lot sans duel. Tu gardes ton stock et ta Fleur d’Arène.", date: null };
+  if (trim.status === "ready") return { message: "Affinage et trim terminés. Le jury individuel évalue ce lot sans duel. Tu gardes ton stock.", date: null };
   return {
     message: trim.status === "unknown" ? "L’affinage est terminé. Le jeu doit encore confirmer le trim avant le jury."
       : "L’affinage est terminé. Termine le trim (retire les petites feuilles) pour accéder au jury.",
@@ -106,10 +108,10 @@ export function getKqHarvestJuryCue(row: KqHarvestRow, serverNow?: string) {
 type KqHarvestJourneyDeadline = { label: string; value: string };
 
 /** A single recommended action. The existing per-lot routes remain available as alternatives. */
-export function getKqHarvestJourney(row: KqHarvestRow, serverNow?: string) {
+export function getKqHarvestJourney(row: KqHarvestRow, serverNow?: string, individualOnly = false) {
   const projection = row.lot?.projection ?? row.flower?.storage;
   const trim = normalizeKqFlowerTrim(row.lot ? row.lot.trim : row.flower?.trim);
-  const candidates = getKqHarvestActions(row);
+  const candidates = getKqHarvestActions(row, individualOnly);
   const received = Date.parse(serverNow ?? projection?.serverNow ?? "");
   const future = (value: string | null | undefined): value is string =>
     typeof value === "string" && Number.isFinite(received) && Date.parse(value) > received;
@@ -149,9 +151,9 @@ export function getKqHarvestJourney(row: KqHarvestRow, serverNow?: string) {
       break;
     }
     case "trim-check": reason = "Le trim doit être confirmé avant le jury."; break;
-    case "jury": reason = row.lot ? "Fais calculer la note de vente au Stockage, sans duel." : "Retrouve cette Fleur dans l’ancien jury."; break;
-    case "queued": reason = "Le jeu recherche un adversaire. Ton stock est conservé."; break;
-    case "duel": reason = "La vente s’ouvrira après le verdict."; break;
+    case "jury": reason = row.lot ? individualOnly ? "Présente ce lot au jury individuel. Ta note ouvre les offres sans consommer le stock." : "Fais calculer la note de vente au Stockage, sans duel." : individualOnly ? "Le rangement du lot reste à confirmer avant le jury." : "Retrouve cette Fleur dans l’ancien jury."; break;
+    case "queued": reason = individualOnly ? "Ancienne file en attente de libération. Ton stock est conservé ; vérifie le lot." : "Le jeu recherche un adversaire. Ton stock est conservé."; break;
+    case "duel": reason = individualOnly ? "Ancienne rencontre en attente de reprise. Aucun nouveau duel ne t’est demandé." : "La vente s’ouvrira après le verdict."; break;
     case "ready": reason = "Compare les offres de ce lot avant de vendre."; break;
     case "empty": reason = "Les paquets déjà préparés restent dans ton stock en vente."; break;
   }

@@ -118,7 +118,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
         <span>{phrase("Résultat du ","Result of ")}{date(confirmed.closed.latestDay.day)}</span><strong>{confirmed.closed.latestDay.rank!==null?`#${confirmed.closed.latestDay.rank} · ${number(confirmed.closed.latestDay.points)} pts`:confirmed.closed.latestDay.protected?phrase("À découvrir","To discover"):phrase("Dépôt clos","Entry closed")}</strong>
       </button>}
       {first&&<button ref={guideButton} type="button" className={styles.firstGuide} onClick={()=>setShowLoicV9(true)}><MenuIllustration kind="guide"/>{phrase("Apprendre avec Loïc","Learn with Loïc")}</button>}
-      <details className={styles.otherModes}><summary>{phrase("Jouer autrement","Other ways to play")}</summary><div className={styles.matchSecondary} data-kq-palette="families">
+      <details className={styles.otherModes}><summary data-arena-other-modes>{phrase("Jouer autrement","Other ways to play")}</summary><div className={styles.matchSecondary} data-kq-palette="families">
         <div><button type="button" data-arena-training onClick={()=>leaveFor(championship+"?vue=entrainement")}><MenuIllustration kind="training"/>{phrase("Contre l’ordinateur","Against the computer")}</button></div>
         <div><button type="button" onClick={()=>leaveFor(championship+"?vue=duel-local")}><MenuIllustration kind="duel"/>{t("Duel à deux")}</button></div>
         <div><button type="button" data-arena-daily-challenge onClick={()=>leaveFor(championship+"?vue=defi")}><MenuIllustration kind="daily"/>{t("Défi solo")}</button></div>

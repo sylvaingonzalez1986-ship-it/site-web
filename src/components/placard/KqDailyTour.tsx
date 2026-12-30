@@ -3,18 +3,17 @@ import Image from "next/image";
 import { ArrowRight, Bell, BellOff, X } from "lucide-react";
 import { KqPrintedArt } from "./KqPrintedArt";
 import { useKqLanguage } from "./KqLanguage";
-import type { DailyTourAction } from "@/lib/kq-daily-tour";
+import { dailyCultureActionKey, dailyCultureCopy, type DailyTourAction } from "@/lib/kq-daily-tour";
 import styles from "./KqDailyTour.module.css";
 
 function describe(action: DailyTourAction, lang:"fr"|"en") {
-  const en=lang==="en", format=new Intl.DateTimeFormat(en?"en-GB":"fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const en=lang==="en";
   if (action.kind === "culture") {
-    const c = action.culture;
+    const copy = dailyCultureCopy(action.culture, lang);
     return {
-      art: "warehouse" as const, tone: "gold", eyebrow: en?"To do":"À faire",
-      title: c.kind === "recolte" ? en?"Harvest to prepare":"Récolte à préparer" : c.kind === "enregistrer" ? en?"Review to record":"Bilan à enregistrer" : en?"A step is ready":"Une étape est prête",
-      detail: [c.zoneName ?? (action.count > 1 ? action.count + (en?" crops":" cultures") : en?"Crop in progress":"Culture en cours"), c.deadline !== undefined ? (en?"Before ":"Avant ") + format.format(c.deadline) + " (Paris)" : null, action.count > 1 && c.zoneName ? "+" + (action.count - 1) + (en?" more":" autre(s)") : null].filter(Boolean).join(" · "),
-      button: c.kind === "recolte" ? en?"Harvest":"Récolte" : en?"View review":"Voir le bilan",
+      art: "warehouse" as const, tone: "gold", eyebrow: en?"Action required":"Action requise",
+      title: copy.title, detail: [copy.zone, copy.deadline].filter(Boolean).join(" · "),
+      button: copy.button,
     };
   }
   if (action.kind === "lot") return {
@@ -53,7 +52,17 @@ export function KqDailyTour({ actions, partial, onAction, onLater, onPlayArena, 
         {result&&action.kind==="arena"&&action.currentOpen?<div className={styles.arenaActions}>
           <button type="button" data-tour-result onClick={()=>onAction(action)}>{task.button}<ArrowRight aria-hidden="true" size={15}/></button>
           <button type="button" data-tour-play aria-label={en?"Play or resume today’s Arena":"Jouer ou reprendre l’Arène du jour"} onClick={onPlayArena}>{en?"Play":"Jouer"}<ArrowRight aria-hidden="true" size={15}/></button>
-        </div>:<button type="button" data-tour-result={result?true:undefined} onClick={() => onAction(action)}>{task.button}<ArrowRight aria-hidden="true" size={15}/></button>}
+        </div>:<button type="button" data-tour-result={result?true:undefined} data-daily-culture-target={action.kind === "culture" ? action.culture.runId : undefined} onClick={() => onAction(action)}>{task.button}<ArrowRight aria-hidden="true" size={15}/></button>}
+        {action.kind === "culture" && action.cultures.length > 1 && <details className={styles.otherCultures} data-daily-other-cultures>
+          <summary>{en ? "Other crops to check" : "Autres cultures à traiter"} ({action.cultures.length - 1})</summary>
+          {action.cultures.slice(1).map(culture => {
+            const copy = dailyCultureCopy(culture, lang);
+            return <div key={dailyCultureActionKey(culture)} className={styles.otherCulture}>
+              <div className={styles.copy}><h3>{copy.title}</h3><span>{[copy.zone, copy.deadline].filter(Boolean).join(" · ")}</span></div>
+              <button type="button" data-daily-culture-target={culture.runId} onClick={() => onAction({ ...action, culture })}>{copy.button}<ArrowRight aria-hidden="true" size={15}/></button>
+            </div>;
+          })}
+        </details>}
       </article>; })}
       {!actions.length && <p className={styles.empty}>{partial ? en?"Activities still need checking.":"Les activités restent à vérifier." : en?"No confirmed action at the moment.":"Aucune action confirmée pour le moment."}</p>}
     </div>

@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite(); const q=(s,p=[])=>db.query(s,p); const owner=randomUUID(),other=randomUUID();
+const source=await readFile(new URL('../supabase/migrations/20261010000300_storage_capacity.sql',import.meta.url),'utf8');
+const fn=source.slice(source.indexOf('CREATE FUNCTION public.kq_storage_remaining('),source.indexOf('CREATE OR REPLACE FUNCTION public.kq_storage_settle('));
+const migration=await readFile(new URL('../supabase/migrations/20261230203000_kq_jury_readiness_individual.sql',import.meta.url),'utf8');
+try{
+ await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+ CREATE TABLE kq_flowers(id uuid PRIMARY KEY,owner_id uuid,status text);
+ CREATE TABLE kq_storage_lots(flower_id uuid PRIMARY KEY,user_id uuid,state jsonb,original_units integer,overflow_sold_units integer);
+ CREATE TABLE kq_staff_trim_lots(flower_id uuid PRIMARY KEY,completed_at timestamptz);
+ CREATE TABLE kq_random_battle_queue(flower_id uuid PRIMARY KEY);
+ CREATE TABLE kq_individual_jury_receipts(flower_id uuid PRIMARY KEY,owner_id uuid);
+ CREATE TABLE kq_market_lots(flower_id uuid PRIMARY KEY,status text);
+ CREATE TABLE kq_commerce_batches(flower_id uuid PRIMARY KEY);
+ CREATE TABLE kq_commerce_stock(flower_id uuid,remaining_units integer,equivalent_units integer,initial_units integer);`);
+ await db.exec(fn); await db.exec(migration); await db.exec(migration);
+ const lot=async(user,{receipt=false,units=100,stored=100,curing=false,trim=false,market=null,queued=false,prepared=false}={})=>{
+  const id=randomUUID();const state={preJury:true,readyAt:new Date(Date.now()+(curing?3600000:-3600000)).toISOString(),capacity:{allocations:[{storedUnits:stored}]}};
+  await q('INSERT INTO kq_flowers VALUES($1,$2,\'available\')',[id,user]); await q('INSERT INTO kq_storage_lots VALUES($1,$2,$3,$4,0)',[id,user,state,units]);
+  if(receipt)await q('INSERT INTO kq_individual_jury_receipts VALUES($1,$2)',[id,user]); if(trim)await q('INSERT INTO kq_staff_trim_lots VALUES($1,NULL)',[id]);
+  if(market)await q('INSERT INTO kq_market_lots VALUES($1,$2)',[id,market]);if(queued)await q('INSERT INTO kq_random_battle_queue VALUES($1)',[id]);if(prepared)await q('INSERT INTO kq_commerce_batches VALUES($1)',[id]);return id;
+ };
+ const pending=await lot(owner), evaluated=await lot(owner,{receipt:true}), material=await lot(owner,{receipt:true,market:'ready'});
+ await lot(owner,{receipt:true,market:'sold'});await lot(owner,{receipt:true,market:'stocked',prepared:true});await lot(owner,{receipt:true,units:0,stored:0});
+ await lot(owner,{stored:50});await lot(owner,{curing:true});await lot(owner,{trim:true});await lot(owner,{queued:true});await lot(other,{receipt:true});await lot(other);
+ const read=async user=>(await q('SELECT rpc_kq_jury_readiness($1) v',[user])).rows[0].v;
+ const before=(await q('SELECT * FROM kq_storage_lots ORDER BY flower_id')).rows;
+ let result=await read(owner);assert.equal(result.availableFlowerCount,1);assert.equal(result.curingFlowerCount,1);assert.equal(result.trimFlowerCount,1);assert.deepEqual(result.individualReadyFlowerIds.sort(),[evaluated,material].sort());assert.equal(result.individualUnpersistedCount,1);
+ assert.equal((await read(other)).availableFlowerCount,1);assert.equal((await read(other)).individualReadyFlowerIds.length,1);
+ await q('INSERT INTO kq_individual_jury_receipts VALUES($1,$2)',[pending,owner]);
+ result=await read(owner);assert.equal(result.availableFlowerCount,0);assert.equal(result.individualUnpersistedCount,2);assert.ok(result.individualReadyFlowerIds.includes(pending));
+ assert.deepEqual((await q('SELECT * FROM kq_storage_lots ORDER BY flower_id')).rows,before);
+ await q('INSERT INTO kq_market_lots VALUES($1,\'ready\')',[pending]);assert.equal((await read(owner)).individualUnpersistedCount,1);
+ await q('UPDATE kq_market_lots SET status=\'sold\' WHERE flower_id=$1',[pending]);assert.ok(!(await read(owner)).individualReadyFlowerIds.includes(pending));
+ for(const role of ['anon','authenticated','service_role']) assert.equal((await q("SELECT has_function_privilege($1,'rpc_kq_jury_readiness(uuid)','EXECUTE') v",[role])).rows[0].v,role==='service_role');
+ console.log('16 assertions: un lot noté disparaît du jury, apparaît à la vente sans doublon; stock, propriétaire et droits préservés.');
+}finally{await db.close()}

@@ -14,7 +14,8 @@ export async function GET(request: Request) {
   if (!secret || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
     return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   }
-  const leagueEnabled = process.env.KQ_LOT_LEAGUE_ENABLED !== "false";
+  // The legacy flower league is closed; keep the cards competition independent.
+  const leagueEnabled = false;
   const maintenance = isKqMaintenanceEnabled();
   const competitionEnabled = !maintenance && process.env.KQ_COMPETITION_RANKED_ENABLED === "true";
   if (!leagueEnabled && !competitionEnabled) return Response.json({ status: "disabled" }, { headers });

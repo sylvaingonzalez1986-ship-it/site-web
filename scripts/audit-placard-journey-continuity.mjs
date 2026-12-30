@@ -7,7 +7,9 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
-const releaseEntry = process.argv.includes('--release-entry');
+const capitainerieNavigation = process.argv.includes('--capitainerie-navigation');
+const juryNavigation = process.argv.includes('--jury-navigation');
+const releaseEntry = process.argv.includes('--release-entry') || capitainerieNavigation || juryNavigation;
 const dailyTour = process.argv.includes('--daily-tour');
 const checkoutSql = process.argv.includes('--checkout-sql');
 const postharvestChain = process.argv.includes('--postharvest-chain');
@@ -522,7 +524,8 @@ const request=async(input,init={})=>{
  }
  if(${dailyTour}&&method==='GET'&&path.endsWith('/runs')&&url.searchParams.has('resume')){
   const at=new Date(production.clock).toISOString(), result=projectSoloSession(await (await transport(input,init)).json());
-  const dailyCulture=window.__dailyMissing?null:window.__dailyNoCulture?[]:getDailyCulture(result.activeRuns,at)?.map(row=>({...row,eventId:window.__dailyEvent??row.eventId}));
+  const dailyCulture=window.__dailyMissing?null:window.__dailyNoCulture?[]:getDailyCulture(result.activeRuns,at)?.map(row=>({...row,eventId:window.__dailyEvent??row.eventId,kind:window.__dailyPhase??row.kind}));
+  if(window.__dailySecondCulture&&dailyCulture?.length)dailyCulture.push({...dailyCulture[0],...window.__dailySecondCulture});
   return response({cultureActivity:getKqVillageCultureActivity(result.activeRuns,at),dailyCulture,serverNow:at});
  }
  if(${dailyTour}&&method==='GET'&&path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:!window.__dailyNoCulture,readyLotCount:window.__dailyNoCulture?0:1,availableFlowerCount:0,curingFlowerCount:0,trimFlowerCount:0});
@@ -575,7 +578,7 @@ const request=async(input,init={})=>{
  }
  if(scenario.startsWith('resume-care') && !cutawayWaterScenario && method==='GET' && path==='/api/arena/placard/warehouse/medium')
   return response({cashCents:production.cashCents,zones:[],inventory:{},lots:[],rules:{ingredients:{},recipes:{}},livingSoil:{beds:{}}});
- if((scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed' || ${trimJourneyOnly}) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[],...(${zoneHealthOnly || inputOrderOnly}?{network:{stations:[],zones:[],cycles:[],history:[],nutritionStock:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0},nutritionReserved:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0}}}:{})});
+ if((scenario.startsWith('resume-care') || scenario==='zone-settings-old-bed' || staffPlanScenario || ${trimJourneyOnly}) && method==='GET' && path==='/api/arena/placard/warehouse/care-orders')return response({serverNow:new Date(production.clock).toISOString(),needs:[],missions:[],programs:[],...(${zoneHealthOnly || inputOrderOnly}?{network:{stations:[],zones:[],cycles:[],history:[],nutritionStock:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0},nutritionReserved:{'WAREHOUSE-NUTRITION-BASE':0,'WAREHOUSE-NUTRITION-SUPPLEMENT':0}}}:{})});
  if(scenario==='zone-settings-old-bed' && method==='GET' && path==='/api/arena/placard/warehouse/medium')return response({cashCents:production.cashCents,zones:[],inventory:{},rules:{ingredients:{}},livingSoil:{beds:{}}});
  if(path.endsWith('/contracts'))return response({error:'Contrats hors périmètre de cette recette.'},404);
  if((${financialSupportOnly}||${guideOnly})&&path.endsWith('/commerce'))return response({error:'Finances hors périmètre de cette recette.'},503);
@@ -624,7 +627,7 @@ const request=async(input,init={})=>{
    quoteKey:'local-harvest-restart',entranceAirlock:false,items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
  if(${dailyTour}&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations')return response({error:'Préparations non fournies dans la recette locale.'},503);
- if((${cultureCarouselOnly}||${trimJourneyOnly}||${zoneHealthOnly || inputOrderOnly || careFocusOnly || sowingTargetOnly || cutawayWaterOnly || diceResultOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
+ if((staffPlanScenario||${cultureCarouselOnly}||${trimJourneyOnly}||${zoneHealthOnly || inputOrderOnly || careFocusOnly || sowingTargetOnly || cutawayWaterOnly || diceResultOnly})&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
   const never={completedAt:null,expiresAt:null,pending:null};
   return response({cashCents:production.cashCents,serverNow:new Date(production.clock).toISOString(),items:[],programs:[],coverage:[],runs:[],cleaning:{vacuum:never,mop:never}});
  }
@@ -645,7 +648,7 @@ const request=async(input,init={})=>{
  }
  if(path.endsWith('/flowers')&&storageScenario)return response({flowers:${trimJourneyOnly}?journeyFlowers():[]});
  if(path==='/api/account/collection')return response({pages:[{slots:[]}]});
- if(path.endsWith('/boosters'))return response({collectionActive:true,costPerPack:100,spendablePoints:0,availableEntitlements:[],welcomeClaimed:false});
+ if(path.endsWith('/boosters'))return response({collectionActive:true,costPerPack:100,spendablePoints:0,availableEntitlements:[],welcomeClaimed:${capitainerieNavigation}});
  if(path.endsWith('/missions'))return (${guideCompletionOnly} || ${sectionSignsOnly})?response({collectionActive:true,missions:[]}):response({error:'Aucune mission utilisée par cette recette.'},503);
  const workKey=production.game?production.game.campaign.leaderRunId+':'+production.game.stageIndex:null;
  const rollWork=permittedPlay&&body?.action==='roll'&&${cultureRelayOnly}?workQuote(body.workChoice??'auto'):null;
@@ -752,6 +755,8 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
     if (dailyTour && process.env.KQ_ARENA_HOME_ONLY==='1') await (await import('./audit-kq-arena-home.mjs')).auditArenaHome({ origin, output, browser, root });
     else if (dailyTour) await (await import('./audit-kq-daily-tour.mjs')).auditDailyTour({ origin, output, browser, root });
+    else if (capitainerieNavigation) await (await import('./audit-kq-capitainerie-navigation.mjs')).auditCapitainerieNavigation({ origin, output, browser, root });
+    else if (juryNavigation) await (await import('./audit-kq-jury-navigation.mjs')).auditJuryNavigation({ origin, output, browser, targetId });
     else if (releaseEntry) await (await import('./audit-kq-mobile-release-entry.mjs')).auditMobileReleaseEntry({ origin, output, browser, root });
     else if (checkoutSql) await (await import('./audit-placard-checkout-sql.mjs')).auditCheckoutSql({ origin, output, browser });
     else if (postharvestChain) await (await import('./audit-placard-postharvest-chain.mjs')).auditPostharvestChain({ origin, output, browser, targetId, decoyId });
@@ -793,8 +798,8 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }).catch(() => {});
     // Switching touch emulation reloads the document. Discard the previous 3D scene first.
     if(scheduleWaterOnly&&width===1280)await page.goto('about:blank');
-    const landscape = (diceResultOnly || cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
-    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? (bedDashboardOnly ? 640 : 720) : width === 390 ? 844 : 1000, ...(landscape || ((diceResultOnly || cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
+    const landscape = (workPlanOnly || diceResultOnly || cutawayWaterOnly || zoneHealthOnly || resumeCareOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && (width === 844 || width === 667);
+    await page.setViewport({ width, height: landscape ? width === 667 ? 375 : 390 : width === 320 ? (bedDashboardOnly ? 640 : 720) : width === 390 ? 844 : 1000, ...(landscape || ((workPlanOnly || diceResultOnly || cutawayWaterOnly || financialSupportOnly || zoneHealthOnly || resumeCareOnly || trimJourneyOnly || sectionSignsOnly || sowingTargetOnly || careFocusOnly) && width <= 390) ? { isMobile: true, hasTouch: true, isLandscape: landscape } : {}) });
     const navigation = diceResultOnly || cutawayWaterOnly || cultureBadgesOnly || financialSupportOnly || sectionSignsOnly || zoneHealthOnly || inputOrderOnly || sowingTargetOnly || careFocusOnly ? { waitUntil: 'domcontentloaded', timeout: 360000 } : { waitUntil: 'networkidle0' };
     const path = scenario.startsWith('financial-support-return') ? '/soutenir/retour' : scenario === 'financial-support-standalone' ? '/soutenir' : guideOnly || financialSupportOnly || scenario==='resume-care-water-link' ? '/arene/placard' : '/';
     await page.goto(`${origin}${path}?scenario=${scenario}${query ? '&' + query : ''}`, navigation); await page.evaluate(() => document.fonts.ready);
@@ -2804,7 +2809,8 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
     await auditSupportCampaign({ page, load, button, keyClick, screenshot, layout, fixture, results, mockSupportRedirect });
     assert.deepEqual(supportRoundTrips, ['viva', 'swiss-bitcoin-pay']);
   } else if (workPlanOnly) {
-    await load('staff-plan', 390, 'view=staff');
+    for(const width of [390,844]) {
+    await load('staff-plan', width, 'view=staff&section=team');
     await page.waitForSelector('[data-staff-work-plan]', { visible: true });
     const before = await fixture();
     await keyClick(`[data-staff-work-employee="${planEmployeeId}"]`);
@@ -2821,15 +2827,31 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
     const confirmation = await page.$eval('dialog dl', node => node.textContent);
     assert(confirmation.includes('Anna Le Gall') && confirmation.includes('Cadence'), 'The real workshop reviews the selected employee and shared-stock rate');
     assert(await page.$$eval('[data-warehouse-room]', nodes => nodes.every(node => node.disabled)), 'Trim review retains the parent room lock');
-    await layout(); await screenshot('work-plan-real-trim-confirm-390');
+    await layout(); await screenshot('work-plan-real-trim-confirm-'+width);
     await page.keyboard.press('Escape');
     assert.equal((await mutations()).length, 0); assert.deepEqual((await fixture()).staffRaw, before.staffRaw);
-    await page.goBack({ waitUntil: 'networkidle0' });
+    await keyClick('[data-placard-back="staff"]');
     await page.waitForSelector('[data-staff-work-plan]', { visible: true });
     assert.equal(new URL(page.url()).searchParams.get('view'), 'staff');
+    await page.waitForSelector(`[data-staff-work-employee="${planEmployeeId}"][aria-pressed="true"]`, { visible: true, timeout: 5000 });
+    assert.equal(new URL(page.url()).searchParams.get('employee'),planEmployeeId);
+    await keyClick('[data-staff-work-station="trim"] > button');
+    await page.waitForSelector(`[data-trim-assigned-employee="${planEmployeeId}"]`, { visible: true });
+    await page.goBack({ waitUntil: 'networkidle0' });
+    await page.waitForSelector(`[data-staff-work-employee="${planEmployeeId}"][aria-pressed="true"]`, { visible: true, timeout: 5000 });
     assert.equal((await mutations()).length, 0); assert.deepEqual((await fixture()).staffRaw, before.staffRaw);
-    await layout(); await screenshot('work-plan-real-return-390');
-    results.push({ width: 390, scenario: 'real Personnel work plan → shared workshop trim → employee and rate review → cancel and browser Back', selectedEmployeePreserved: true, noLotChooser: true, parentLockedDuringReview: true, noGameWrites: true });
+    await layout(); await screenshot('work-plan-real-return-'+width);
+    await load('staff-plan', width, 'view=staff&section=team&employee=departed-employee');
+    await page.waitForSelector('[data-staff-work-plan]', { visible: true });
+    assert.match(await page.$eval('[data-staff-work-plan]', node=>node.textContent),/Ce salarié ne fait plus partie de ton équipe/);
+    assert.equal(await page.$$('[data-staff-work-employee][aria-pressed="true"]').then(nodes=>nodes.length),0);
+    assert(await page.$$eval('[data-staff-station]',nodes=>nodes.every(node=>node.disabled)));
+    await keyClick('[data-staff-work-employee="player"]');
+    await page.waitForSelector('[data-staff-station="trim"]:enabled');
+    assert.equal((await mutations()).length,0);
+    assert.deepEqual(await page.evaluate(()=>window.__unexpected), []);
+    results.push({ width, scenario: 'real Personnel work plan → shared workshop trim → employee and rate review → cancel and browser Back', selectedEmployeePreserved: true, missingEmployeeRequiresNewSelection:true, noLotChooser: true, parentLockedDuringReview: true, noGameWrites: true });
+    }
   }
   if (workshopOnly) {
     for (const width of [320, 390, 1440]) {

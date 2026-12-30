@@ -8,6 +8,10 @@ import { isPostHarvestRoom, type IsometricBuilding } from "@/lib/kanab-quest-wor
 import type { KqPostHarvestRoomView } from "@/lib/kanab-quest-post-harvest-room";
 import { useKqTutorialApi } from "../KqTutorialApiContext";
 import { KqFarmRoomSwitch } from "../KqFarmRoomSwitch";
+import { KqPrintedArt } from "../KqPrintedArt";
+import { useKqLanguage } from "../KqLanguage";
+import { PORT_ART, portName } from "./village-port";
+import { VILLAGE_PLACES } from "./village-layout";
 import { KqChapterHeading } from "../KqChapterHeading";
 import { createInteriorRoom } from "./interior-rooms";
 import type { createBuildingIsometricRenderer } from "./building-isometric-renderer";
@@ -22,7 +26,7 @@ const ROOM_DESCRIPTIONS: Record<IsometricBuilding, string> = {
   market: "Boutique à l’avant, camionnette et garage à l’arrière, comptoir, studio, collections et communication. Chaque objet ouvre son activité.",
   missions: "Deux tableaux à toit de bois présentent les défis et les missions de la communauté. Loïc accueille le joueur près du coffre aux packs.",
   arena: "Sous les fanions et les lanternes du kiosque, le juge examine trois bocaux sur une nappe rayée. La caisse de Fleurs se trouve à droite de l’estrade.",
-  shop: "Dans la boutique de Loïc, les packs et l’album ouvert entourent le comptoir, sous la fenêtre en arcade et le drapeau breton.",
+  shop: "Dans la Capitainerie, Loïc reçoit au comptoir des albums. Une carte du village, une bouée, des cordages et les packs complètent le bureau.",
 };
 // Visiting the bank is not a recommendation to borrow or invest.
 const ROOM_FIRST_ACTION: Partial<Record<IsometricBuilding, { object: string; label?: string }>> = {
@@ -34,9 +38,12 @@ const ROOM_FIRST_ACTION: Partial<Record<IsometricBuilding, { object: string; lab
   arena: { object: "jury" },
   shop: { object: "collection" },
 };
+const HARBOUR_DESTINATIONS = ["warehouse", "market", "collection", "missions"] as const;
 const VILLAGE_HREF = "/arene/placard?view=hub";
 
 export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding; onNavigate: (href: string) => void }) {
+  const { lang } = useKqLanguage();
+  const harbour = id === "shop";
   const night = useContext(VillageNightContext);
   const outdoors = useContext(VillageOutdoorContext);
   const outdoorRef = useRef(outdoors);
@@ -150,25 +157,36 @@ export default function BuildingRoom({ id, onNavigate }: { id: IsometricBuilding
     </a>;
 
   return <section ref={entry} tabIndex={-1} aria-labelledby="building-room-title" data-building-room={id} className={styles.room}>
-    <KqChapterHeading title={room.name} titleId="building-room-title" level={1} />
+    <KqChapterHeading title={harbour ? portName("shop", lang) : room.name} titleId="building-room-title" level={1} />
     {postHarvestKind && <KqFarmRoomSwitch current={postHarvestKind} />}
     <div className={styles.layout}>
       <nav aria-label={`Activités · ${room.name}`} className={styles.signs}>
+        {harbour && <h2 className={styles.harbourSection}>Cartes et packs</h2>}
         {primary && renderSign(primary, firstAction?.label ?? primary.label)}
         {id === "bank" && <a className={styles.sign} href={KQ_BANK_INVOICES_HREF} data-bank-invoices>
           <span><strong>Mes factures</strong><small>Factures et solde disponible</small></span><ArrowRight size={18} aria-hidden="true" />
         </a>}
-        {primary && related.length > 0 && <button type="button" className={styles.disclosure} data-room-more
+        {!harbour && primary && related.length > 0 && <button type="button" className={styles.disclosure} data-room-more
           aria-expanded={relatedOpen} aria-controls={relatedId} onClick={() => setRelatedOpen(open => !open)}>
           {postHarvestKind ? "Équipements installés" : "Autres actions"} ({related.length}) <ChevronDown size={17} aria-hidden="true" />
         </button>}
-        <div id={relatedId} className={styles.related} data-collapsible={!!primary || undefined} data-open={relatedOpen || undefined}>
+        <div id={relatedId} className={styles.related} data-collapsible={!harbour && !!primary || undefined} data-open={relatedOpen || undefined}>
           {related.map(object => renderSign(object))}
         </div>
         {postHarvestKind && (inventory !== "unavailable" && !equipment ? <KqGameLoading className={styles.roomStatus}>Chargement du matériel…</KqGameLoading> : <p className={styles.roomStatus} role="status">{inventory === "unavailable" ? "Le matériel n’a pas pu être chargé."
           : !equipment || equipment.capacityGrams === null ? "Salle non aménagée."
           : equipment.legacy ? `${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité historique · aucun emplacement enregistré`
           : `${equipment.zones.length} poste${equipment.zones.length > 1 ? "s" : ""} · ${equipment.capacityGrams.toLocaleString("fr-FR")} g de capacité`}</p>)}
+        {harbour && <details className={styles.harbourRoutes} data-harbour-routes>
+          <summary>Se repérer dans le village <ChevronDown size={17} aria-hidden="true" /></summary>
+          <div className={styles.harbourRouteGrid}>{HARBOUR_DESTINATIONS.map(placeId => {
+            const place = VILLAGE_PLACES.find(item => item.id === placeId)!;
+            return <a className={styles.sign} key={placeId} href={place.href} data-harbour-destination={placeId}>
+              <KqPrintedArt kind={PORT_ART[placeId]} variant="destination" />
+              <span>{portName(placeId, lang)}</span><ArrowRight size={17} aria-hidden="true" />
+            </a>;
+          })}</div>
+        </details>}
         <div className={styles.utility}>
           <a className={styles.exit} href={VILLAGE_HREF}><DoorOpen size={18} aria-hidden="true" /> Sortir au village</a>
           <button type="button" className={`${styles.exit} ${styles.motion}`} aria-pressed={paused} onClick={() => setPaused(value => !value)}>

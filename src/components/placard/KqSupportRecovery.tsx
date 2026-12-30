@@ -170,7 +170,7 @@ export function KqSupportRecovery({ inventory, onReturnToCards, onOpenDestinatio
             { label: "Par jour", value: "10 entraînements max.", art: "help-time" },
             { label: "Chaque duel", value: "Fleur consommée", detail: "Même en cas de défaite.", art: "harvest" },
           ]} />
-          <KqHelpNote>Après la récolte, ouvre Jury & duels pour t’entraîner.</KqHelpNote>
+          <KqHelpNote>Après la récolte, retrouve le lot au Stockage pour son jury individuel. L’entraînement aux cartes et dés se trouve à l’Arène.</KqHelpNote>
         </KqHelpDashboard></details> : null}
         {notice ? <p role="status">{notice}</p> : null}
         <p className={styles.optional}>Tu peux aussi cultiver sans soutien. Les nouvelles cartes ne sont pas ajoutées automatiquement à ta sélection.</p>

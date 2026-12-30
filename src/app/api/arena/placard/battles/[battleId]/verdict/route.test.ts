@@ -42,28 +42,9 @@ describe("POST /api/arena/placard/battles/[battleId]/verdict", () => {
     expect(finalizeKqPlayerBattle).not.toHaveBeenCalled();
   });
 
-  it("requests the trusted verdict for a participating customer", async () => {
-    finalizeKqPlayerBattle.mockResolvedValue({
-      battleId,
-      status: "verdict",
-      winner: "player",
-      replayed: false,
-    });
-    const response = await POST(request, context);
-    expect(response.status).toBe(200);
-    expect(finalizeKqPlayerBattle).toHaveBeenCalledWith(customerId, battleId);
-  });
-
-  it("returns an idempotent replay like a normal verdict", async () => {
-    finalizeKqPlayerBattle.mockResolvedValue({
-      battleId,
-      status: "verdict",
-      winner: "opponent",
-      replayed: true,
-    });
-    const response = await POST(request, context);
-    expect(response.status).toBe(200);
-    expect((await response.json()).replayed).toBe(true);
+  it("retires old live verdicts, including retries, without burning stock", async () => {
+    for (let n=0;n<2;n++) expect((await POST(request,context)).status).toBe(410);
+    expect(finalizeKqPlayerBattle).not.toHaveBeenCalled();
   });
 
   it("rate limits repeated verdict attempts before the transaction", async () => {

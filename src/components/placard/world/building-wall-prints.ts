@@ -17,12 +17,14 @@ const PRINTS: Record<Exclude<IsometricBuilding, "drying" | "storage">, { tile: n
 };
 
 export function addBuildingWallPrint(model: THREE.Group, id: InteriorRoom["id"], onSettled: () => void) {
-  if (!isIsometricBuilding(id) || isPostHarvestRoom(id)) { onSettled(); return; }
+  // The harbour office owns its procedural orientation chart. Do not retain
+  // the former card-house wall print over it.
+  if (!isIsometricBuilding(id) || isPostHarvestRoom(id) || id === "shop") { onSettled(); return; }
   const { tile, width, height, y, z } = PRINTS[id];
   const frame = new THREE.Group();
   frame.name = `venue-print-${id}`;
   frame.rotation.y = Math.PI / 2;
-  frame.position.set(id === "shop" ? -5.2 : -5.34, y, z);
+  frame.position.set(-5.34, y, z);
   const wood = new THREE.MeshStandardMaterial({ color: "#855536", roughness: 1 });
   const trim = new THREE.MeshStandardMaterial(id === "market"
     ? { color: "#237773", ...ESTRAN.paintedTimber }

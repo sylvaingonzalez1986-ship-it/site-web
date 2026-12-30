@@ -46,6 +46,7 @@ const api={...createKqTutorialApi(async(input,init={})=>{
   }
   return Response.json(s);
  }
+ if(url.pathname.endsWith('/jury-offers')){const flowerId=url.searchParams.get('flowerId');return Response.json({preview:l.individualJury&&flowerId===firstId?{flowerId,units,offer:{route:'Vente brute',policy:'Prix du marché',payoutCents:12345,demand:82,inputGrams:units/10,remainderGrams:0,expiresAt:new Date(Date.now()+3600000).toISOString()}}:null});}
  if(url.pathname.endsWith('/commerce')){const c=getKqOperationsCommerce(lesson);c.rawLots=l.individualJury?c.rawLots.map(r=>({...r,flowerId:firstId,varietyName:l.varietyName,juryScore:l.individualJury.scoreTenths/10,harvestGrams:units/10,storage:l.projection})):[];c.stocks=[];return Response.json(c);}
  if(url.pathname.endsWith('/equipment'))return Response.json(getKqOperationsEquipment(lesson));
  return Response.json({});
@@ -92,6 +93,9 @@ try{
   if(width===390){try{recorder=await page.screencast({path:resolve(output,'jury-390.webm'),fps:24});await pause(500)}catch(e){console.warn(e.message)}}
   await page.$eval(jury,n=>n.scrollIntoView({block:'center'}));await page.screenshot({path:resolve(output,'preview-'+width+'.png')});
   await click(lot+' [data-confirm-individual-jury]:enabled');await page.waitForSelector(jury+'[data-jury-phase=new]',{visible:true});
+  await page.waitForSelector(lot+' [data-jury-live-offer][data-state=ready]',{visible:true});
+  assert.match(await page.$eval(lot+' [data-jury-live-offer]',n=>n.innerText),/123,45/);
+  assert.match(await page.$eval(lot+' [data-jury-review]',n=>n.innerText),/Premium/);
   await page.$eval(jury,n=>n.scrollIntoView({block:'center',behavior:'instant'}));
   await page.waitForFunction(jury=>document.querySelector(jury)?.dataset.motionState==='running',{},jury);
   assert(await page.$eval(jury,n=>n.innerText.includes('8,3') && n.getBoundingClientRect().width>=n.parentElement.getBoundingClientRect().width-3 && n.getBoundingClientRect().width>=200));

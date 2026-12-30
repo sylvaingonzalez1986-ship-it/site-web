@@ -29,16 +29,16 @@ const destinations = {
   arena: { label: "Jury", short: "Jury", building: null },
   competition: { label: "Arène", short: "Arène", building: "collection" },
   school: { label: "École", short: "École", building: "arena" },
-  shop: { label: "Maison des cartes", short: "Cartes", building: "shop" },
+  shop: { label: "Capitainerie", short: "Capitainerie", building: "shop" },
 } as const;
 type DestinationKey = keyof typeof destinations;
 const destinationArt: Partial<Record<DestinationKey, KqPrintedArtKind>> = {
   hub: "quarter", harvests: "harvest", workshop: "warehouse", market: "commerce",
   treasury: "accounts", staff: "staff", social: "social", missions: "missions",
-  school: "school", shop: "card-shop", arena: "achievements", competition: "arena",
+  school: "school", shop: "harbour-sign", arena: "achievements", competition: "arena",
 };
 const destinationDetail: Partial<Record<DestinationKey, string>> = {
-  arena: "Récoltes", competition: "Table de dés", school: "Encyclopédie",
+  shop: "Cartes et packs", arena: "Récoltes", competition: "Table de dés", school: "Encyclopédie",
 };
 export type PlacardNavKey = DestinationKey | "collection";
 export type KqVillageMenuAction = { id: string; label: string; art: KqPrintedArtKind; run: () => void };
@@ -148,7 +148,7 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       {destination("hub")}
       {activityGroups.map(group => <div className={styles.navGroup} data-kq-palette="choices" role="group" aria-label={group.label} key={group.label}>
         <p className={styles.navGroupLabel}>{group.label}</p>
-        {group.keys.filter(key => (key !== "arena" || !localNavigation) && (!unifiedWarehouse || key !== "game") && !(arenaDaily && !localNavigation && key === "competition")).map(key => destination(key))}
+        {group.keys.filter(key => (key !== "arena" || !localNavigation && !unifiedWarehouse) && (!unifiedWarehouse || key !== "game") && !(arenaDaily && !localNavigation && key === "competition")).map(key => destination(key))}
         {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
           aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>

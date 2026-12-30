@@ -369,7 +369,8 @@ describe("Kanab Quest player page access", () => {
   });
 
   it("never asks the player to choose a human or training opponent", () => {
-    expect(hubActions).toContain("adversaire tiré au hasard");
+    expect(hubActions).toContain("sans duel ni perte de stock");
+    expect(hubActions).not.toContain("adversaire tiré au hasard");
     expect(gameClient).toContain("Entraînement immédiat");
     expect(gameClient).toContain("Verdict immédiat contre un adversaire automatique tiré au hasard.");
     expect(gameClient).not.toContain("choisir un rival");

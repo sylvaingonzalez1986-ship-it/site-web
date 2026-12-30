@@ -65,6 +65,7 @@ function toRewardStandings(entries: Awaited<ReturnType<typeof getKqArenaLeaderbo
     rating: entry.rating,
     wins: entry.wins,
     losses: entry.losses,
+    ...(entry.qualifyingMatches !== undefined ? { qualifyingMatches: entry.qualifyingMatches } : {}),
     ...(rankingFormulaVersion ? { rankingFormulaVersion, tastedFlowerCount: entry.tastedFlowerCount ?? 0 } : {}),
   }));
 }
@@ -131,6 +132,14 @@ export async function getArenaCustomerRewardPool(input: { finalizePreviousWeeks?
   const preview = buildArenaCustomerRewardPreview(poolGrams, standings, minHumanBattles);
   const viewerStanding = input.viewerId ? standings.find(entry => entry.playerId === input.viewerId) : null;
   const viewerProjection = input.viewerId ? preview.rankingWinners.find(entry => entry.playerId === input.viewerId) : null;
+  // Positive scores or qualified zero scores are present in the ranking.
+  // Partial participation for an unranked player is read separately, never
+  // presented as a qualification or a position.
+  let viewerMatches: number | null = viewerStanding ? viewerStanding.qualifyingMatches ?? viewerStanding.wins + viewerStanding.losses : 0;
+  if (input.viewerId && raw.status === "active" && !viewerStanding) {
+    const result = await supabase.rpc("rpc_kq_pot_qualification_progress", { p_season_code: seasonCode, p_user: input.viewerId });
+    viewerMatches = result.error || result.data == null ? null : toNumber(result.data);
+  }
   let viewerGrant: { grams: number; kind: string } | null = null;
   if (input.viewerId && raw.status === "settled") {
     const result = await supabase.from("arena_customer_reward_grants").select("gift_weight_grams,kind")
@@ -152,7 +161,7 @@ export async function getArenaCustomerRewardPool(input: { finalizePreviousWeeks?
     summary: displayStandings ? rankSummary(displayStandings, input.viewerId) : null,
     viewer: input.viewerId ? {
       rank: viewerStanding?.leaderboardRank ?? null,
-      battles: viewerStanding ? viewerStanding.wins + viewerStanding.losses : 0,
+      battles: viewerMatches,
       tastedFlowerCount: viewerStanding?.tastedFlowerCount ?? 0,
       eligible: viewerStanding ? isArenaCustomerRewardEligible(viewerStanding, minHumanBattles) : false,
       estimatedGrams: viewerProjection?.grams ?? null,

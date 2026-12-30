@@ -77,6 +77,54 @@ export async function auditDailyTour({ origin, output, browser, root }) {
         catch(error){await take("tour-arrivee-echec");throw error;}
         assert.equal(await page.$eval(visibleTour,node=>node.scrollWidth<=node.clientWidth+1),true);
         await take("tour-ouvert");
+        if(process.env.KQ_DAILY_CONTINUITY_ONLY==="1") {
+          const closeTour=async()=>{await tap(visibleTour+' footer button');await page.waitForSelector(visibleTour,{hidden:true});await page.waitForSelector('[data-kq-daily-shortcut]',{visible:true});};
+          await closeTour();
+          // Same event, different obligatory action. The prior check receipt
+          // cannot acknowledge the still unsaved review.
+          await page.evaluate(()=>{window.__dailyPhase="enregistrer";window.__control.notify("arena:progress-updated");});
+          await page.waitForFunction(()=>document.querySelector('[data-daily-action="culture"]')?.textContent.includes("Bilan à enregistrer"));
+          assert.match(await page.$eval('[data-daily-action="culture"]',e=>e.textContent),/Avant.*Paris/);
+          assert.match(await page.$eval('[data-daily-action="culture"] button',e=>e.textContent),/Ouvrir le bilan/);
+          await page.waitForFunction(()=>document.querySelector('[data-placard-next-action][data-priority="culture"]')?.textContent.includes('Bilan à enregistrer'));
+          await take("bilan-a-enregistrer");
+          await closeTour();
+          await page.evaluate(()=>window.__control.notify("arena:progress-updated"));
+          await new Promise(r=>setTimeout(r,1100));
+          assert.equal(await page.$(visibleTour),null,"pas de rappel répété de la même validation");
+          assert.match(await page.$eval('[data-kq-daily-shortcut]',e=>e.textContent),/Bilan à enregistrer/);
+          await take("bilan-rappel-persistant");
+          // Press Arena and hold before the new event arrives. The popup cannot
+          // steal the deliberate input. The pending action must still exist on return.
+          const arenaHud='[data-village-arena-daily]';
+          const point=await page.$eval(arenaHud,e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+          await page.touchscreen.touchStart(point.x,point.y);
+          await page.evaluate(()=>{window.__dailyEvent='event-after-player-input';window.__control.notify('arena:progress-updated');});
+          await new Promise(r=>setTimeout(r,1000));
+          assert.equal(await page.$(visibleTour),null,"rappel suspendu pendant le toucher");
+          await page.touchscreen.touchEnd();
+          await page.waitForSelector('[data-kq-competition]',{visible:true});
+          assert.equal(new URL(page.url()).searchParams.get('view'),'competition');
+          await new Promise(r=>setTimeout(r,750));assert.equal(await page.$(visibleTour),null,"pas de détournement de l'Arène");
+          await tap('[data-village-toolbar-return]');
+          await page.waitForFunction(()=>document.querySelector('[data-daily-action="culture"]')?.textContent.includes('Bilan à enregistrer'));
+          await closeTour();
+          const additional={runId:'c0a00003-0000-4000-8000-000000000003',zoneId:'culture-2',zoneName:'Zone témoin 02',eventId:'other-event',kind:'enregistrer'};
+          await page.evaluate(additional=>{window.__dailySecondCulture=additional;window.__control.notify('arena:progress-updated');},additional);
+          await page.waitForSelector('[data-daily-other-cultures]',{visible:true});
+          await tap('[data-daily-other-cultures] summary');
+          const target='[data-daily-culture-target="'+additional.runId+'"]';
+          await page.waitForSelector(target,{visible:true});
+          assert.match(await page.$eval('[data-daily-other-cultures]',e=>e.textContent),/Zone témoin 02/);
+          await take('deux-cultures');
+          await tap(target);
+          await page.waitForFunction(expected=>new URL(location.href).searchParams.get('run')===expected,{},additional.runId);
+          const query=new URL(page.url()).searchParams;
+          assert.equal(query.get('zone'),additional.zoneId);assert.equal(query.get('focus'),'cycle');
+          assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.method!=='GET').length),0);
+          report.results.push({format,geometry,captures,reviewNewAction:true,repeatSuppressed:true,persistent:true,deliberateArenaTap:true,pendingAfterReturn:true,otherZoneTarget:true});
+          continue;
+        }
         if(width===390 && process.env.KQ_VILLAGE_EVOLUTION_ONLY!=='1' && process.env.KQ_DAILY_RENDEZVOUS_ONLY!=='1') {
           const life='[data-kq-world-life]';
           // Initial confirmed rows without an invented retrospective celebration.
@@ -435,7 +483,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
         report.guideDeferred=true;
       }finally{await guideCtx.close();}
     }
-    if(process.env.KQ_VILLAGE_EVOLUTION_ONLY==='1'||process.env.KQ_DAILY_RENDEZVOUS_ONLY==='1'){assert.deepEqual(report.errors,[]);assert.deepEqual(report.blockedRequests,[]);report.passed=true;return;}
+    if(process.env.KQ_DAILY_CONTINUITY_ONLY==='1'||process.env.KQ_VILLAGE_EVOLUTION_ONLY==='1'||process.env.KQ_DAILY_RENDEZVOUS_ONLY==='1'){assert.deepEqual(report.errors,[]);assert.deepEqual(report.blockedRequests,[]);report.passed=true;return;}
     const context=await browser.createBrowserContext();
     try{
       const page=await context.newPage();await isolate(page);await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});

@@ -38,9 +38,9 @@ const groups: { title: string; ids: SylvainLessonId[] }[] = [
   { title: "Cultiver et soigner", ids: ["livingBed", "mulch", "irrigation", "inputs", "nutrition", "care", "plant", "returnBed"] },
   { title: "Aménager et protéger", ids: ["coverage", "cleaning", "zones", "air", "camera", "alarm", "subscription"] },
   { title: "Récolter, sécher et stocker", ids: ["harvest", "drying", "transfer", "storage"] },
-  { title: "Transformer et vendre", ids: ["trim", "processing", "commerce", "sale", "networks"] },
+  { title: "Transformer et vendre", ids: ["trim", "individualJury", "processing", "commerce", "sale", "networks"] },
   { title: "Gérer ma ferme", ids: ["staff", "accounts", "bank", "quarter", "missions"] },
-  { title: "Apprendre et jouer", ids: ["encyclopedia", "arenaTable", "arenaBoard", "generalPoints", "individualJury", "cards"] },
+  { title: "Apprendre et jouer", ids: ["encyclopedia", "arenaTable", "arenaBoard", "generalPoints", "cards"] },
 ];
 
 const emptyProof = () => "";

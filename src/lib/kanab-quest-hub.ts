@@ -61,11 +61,11 @@ export function getKqPlacardNextAction(input: KqPlacardHubSnapshot & { equipment
   }
   if (input.availableFlowerCount > 0) {
     return {
-      destination: "arena",
-      eyebrow: "Fleur disponible",
-      title: "Présente ta fleur au jury",
-      description: `${input.availableFlowerCount} Fleur${input.availableFlowerCount > 1 ? "s sont prêtes" : " est prête"} après affinage à passer devant le jury, face à un adversaire tiré au hasard.`,
-      buttonLabel: "Entrer dans la file",
+      destination: "storage",
+      eyebrow: "Lot prêt pour le jury",
+      title: "Présente ta récolte au jury",
+      description: `${input.availableFlowerCount} lot${input.availableFlowerCount > 1 ? "s sont prêts" : " est prêt"} à recevoir une note individuelle, sans duel ni perte de stock.`,
+      buttonLabel: "Présenter au jury",
     };
   }
   if ((input.curingFlowerCount ?? 0) > 0) {
@@ -92,6 +92,7 @@ export type KqPlacardResumeStorage = {
   lots: readonly {
     flowerStatus: string;
     flowerId?: string;
+    individualJury?: unknown;
     projection: {
       stage: "curing" | "ready";
       readyAt: string;
@@ -108,9 +109,9 @@ export type KqPlacardResume = {
   factActions: {
     id: string;
     summary: string;
-    destination: "game" | "arena" | "market" | "workshop" | "staff" | "missions" | "school";
+    destination: "game" | "arena" | "market" | "workshop" | "harvests" | "staff" | "missions" | "school";
     href?: string;
-    options?: KqResumeOptions & { warehouseSection?: "storage" };
+    options?: KqResumeOptions & { warehouseSection?: "storage"; harvestSection?: "storage" };
   }[];
   attentionStatus: string | null;
   canRefreshAttention: boolean;
@@ -143,6 +144,10 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
     ? `${protectedCuring ? `${curingCount === 1 ? "Ce lot est rangé" : "Ces lots sont rangés"}. L’affinage avance automatiquement.` : "Le rangement reste à vérifier."} ${curingCount === 1 ? "Fin prévue" : "Premier lot prêt"} le ${realDate(readyAt)} (heure de Paris).`
     : "Le rangement et l’heure de fin ne sont pas confirmés. Consulte le stockage pour vérifier tes lots ; l’accès au jury reste validé par le serveur.";
 
+  // Target a specific lot only on unambiguous server evidence, never by
+  // guessing which of several similar harvests needs a verdict.
+  const juryCandidates=storage?.lots.filter(lot=>lot.flowerStatus==="available" && !lot.individualJury && lot.projection.stage==="ready" && lot.projection.capacity?.overflowUnits===0)??[];
+  const juryFlowerId=snapshot?.availableFlowerCount===1 && juryCandidates.length===1 ? juryCandidates[0].flowerId : undefined;
   let primary: KqPlacardResumeAction | null = null;
   let kind: KqPlacardResume["kind"] = "unknown";
   let tone: KqPlacardResume["tone"] = "unknown";
@@ -165,6 +170,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
     primary = getKqPlacardNextAction({ ...snapshot, activeRun, curingFlowerCount: curingCount });
     kind = activeRun ? "culture" : snapshot.readyLotCount > 0 ? "market" : (snapshot.trimFlowerCount ?? 0) > 0 ? "trim" : snapshot.availableFlowerCount > 0 ? "jury" : curingCount > 0 ? "curing" : "new-culture";
     tone = "ready";
+    if(kind==="jury" && juryFlowerId) primary={...primary,options:{flowerId:juryFlowerId}};
     if (snapshot.activeRun && culture?.kind === "inspect") {
       kind = "inspection"; tone = "attention";
       primary = { destination: "game", options: { runId: culture.runId, focusCare: true },
@@ -256,7 +262,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
       summary: "Ta culture est sauvegardée. Tu peux consulter son suivi." });
   }
   if (snapshot && snapshot.readyLotCount > 0 && kind !== "market") addActivity({ id: "ready-lots", destination: "market", options: { marketSection: "sales" }, summary: `${snapshot.readyLotCount} lot${snapshot.readyLotCount > 1 ? "s prêts" : " prêt"} à vendre dans Commerce.` });
-  if (snapshot && snapshot.availableFlowerCount > 0 && kind !== "jury") addActivity({ id: "jury", destination: "arena", summary: `${snapshot.availableFlowerCount} Fleur${snapshot.availableFlowerCount > 1 ? "s d’Arène prêtes" : " d’Arène prête"} pour le jury.` });
+  if (snapshot && snapshot.availableFlowerCount > 0 && kind !== "jury") addActivity({ id: "jury", destination: "harvests", options: {harvestSection:"storage",flowerId:juryFlowerId}, summary: `${snapshot.availableFlowerCount} lot${snapshot.availableFlowerCount > 1 ? "s prêts" : " prêt"} pour le jury individuel.` });
   if (curingCount > 0 && kind !== "curing") addActivity({ id: "curing", destination: "workshop", options: { warehouseSection: "storage" }, summary: protectedCuring && readyAt ? `Affinage automatique : ${curingCount} lot${curingCount > 1 ? "s rangés" : " rangé"}, ${curingCount > 1 ? "première fin" : "fin"} le ${realDate(readyAt)} (Paris).` : readyAt ? `Affinage : fin prévue le ${realDate(readyAt)} (Paris), rangement à vérifier.` : `${curingCount} lot${curingCount > 1 ? "s" : ""} en affinage ; rangement et échéance à vérifier.` });
   if (kind === "culture-waiting") {
     addActivity({ id: "waiting-missions", destination: "missions", summary: "Voir mes missions pendant l’attente." });

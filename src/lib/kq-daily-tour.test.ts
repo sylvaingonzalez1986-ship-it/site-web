@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dailyTourActions, dailyTourDate, getDailyCulture, markDailyTourSeen, parseDailyCulture, shouldOpenDailyTour, parseDailyTourSeen, parseDailyReminderPreference, mergeDailyTourSeen, parseDailyResultReceipts } from "./kq-daily-tour";
+import { dailyTourActions, dailyTourDate, dailyCultureActionKey, dailyCultureCopy, getDailyCulture, markDailyTourSeen, parseDailyCulture, shouldOpenDailyTour, parseDailyTourSeen, parseDailyReminderPreference, mergeDailyTourSeen, parseDailyResultReceipts } from "./kq-daily-tour";
 import type { KqRemoteActiveRun, KqStorageSnapshot } from "./kanab-quest-api";
 import type { KqCultureCycle, KqCultureEventStatus } from "./kanab-quest-culture-cycle";
 const now = Date.parse("2026-12-26T17:00:00Z");
@@ -43,10 +43,33 @@ describe("tour quotidien attesté",()=>{
     const seen=markDailyTourSeen(day,actions,null);
     expect(shouldOpenDailyTour(day,actions,seen)).toBe(false);
     expect(shouldOpenDailyTour(day,dailyTourActions([],null,2,open),seen)).toBe(false);
-    expect(shouldOpenDailyTour(day,dailyTourActions([{...culture[0],kind:"enregistrer"}],null,1,open),seen)).toBe(false);
+    const review=dailyTourActions([{...culture[0],kind:"enregistrer"}],null,1,open);
+    expect(shouldOpenDailyTour(day,review,seen)).toBe(true);
+    const reviewed=markDailyTourSeen(day,review,seen);
+    expect(shouldOpenDailyTour(day,review,reviewed)).toBe(false);
+    expect(shouldOpenDailyTour(day,review,seen,false)).toBe(false);
     expect(shouldOpenDailyTour(day,dailyTourActions([{...culture[0],eventId:"next"}],null,1,open),seen)).toBe(true);
     expect(shouldOpenDailyTour("2026-12-27",actions,seen)).toBe(true);
   });
+  it("preserves old preparation receipts without hiding a review to record",()=>{
+    const culture=getDailyCulture([run("prepare","available")],iso(now))![0];
+    const day=dailyTourDate(now)!;
+    const legacy={day,keys:[culture.runId+":"+culture.eventId]};
+    expect(shouldOpenDailyTour(day,dailyTourActions([culture],null,0,undefined),legacy)).toBe(false);
+    const review={...culture,kind:"enregistrer" as const};
+    expect(shouldOpenDailyTour(day,dailyTourActions([review],null,0,undefined),legacy)).toBe(true);
+    expect(dailyCultureActionKey(review)).not.toBe(dailyCultureActionKey(culture));
+  });
+  it("keeps every pending culture's exact target and deadline, earliest first",()=>{
+    const first=getDailyCulture([run("prepare","available")],iso(now))![0];
+    const second={...first,runId:"c0a00001-0000-4000-8000-000000000001",zoneId:"culture-2",zoneName:"Zone 2",kind:"enregistrer" as const,deadline:now+2000};
+    const [action]=dailyTourActions([first,second],null,0,undefined);
+    expect(action).toMatchObject({kind:"culture",count:2,cultures:[first,second]});
+    expect(dailyCultureCopy(first,"fr")).toMatchObject({title:"Étape à vérifier",button:"Vérifier"});
+    expect(dailyCultureCopy(second,"fr")).toMatchObject({title:"Bilan à enregistrer",button:"Ouvrir le bilan",zone:"Zone 2"});
+    expect(dailyCultureCopy(second,"en").deadline).toMatch(/Before.*Paris/);
+  });
+
 });
 
 describe("daily result receipt and optional in-game reminders",()=>{
@@ -96,4 +119,11 @@ it("retains shown result receipts after a reset while keeping the new save's act
  expect(shouldOpenDailyTour("2026-12-27",action,seen)).toBe(false);
  expect(mergeDailyTourSeen("2026-12-27",{day:"2026-12-27",keys:["a"]},{day:"2026-12-27",keys:["b"],results:["2026-12-26"]},[])?.keys).toEqual(["a","b"]);
  expect(shouldOpenDailyTour("2026-12-27",action,null)).toBe(true);
+});
+
+it("does not ask for a second jury on an evaluated or exhausted lot",()=>{
+ const base={flowerId:"f",flowerStatus:"available",projection:{stage:"ready",capacity:{overflowUnits:0,totalUnits:100}}};
+ const snapshot={lots:[{...base,individualJury:{scoreTenths:83}},{...base,flowerId:"empty",projection:{stage:"ready",capacity:{overflowUnits:0,totalUnits:0}}}]} as unknown as KqStorageSnapshot;
+ expect(dailyTourActions([],snapshot,0,undefined)).toEqual([]);
+ expect(dailyTourActions([],snapshot,1,undefined)[0]).toMatchObject({kind:"lot",matured:false,count:1});
 });

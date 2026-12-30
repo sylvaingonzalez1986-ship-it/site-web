@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
-import { finalizeKqPlayerBotBattle } from "@/lib/supabase/kanab-quest-backend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,14 +36,6 @@ export async function POST(request: Request) {
   const body = await boundedBody.body.json().catch(() => null) as null | Record<string, unknown>;
   const flowerId = typeof body?.flowerId === "string" ? body.flowerId : "";
   if (!flowerId) return NextResponse.json({ error: "Fleur manquante." }, { status: 400 });
-  try {
-    return NextResponse.json(await finalizeKqPlayerBotBattle(session.customerId, flowerId), {
-      status: 201,
-      headers: { "Cache-Control": "private, no-store, max-age=0" },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Duel d’entraînement impossible.";
-    if (message.startsWith("[supabase:")) return NextResponse.json({ error: "Entraînement momentanément indisponible." }, { status: 503 });
-    return NextResponse.json({ error: message }, { status: 409 });
-  }
+  return NextResponse.json({error:"Les duels de fleurs sont clos. Retrouve le jury individuel dans Mes récoltes."},
+    {status:410,headers:{"Cache-Control":"private, no-store, max-age=0"}});
 }

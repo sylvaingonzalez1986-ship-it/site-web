@@ -45,8 +45,9 @@ const ACTIVITIES: Record<VillageBuildingKind, readonly Activity[]> = {
     { label: "Ma comptabilité", detail: "Factures et comptes", href: "/arene/placard?view=staff&section=accounting", Icon: Wallet },
   ],
   shop: [
-    { label: "Mes packs", detail: "Packs et Maison des cartes", href: "/arene/placard?view=shop", Icon: ShoppingBag },
-    { label: "Ma collection", detail: "Parcourir mon album", href: "/arene/placard?view=shop&tab=collection", Icon: Boxes },
+    { label: "Ma collection", detail: "Parcourir mes cartes et albums", href: "/arene/placard?view=shop&tab=collection&fromRoom=shop", Icon: Boxes },
+    { label: "Packs Botte du Chanvrier", detail: "Cartes de soutien", href: "/arene/placard?view=shop&fromRoom=shop", Icon: ShoppingBag },
+    { label: "Packs Buddies", detail: "Cartes Buddies", href: "/arene/placard?view=shop&section=buddies&fromRoom=shop", Icon: ShoppingBag },
   ],
   arena: [],
   missions: [{ label: "Mes missions", detail: "Défis et récompenses", href: "/arene/placard?view=missions", Icon: Target }],
@@ -58,7 +59,7 @@ const translated: Record<string, [string, string]> = {
   "Prêts": ["Loans", ""], "Épargne": ["Savings", ""], "Bourse": ["Stocks", ""], "Crypto": ["Crypto", ""],
   "Gérer mon équipe": ["Manage my team", "Schedule and hiring"],
   "Ma comptabilité": ["Accounts", "Invoices and accounts"],
-  "Mes packs": ["My packs", "Open packs"], "Ma collection": ["My collection", "Browse my album"],
+  "Packs Botte du Chanvrier": ["Botte du Chanvrier packs", "Support cards"], "Packs Buddies": ["Buddies packs", "Buddies cards"], "Ma collection": ["My collection", "Browse my cards and albums"],
   "Mes missions": ["My missions", "Challenges and rewards"],
   "Entrer dans l’Arène": ["Enter the arena", "Play six rounds with your buddy, cards and dice."],
   "Aménager mon entrepôt": ["Set up warehouse", ""],
@@ -180,7 +181,7 @@ export function VillageActivities({ id, name, nodeRef, fallback, onClose, snapsh
     if (href.includes("view=workshop")) return ["help-plan", en ? "Layout" : "Aménager"];
     if (href.includes("view=harvests")) return ["harvest", en ? "Harvests" : "Récoltes"];
     if (href.includes("tab=collection")) return ["field-guide", "Album"];
-    if (href.includes("view=shop")) return ["card-shop", "Packs"];
+    if (href.includes("view=shop")) return ["card-shop", port ? (href.includes("section=buddies") ? (en ? "Buddies packs" : "Packs Buddies") : (en ? "Botte packs" : "Packs Botte")) : "Packs"];
     if (href.includes("section=accounting")) return ["accounts", en ? "Accounts" : "Comptes"];
     if (id === "bank" && !primary.includes(action)) return [null, en ? translated[action.label]?.[0] ?? action.label : action.label];
     return [PORT_ART[id], action.label];

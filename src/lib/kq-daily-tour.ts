@@ -4,7 +4,7 @@ import { getKqCultureEventWindow } from "./kanab-quest-culture-cycle";
 
 export type DailyCulture = { runId: string; zoneId?: string; zoneName?: string; eventId: string; kind: "bilan" | "enregistrer" | "recolte"; deadline?: number };
 export type DailyTourAction =
-  | { kind: "culture"; key: string; culture: DailyCulture; count: number; keys: string[] }
+  | { kind: "culture"; key: string; culture: DailyCulture; cultures: DailyCulture[]; count: number; keys: string[] }
   | { kind: "lot"; key: string; flowerId?: string; count: number; exposed: boolean; matured: boolean; keys: string[] }
   | { kind: "arena"; key: string; day: string; currentOpen: boolean; result?: ArenaClosedResult };
 
@@ -51,15 +51,36 @@ export function parseDailyCulture(value: unknown): DailyCulture[] | null {
   return value;
 }
 
+/** Checking an event and saving its review are distinct player actions.
+ * An old seen receipt must never hide a newly required validation. */
+export function dailyCultureActionKey(culture: DailyCulture): string {
+  return `${culture.runId}:${culture.eventId}:${culture.kind}`;
+}
+
+export function dailyCultureCopy(culture: DailyCulture, lang: "fr" | "en") {
+  const en = lang === "en";
+  const format = new Intl.DateTimeFormat(en ? "en-GB" : "fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return {
+    title: culture.kind === "recolte" ? en ? "Harvest to prepare" : "Récolte à préparer"
+      : culture.kind === "enregistrer" ? en ? "Review must be saved" : "Bilan à enregistrer"
+      : en ? "Step to check" : "Étape à vérifier",
+    button: culture.kind === "recolte" ? en ? "Harvest" : "Récolte"
+      : culture.kind === "enregistrer" ? en ? "Open review" : "Ouvrir le bilan"
+      : en ? "Check step" : "Vérifier",
+    zone: culture.zoneName ?? (en ? "Crop in progress" : "Culture en cours"),
+    deadline: culture.deadline === undefined ? null : (en ? "Before " : "Avant ") + format.format(culture.deadline) + " (Paris)",
+  };
+}
+
 /** Three categories only; missing inputs cannot become zero or a fictitious pending action. */
 export function dailyTourActions(cultures: DailyCulture[] | null, storage: KqStorageSnapshot | null, readyLotCount: number | null, arena: ArenaDaily | undefined, closure: ArenaClosedResult | null = null): DailyTourAction[] {
   const result: DailyTourAction[] = [];
   if (cultures?.length) {
     const culture = cultures[0];
-    result.push({ kind: "culture", key: "culture", keys: cultures.map(c => c.runId + ":" + c.eventId), culture, count: cultures.length });
+    result.push({ kind: "culture", key: "culture", keys: cultures.map(c => dailyCultureActionKey(c)), culture, cultures, count: cultures.length });
   }
   const exposed = storage?.lots.filter(l => (l.projection.capacity?.overflowUnits ?? 0) > 0) ?? [];
-  const matured = storage?.lots.filter(l => l.flowerStatus === "available" && l.projection.stage === "ready") ?? [];
+  const matured = storage?.lots.filter(l => l.flowerStatus === "available" && !l.individualJury && l.projection.stage === "ready" && l.projection.capacity?.totalUnits !== 0) ?? [];
   if (exposed.length) result.unshift({ kind: "lot", key: "exposed", keys: exposed.map(l => "exposed:" + l.flowerId), count: exposed.length, flowerId: exposed.length === 1 ? exposed[0].flowerId : undefined, exposed: true, matured: false });
   else if (readyLotCount !== null && readyLotCount > 0) result.push({ kind: "lot", key: "ready", keys: ["ready:" + readyLotCount], count: readyLotCount, exposed: false, matured: false });
   else if (matured.length) result.push({ kind: "lot", key: "matured", keys: matured.map(l => "matured:" + l.flowerId), count: matured.length, flowerId: matured.length === 1 ? matured[0].flowerId : undefined, exposed: false, matured: true });
@@ -86,7 +107,14 @@ export function shouldOpenDailyTour(day: string | null, actions: DailyTourAction
   const newResult = actions.some(action => action.kind==="arena" && (action.result?.rank!=null || action.result?.rank===null&&action.result.protected===true) && !seen?.results?.includes(action.result.day));
   if(newResult)return true;
   if (!seen || day !== seen.day) return actions.some(action=>action.kind!=="arena"||action.currentOpen);
-  return actions.some(action => (action.kind === "culture" || action.kind === "lot" && action.exposed) && action.keys.some(key => !seen.keys.includes(key)));
+  return actions.some(action => {
+    if (action.kind === "culture") return action.cultures.some(culture =>
+      !seen.keys.includes(dailyCultureActionKey(culture))
+      // Legacy receipts did not include the phase. Preserve the old check
+      // receipt, but allow a single reminder for a still-unsaved review.
+      && !(culture.kind === "bilan" && seen.keys.includes(culture.runId + ":" + culture.eventId)));
+    return action.kind === "lot" && action.exposed && action.keys.some(key => !seen.keys.includes(key));
+  });
 }
 export function markDailyTourSeen(day: string, actions: DailyTourAction[], previous: DailyTourSeen | null): DailyTourSeen {
   return { day, keys: [...new Set([...(previous?.day === day ? previous.keys : []), ...actions.flatMap(action => action.kind === "arena" ? [action.key] : action.keys)])],

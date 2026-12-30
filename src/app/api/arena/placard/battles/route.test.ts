@@ -61,26 +61,12 @@ describe("POST /api/arena/placard/battles", () => {
     expect(getKqPlayerBattles).toHaveBeenCalledWith(customerId, 25);
   });
 
-  it("queues an owned Flower without accepting a chosen rival", async () => {
-    enqueueKqPlayerRandomBattle.mockResolvedValue({ matchStatus: "queued", flowerId, queuedAt: "2026-09-05T12:00:00Z" });
-    const response = await POST(request({ flowerId, action: "join", rivalFlowerId: "ignored" }));
-    expect(response.status).toBe(201);
-    expect(enqueueKqPlayerRandomBattle).toHaveBeenCalledWith(customerId, flowerId);
-  });
-
-  it("lets the owner leave only while the Flower is still waiting", async () => {
-    leaveKqPlayerRandomBattleQueue.mockResolvedValue({ left: true, flowerId });
-    const response = await POST(request({ flowerId, action: "leave" }));
-    expect(response.status).toBe(200);
-    expect(leaveKqPlayerRandomBattleQueue).toHaveBeenCalledWith(customerId, flowerId);
-  });
-
-  it("retries a durable queue entry during client polling", async () => {
-    reconcileKqPlayerRandomBattleQueue.mockResolvedValue({ matchStatus: "matched", battleId: "battle-1" });
-    const response = await POST(request({ flowerId, action: "poll" }));
-    expect(response.status).toBe(200);
-    expect(reconcileKqPlayerRandomBattleQueue).toHaveBeenCalledWith(customerId, flowerId);
-    expect(hitRateLimit).toHaveBeenCalledWith(expect.objectContaining({ maxHits: 70 }));
+  it.each(["join","leave","poll"])("retires the old queue action %s without mutation", async action => {
+    const response=await POST(request({flowerId,action}));
+    expect(response.status).toBe(410);
+    expect(enqueueKqPlayerRandomBattle).not.toHaveBeenCalled();
+    expect(leaveKqPlayerRandomBattleQueue).not.toHaveBeenCalled();
+    expect(reconcileKqPlayerRandomBattleQueue).not.toHaveBeenCalled();
   });
 
   it("rejects incomplete and excessive requests before queueing", async () => {

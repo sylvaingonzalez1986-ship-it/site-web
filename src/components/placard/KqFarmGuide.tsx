@@ -49,7 +49,7 @@ function activeDialog() {
   return focused && openDialogs.includes(focused) ? focused : openDialogs.at(-1);
 }
 
-const cycleLesson = new Set(["harvest","drying","transfer","storage","trim","commerce","sale","returnBed"]);
+const cycleLesson = new Set(["harvest","drying","transfer","storage","trim","individualJury","commerce","sale","returnBed"]);
 function firstWarehouseStep(lesson: Guide["current"], firstStep?: string) {
   return lesson?.id === (firstStep === "install" || firstStep === "manual" ? "install" : "prepare")
     ? warehouseFirstStep(firstStep) : null;
@@ -373,7 +373,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     if (!here || current.id === "returnBed" && state.cycle?.sold && state.cycle.zoneId) {
       const cycle = state.cycle;
       const view = current.id === "returnBed" ? "bed" : current.id === "drying" || current.id === "transfer" ? "drying"
-        : current.id === "storage" ? "storage" : current.id === "trim" ? "trim" : current.id === "sale" || current.id === "commerce" ? "sales" : current.id === "harvest" || current.id === "next" ? "game" : undefined;
+        : current.id === "storage" ? "storage" : current.id === "trim" ? "trim" : current.id === "individualJury" ? "jury" : current.id === "sale" || current.id === "commerce" ? "sales" : current.id === "harvest" || current.id === "next" ? "game" : undefined;
       const href = cycle && view ? getKqLoicCycleHref(cycle, view) : undefined;
       onNavigate(href ? { ...current.destination, href } : current.destination);
     }

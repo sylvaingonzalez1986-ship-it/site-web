@@ -734,7 +734,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           const zone = result.state.zones.find((item: KqWarehouseZone) => item.id === placed.zoneId && item.optionCodes?.includes(placed.code));
           const old = snapshot.state.zones.find(item => item.id === placed.zoneId);
           if (zone && !old?.optionCodes?.includes(placed.code)) {
-            if (placed.code === "SIM-SUBSTRATE-01") setBedTarget({ id: zone.id, name: zone.name });
+            if (placed.code === "SIM-SUBSTRATE-01") {
+              if (unifiedZone) {
+                setManaging(false); setSelectedId(zone.id); setZoneMenuId(zone.id);
+                setFocusCropHealth(false); setFocusCropVariety(false); setZoneMenuPage("soil");
+              } else setBedTarget({ id: zone.id, name: zone.name });
+            }
             else {
               setPotTarget({ id: zone.id, name: zone.name });
               openTargetedShop("substrate");
@@ -2069,6 +2074,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   function openSceneBed(zoneId: string) {
     const zone = snapshot?.state.zones.find(item => item.id === zoneId);
     if (!zone || !sceneBedIds?.includes(zoneId) || pickedBuddieRef.current) return;
+    // An idle bed must keep the same Semis / Mon bac navigation as the
+    // zone sheet, even before its soil is filled. Only an active culture
+    // opens the observation cutaway directly from the 3D room.
+    if (unifiedZone && !growingRuns.some(run => run.zoneId === zoneId)) {
+      setSceneTarget(null); openZoneMenu(zoneId); return;
+    }
     rememberZoneFocus(zoneId, true);
     clearCoverage();
     setSceneTarget(null); setSelectedId(zoneId); setSelectedPartitionId(null);
@@ -2459,6 +2470,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
   const zonePreparationHref = directPreparation && !locked && !dirty && !selectedRun && selected && !("kind" in selected)
     && selected.id !== reservation?.zoneId && !hasOldBedSupport(selected) && snapshot?.state.zones.some(zone => zone.id === selected.id && isKqWarehouseZoneOperational(zone))
     ? warehouseCampaignHref(undefined, true, selected.id) : null;
+  // Navigation is not permission to sow. Keep the destination visible for
+  // saved manual wood beds, including when equipment is still missing.
+  const menuManualWoodBed = menuSaved && !!menuZone && !("kind" in menuZone)
+    && menuZone.optionCodes?.includes(KQ_WOOD_BED_CODE) && menuZone.id !== reservation?.zoneId;
   const zonePreparationProps = { className: styles.primary, "data-warehouse-zone-prepare": true, "data-sylvain-target": "prepare-zone" };
   const zonePreparationLabel = <><Sprout size={17} aria-hidden="true" />{selected && "buddieCode" in selected && selected.buddieCode ? "Changer mon Buddie" : "Choisir mon Buddie"}</>;
   const zonePreparation = zonePreparationHref && (onOpenCulture
@@ -2892,7 +2907,10 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             </div>
             <div className={styles.buttons}>
               {firstWoodBed ? <button type="button" {...firstPreparationAction} onClick={() => {
-                setMode(false); setSelectedId(firstWoodBed.id); setBedTarget({ id: firstWoodBed.id, name: firstWoodBed.name });
+                setMode(false);
+                if (unifiedZone) {
+                  openZoneMenu(firstWoodBed.id); setZoneMenuPage("soil");
+                } else { setSelectedId(firstWoodBed.id); setBedTarget({ id: firstWoodBed.id, name: firstWoodBed.name }); }
               }}>{WAREHOUSE_FIRST_STEPS[firstBedStep].label}<ArrowRight size={15} aria-hidden="true" /></button> : onOpenCulture ? <button type="button" {...firstPreparationAction} onClick={() => onOpenCulture(firstPreparationHref)}>{firstPreparationLabel}</button>
                 : <Link {...firstPreparationAction} href={firstPreparationHref}>{firstPreparationLabel}</Link>}
               <button type="button" className={styles.secondary} data-warehouse-review-installed onClick={() => {
@@ -3181,7 +3199,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           className={styles.zoneSettingsButton} data-zone-settings-toggle aria-pressed={zoneMenuPage === "actions"}
           disabled={zoneActionBusy} onClick={() => showZoneSheetPage("actions")}><Settings2 size={16} aria-hidden="true" />Réglages</button>}
         navigation={snapshot && menuZone && unifiedZone && !("kind" in menuZone) && ["actions", "culture", "soil", "care", "effects"].includes(zoneMenuPage) && <div className={styles.zoneSections} role="group" data-kq-palette="choices" aria-label="Gérer cette zone">
-            {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
+            {(!selectedProduction && (selectedRun || zonePreparationHref || initialCultureOpen || menuManualWoodBed)) && <button type="button" aria-pressed={zoneMenuPage === "culture"} data-zone-section="culture" data-sylvain-target={zoneMenuPage === "culture" ? undefined : selectedRun || initialCultureRunId ? "next-open" : "prepare-semis"} disabled={zoneActionBusy} onClick={() => showZoneSheetPage("culture")}>{selectedRun || initialCultureRunId ? "Culture" : "Semis"}</button>}
             {!careInsideCutaway && selectedRun && selectedRun.stageIndex < 5 && !editing && <button type="button" data-zone-section="care" aria-pressed={zoneMenuPage === "care"} disabled={locked || dirty || workInProgress || zoneActionBusy} onClick={() => openZoneCare(menuZone.id, "details")}>Soins</button>}
             {menuSaved && menuZone.optionCodes?.includes("SIM-SUBSTRATE-01") && <button type="button" aria-pressed={zoneMenuPage === "soil"} data-zone-section="soil" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("soil")}>Mon bac</button>}
             {menuSaved && <button type="button" aria-label="Effets du matériel" aria-pressed={zoneMenuPage === "effects"} data-zone-section="effects" disabled={zoneActionBusy} onClick={() => showZoneSheetPage("effects")}>Effets</button>}
@@ -3192,7 +3210,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
           {(zoneMenuPage === "buddies" || zoneMenuPage === "remove") && <button type="button" className={styles.secondary} data-warehouse-zone-back disabled={removalBusy} onClick={() => { if (separateZoneSettings) showZoneSheetPage("actions"); else setZoneMenuPage("actions"); }}>{separateZoneSettings ? "Retour aux réglages" : "Retour aux actions de la zone"}</button>}
           {zoneMenuPage === "culture" && renderZoneCulture && !("kind" in menuZone) ? (
             <div className={styles.zoneCrop} data-zone-culture-panel={menuZone.id}>
-              {dirty || locked || selectedProduction ? <p role="status">{selectedProduction ? "Zone gérée par le personnel." : "Enregistre ou annule les modifications du plan avant de gérer cette culture."}</p> : renderZoneCulture({
+              {dirty || locked || selectedProduction ? <p role="status">{selectedProduction ? "Zone gérée par le personnel." : "Enregistre ou annule les modifications du plan avant de gérer cette culture."}</p> : menuManualWoodBed && !selectedRun && !isKqWarehouseZoneOperational(menuZone) ? <>
+                <p role="status" data-zone-semis-blocked>{menuZone.lightingCode === KQ_WAREHOUSE_UNLIT_CODE
+                  ? "Semis indisponible : installe d’abord une lampe au-dessus de ce bac."
+                  : "Semis indisponible : active d’abord cette zone dans les réglages."}</p>
+                <button type="button" className={styles.primary} onClick={() => showZoneSheetPage("actions")}>Ouvrir les réglages</button>
+              </> : renderZoneCulture({
                 zoneId: menuZone.id, runId: initialCultureRunId ?? selectedRun?.leaderRunId ?? selectedRun?.runId, focusCare: focusCropHealth, focusVariety: focusCropVariety,
               }, {
                 close: closeZoneMenu,

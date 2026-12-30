@@ -37,18 +37,22 @@ async function countReadyHarvests(db: ReturnType<typeof createSupabaseServiceCli
   // A transformation can yield both a processed product and raw leftovers.
   // Count their harvest once, including if preparation overlaps these reads.
   for (const flowerId of burnedFlowers) if (!preparedOrSoldLots.has(flowerId)) stockedFlowers.add(flowerId);
-  return stockedFlowers.size;
+  return stockedFlowers;
 }
 
 /** Read-only home summary: no profile creation, bonus synchronization or wallet RPC. */
 export async function getArenaPlayerSummary(userId: string): Promise<ArenaPlayerSummary> {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) throw new Error("Compte invalide.");
   const db = createSupabaseServiceClient();
-  const [results, readyLotCount, jury] = await Promise.all([Promise.all([
+  const [results, readyIds, jury] = await Promise.all([Promise.all([
     db.from("kq_runs").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "active"),
     db.from("kq_support_booster_entitlements").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "available"),
     db.from("lottery_tickets").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "available"),
   ]), countReadyHarvests(db, userId), getKqJuryReadiness(userId)]);
   if (results.some(result => result.error || !Number.isSafeInteger(result.count) || result.count! < 0)) throw unavailable();
-  return { activeRun: results[0].count! > 0, readyLotCount, ...jury, supportPackCount: results[1].count!, buddiePackCount: results[2].count! };
+  for(const flowerId of jury.individualReadyFlowerIds ?? []) readyIds.add(flowerId);
+  return { activeRun: results[0].count! > 0, readyLotCount: readyIds.size,
+    availableFlowerCount:jury.availableFlowerCount,curingFlowerCount:jury.curingFlowerCount,
+    ...(jury.trimFlowerCount!==undefined?{trimFlowerCount:jury.trimFlowerCount}:{}),
+    supportPackCount: results[1].count!, buddiePackCount: results[2].count! };
 }

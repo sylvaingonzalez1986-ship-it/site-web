@@ -14,6 +14,7 @@ import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_FARM_GUIDE_OPEN_EVENT } from "@/lib/kanab-quest-guide-navigation";
 import type { KorriganReaction } from "@/lib/kanab-quest-korrigan";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
+import { buildingRoomHref } from "@/lib/kanab-quest-world-mode";
 import type { VillageBuildingKind } from "./village-buildings";
 import { HEMP_FARM, HEMP_FARM_ID, VILLAGE_PLACES, type VillagePlaceId } from "./village-layout";
 import { KqMailbox } from "../KqMailbox";
@@ -250,7 +251,7 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
   const navigate = (key: PlacardNavKey) => {
     if (navigateGame) { navigateGame(key); return; }
     if (key === "hub") { reset(); return; }
-    router.push(key === "collection" ? "/arene/placard?view=shop&tab=collection" : `/arene/placard?view=${key}`);
+    router.push(key === "shop" ? buildingRoomHref("shop") : key === "collection" ? "/arene/placard?view=shop&tab=collection" : `/arene/placard?view=${key}`);
   };
   // A menu target without a building (Jury) must also suppress stale map selection.
   const [menuFocus, setMenuFocus] = useState<VillageBuildingKind | null>();

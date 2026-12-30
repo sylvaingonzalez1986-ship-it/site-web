@@ -5,10 +5,7 @@ import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access"
 import { KQ_BATTLE_HISTORY_LIMIT } from "@/lib/kanab-quest-battle-history-policy";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
 import {
-  enqueueKqPlayerRandomBattle,
   getKqPlayerBattles,
-  leaveKqPlayerRandomBattleQueue,
-  reconcileKqPlayerRandomBattleQueue,
 } from "@/lib/supabase/kanab-quest-backend";
 
 export const runtime = "nodejs";
@@ -68,21 +65,6 @@ export async function POST(request: Request) {
       headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
     });
   }
-  try {
-    const result = action === "leave"
-      ? await leaveKqPlayerRandomBattleQueue(session.customerId, flowerId)
-      : action === "poll"
-        ? await reconcileKqPlayerRandomBattleQueue(session.customerId, flowerId)
-        : await enqueueKqPlayerRandomBattle(session.customerId, flowerId);
-    return NextResponse.json(result, {
-      status: action === "join" ? 201 : 200,
-      headers: { "Cache-Control": "private, no-store, max-age=0" },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "File de duel impossible.";
-    if (message.startsWith("[supabase:")) {
-      return NextResponse.json({ error: "Duel momentanément indisponible." }, { status: 503 });
-    }
-    return NextResponse.json({ error: message }, { status: 409 });
-  }
+  return NextResponse.json({error:"Les duels de fleurs sont clos. Retrouve ton lot dans Mes récoltes pour le jury individuel."},
+    {status:410,headers:{"Cache-Control":"private, no-store, max-age=0"}});
 }

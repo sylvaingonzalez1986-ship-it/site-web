@@ -45,7 +45,6 @@ const discoveries: { id: SylvainLessonId; context: string; evidence?: string }[]
   { id: "encyclopedia", context: "[data-cannabis-reference] [data-reference-entry], [data-school-destination=learn]:enabled", evidence: "[data-cannabis-article]" },
   { id: "arenaTable", context: "[data-arena-station=competition-table]:enabled", evidence: "[data-loic-arena-modes]" },
   { id: "quarter", context: "[data-village-season][data-village-phase]", evidence: "[data-village-prototype][data-village-building-open=true]" },
-  { id: "individualJury", context: "[data-open-individual-jury]:enabled, [data-individual-jury-receipt]", evidence: "[data-individual-jury-receipt]" },
   { id: "arenaBoard", context: "[data-arena-station=competition-board]:enabled", evidence: "[data-loic-arena-board]" },
   { id: "generalPoints", context: "[data-kq-rank-trigger]:enabled, [data-loic-rank-details] > summary", evidence: "[data-loic-rank-details][open][data-loic-contributions=ready]" },
   { id: "commerce", context: "[data-commerce-lot]:not([data-warehouse-extracts])" },
@@ -191,6 +190,12 @@ export function readSylvainObservations(root: ParentNode, currentCycle?: KqLoicC
     return !!evidence && (!currentCycle ? !!cycleEvidence && sameKqLoicObject(cycleEvidence, evidence) : sameKqLoicObject(currentCycle, evidence));
   };
   const findOwn = (selector: string) => cycleCandidates(selector).find(sameLot);
+  // A displayed verdict for an unrelated lot is never proof for this cycle.
+  const juryIdentity = (node:Element) => identity(node,node.getAttribute("data-individual-jury-receipt") ?? node.getAttribute("data-loic-jury-history") ?? node.getAttribute("data-open-individual-jury") ?? node.getAttribute("data-confirm-individual-jury") ?? undefined);
+  const followedJury=(node:Element)=>{const evidence=juryIdentity(node);const tracked=currentCycle??cycleEvidence;return !!evidence && !!tracked && sameKqLoicObject(tracked,evidence);};
+  const ownJuryReceipt=cycleCandidates("[data-individual-jury-receipt], [data-loic-jury-history]").find(followedJury);
+  if(ownJuryReceipt) { relevant.push("individualJury"); achieved.push("individualJury"); }
+  else if(cycleCandidates("[data-open-individual-jury]:enabled, [data-confirm-individual-jury]:enabled").some(followedJury)) relevant.push("individualJury");
   if (findOwn("[data-guide-harvest-confirmed=true]")) achieved.push("harvest");
   if (findOwn("[data-guide-sale-confirmed=true]")) achieved.push("sale");
   if (findOwn("[data-drying-transfer-confirmed]")) achieved.push("transfer");

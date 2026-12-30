@@ -67,8 +67,9 @@ describe("Kanab Quest random duel queue", () => {
     expect(leaveFunction).toContain("status = 'locked'");
   });
 
-  it("accepts only one Flower id from the player and removes manual rival selection", () => {
-    expect(playerRoute).toContain("enqueueKqPlayerRandomBattle(session.customerId, flowerId)");
+  it("retires official matchmaking while retaining historic tutorial and migration contracts", () => {
+    expect(playerRoute).not.toContain("enqueueKqPlayerRandomBattle(session.customerId, flowerId)");
+    expect(playerRoute).toContain("status:410");
     expect(playerRoute).not.toContain("rivalFlowerId");
     expect(gameUi).toContain("Duel aléatoire");
     expect(gameUi).toContain("Une Fleur d’un autre joueur est tirée au hasard");

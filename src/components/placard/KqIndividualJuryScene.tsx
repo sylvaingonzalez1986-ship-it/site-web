@@ -7,6 +7,9 @@ import { readKqIndividualJuryReceipt, type KqIndividualJuryReceipt } from "@/lib
 import { KQ_HARVEST_LOT_ART } from "./KqPostHarvestArtwork";
 import { useKqSceneMotion } from "./useKqSceneMotion";
 import styles from "./KqIndividualJuryScene.module.css";
+import { getKqJuryReview } from "@/lib/kq-jury-offer-preview";
+import { useKqLanguage } from "./KqLanguage";
+import { KqJuryLiveOffer } from "./KqJuryLiveOffer";
 
 const inspector="/placard/ui/help-quality-v1.webp";
 const art = { protected:"/placard/equipment-sylvain-v1/container-glass-small.webp", curing:"/placard/ui/help-time-v1.webp", trim:"/placard/atelier-motion/trim-flower-v1.webp" };
@@ -33,10 +36,12 @@ export function KqJuryPreparation({lot,serverNow}:{lot:KqStorageSnapshot["lots"]
     {!p.affinityDone&&!p.awaiting&&t.status!=="ready"&&t.status!=="unknown"&&<small>Trim possible pendant l’affinage.</small>}
   </section>;
 }
-export function KqIndividualJuryScene({flowerId,receipt,animate=false}:{flowerId:string;receipt?:KqIndividualJuryReceipt;animate?:boolean}) {
+export function KqIndividualJuryScene({flowerId,receipt,animate=false,offerUnits}:{flowerId:string;receipt?:KqIndividualJuryReceipt;animate?:boolean;offerUnits?:number|null}) {
   const confirmed=readKqIndividualJuryReceipt(receipt);
   const {ref,status}=useKqSceneMotion<HTMLDivElement>();
   const fresh=!!confirmed&&animate;
+  const {lang}=useKqLanguage();
+  const review=confirmed?getKqJuryReview(confirmed.scoreTenths,lang):null;
   const score=confirmed?(confirmed.scoreTenths/10).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1}):null;
   return <div ref={ref} className={styles.scene} data-individual-jury-scene={flowerId} data-jury-phase={confirmed?fresh?"new":"recorded":"preview"} data-motion-state={status}
     aria-label={confirmed?"Note de vente enregistrée":"Aperçu du jury individuel"}>
@@ -50,7 +55,9 @@ export function KqIndividualJuryScene({flowerId,receipt,animate=false}:{flowerId
       <div className={styles.score}><span>Note du jury</span><strong>{score}<small> / 10</small></strong></div>
       <div className={styles.ticks} aria-hidden="true">{Array.from({length:10},(_,i)=><span key={i}><i style={{width:`${Math.max(0,Math.min(100,10*(confirmed.scoreTenths-i*10)))}%`}} /></span>)}</div>
       <div className={styles.receiptSummary}><span><Check size={14} aria-hidden="true"/>{grams(confirmed.units)} évalués</span><span><Check size={14} aria-hidden="true"/>Stock conservé</span></div>
-      <details><summary>Détails du verdict</summary><p>Note enregistrée le {new Date(confirmed.judgedAt).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}. La Fleur d’Arène reste disponible. La qualité commerciale actuelle peut évoluer avec le temps.</p></details>
-    </div>:<div className={styles.previewText}><b>Jury individuel · vente</b><small>Sans duel · stock et Fleur d’Arène conservés.</small></div>}
+      {review && <p className={styles.review} data-jury-review><strong>{review.label}</strong> · {review.text}</p>}
+      {offerUnits!==undefined && <KqJuryLiveOffer key={flowerId} flowerId={flowerId} units={offerUnits}/>}
+      <details><summary>Détails du verdict</summary><p>Note enregistrée le {new Date(confirmed.judgedAt).toLocaleString("fr-FR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}. Le stock reste disponible. La qualité commerciale actuelle peut évoluer avec le temps.</p></details>
+    </div>:<div className={styles.previewText}><b>Jury individuel · vente</b><small>Sans duel · stock conservé.</small></div>}
   </div>;
 }

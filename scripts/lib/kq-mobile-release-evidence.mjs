@@ -6,17 +6,18 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 export const SCHEMA = 'kq-mobile-release-evidence-v1';
 export const FORMATS = ['375x558', '390x844', '844x390'];
 export const REQUIRED_CHECKS = ['entry', 'touch-navigation', 'game-shell', 'viewport', 'menu', 'menu-contrast', 'no-unexpected-requests', 'no-mutations'];
-// A stable contract for the current unified-warehouse menu fixture (not all possible game screens).
+// Current unified-warehouse menu. The jury lives on the exact harvest, not a
+// separate navigation destination. The Capitainerie includes the cards/packs detail.
 export const REQUIRED_CONTRAST = [
-  'hub:current', ...['harvests','workshop','atelier','market','treasury','staff','social','missions','school','shop','competition','arena'].map(key=>key+':rest'),
-  ...['school','competition','arena'].map(key=>key+':rest-detail'),
+  'hub:current', ...['harvests','workshop','atelier','market','treasury','staff','social','missions','school','shop','competition'].map(key=>key+':rest'),
+  ...['school','competition','shop'].map(key=>key+':rest-detail'),
   ...['hub','market'].flatMap(key=>['focus-visible','hover','pressed'].map(state=>key+':'+state)),
   'market:disabled-presentation',
 ];
 export function menuContrastPassed(rows) {
   if(!Array.isArray(rows) || rows.length < REQUIRED_CONTRAST.length) return false;
   const keys=rows.map(row=>`${row?.key}:${row?.state}`);
-  return new Set(keys).size===keys.length && REQUIRED_CONTRAST.every(key=>keys.includes(key)) && rows.every(row=>
+  return !rows.some(row=>row?.key==='arena') && new Set(keys).size===keys.length && REQUIRED_CONTRAST.every(key=>keys.includes(key)) && rows.every(row=>
     row && typeof row.ratio==='number' && Number.isFinite(row.ratio) && row.ratio>=4.5 && row.ratio<=21 &&
     (row.key==='hub'&&row.state==='current' ? row.method==='painted-pixels'&&Number.isInteger(row.changedPixels)&&row.changedPixels>=12 : row.method==='computed-face'&&[row.foregroundRgb,row.backgroundRgb].every(rgb=>Array.isArray(rgb)&&rgb.length===3&&rgb.every(v=>Number.isInteger(v)&&v>=0&&v<=255))) &&
     (row.state!=='focus-visible'||row.outline===true) && (row.state!=='hover'||row.hoverMedia===true||Number.isInteger(row.hoverBranchRules)&&row.hoverBranchRules>=2) &&

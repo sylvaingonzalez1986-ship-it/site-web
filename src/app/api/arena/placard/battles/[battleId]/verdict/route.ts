@@ -2,12 +2,11 @@ import { NextResponse } from "next/server";
 import { getCurrentCustomerSessionByBackend } from "@/lib/customer-backend";
 import { isKqGameRequestEnabled } from "@/lib/kanab-quest-player-request-access";
 import { getRequestIp, hitRateLimit, logRateLimitRejection } from "@/lib/security-rate-limit";
-import { finalizeKqPlayerBattle } from "@/lib/supabase/kanab-quest-backend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request, context: { params: Promise<{ battleId: string }> }) {
+export async function POST(request: Request, _context: { params: Promise<{ battleId: string }> }) {
   if (!await isKqGameRequestEnabled()) {
     return NextResponse.json({ error: "Introuvable." }, { status: 404 });
   }
@@ -31,17 +30,6 @@ export async function POST(request: Request, context: { params: Promise<{ battle
       headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
     });
   }
-  const { battleId } = await context.params;
-  try {
-    const result = await finalizeKqPlayerBattle(session.customerId, battleId);
-    return NextResponse.json(result, {
-      headers: { "Cache-Control": "private, no-store, max-age=0" },
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Verdict impossible.";
-    if (message.startsWith("[supabase:")) {
-      return NextResponse.json({ error: "Verdict momentanément indisponible." }, { status: 503 });
-    }
-    return NextResponse.json({ error: message }, { status: 409 });
-  }
+  return NextResponse.json({error:"Les duels de fleurs sont clos. Retrouve le jury individuel dans Mes récoltes."},
+    {status:410,headers:{"Cache-Control":"private, no-store, max-age=0"}});
 }

@@ -31,7 +31,7 @@ export const BUILDING_TUTORIALS = {
   moves:[
    {label:"Voir le Stockage",tip:"Choisis un contenant qui couvre la quantité du lot, pas seulement son volume sur l’étiquette.",room:"storage-controls",href:href("view=workshop&section=storage")},
    {label:"Vérifier un lot",tip:"Lis sa quantité protégée et son état de trim ou d’affinage avant la suite.",target:"[data-open-trim], [data-conservation-lot]",href:href("view=harvests&section=storage")},
-   {label:"Présenter le lot au jury",tip:"Lorsque tout le lot est rangé et que le trim et l’affinage sont terminés, ouvre « Obtenir la note de vente ».",result:"Le reçu de note ouvre la vente du même lot. Il ne consomme ni le stock ni la Fleur d’Arène.",target:"[data-open-individual-jury], [data-individual-jury-receipt]",href:href("view=harvests&section=storage")},
+   {label:"Présenter le lot au jury",tip:"Lorsque tout le lot est rangé et que le trim et l’affinage sont terminés, ouvre « Présenter au jury ».",result:"Le reçu de note ouvre la vente du même lot. Il ne consomme pas le stock.",target:"[data-open-individual-jury], [data-individual-jury-receipt]",href:href("view=harvests&section=storage")},
  ]},
  processing: {name:"L’Atelier",purpose:"Ici, l’équipe et les machines préparent tes lots.",
   moves:[
@@ -72,16 +72,16 @@ export const BUILDING_TUTORIALS = {
    {label:"Ouvrir mes défis",tip:"Lis les conditions d’un défi avant de le suivre. Une récompense annoncée n’est pas encore acquise.",room:"missions",href:href("view=missions")},
    {label:"Voir les missions de la communauté",tip:"Ces objectifs ne suivent pas forcément la même progression que tes défis de ferme.",room:"community",href:href("view=missions&section=community")},
  ]},
- arena: {name:"Jury et duels",purpose:"Ici, tu présentes des Fleurs éligibles et tu suis les résultats.",
+ arena: {name:"Jury individuel",purpose:"Le jury note tes lots prêts depuis le Stockage, sans duel.",
   moves:[
-   {label:"Vérifier que la Fleur est prête",tip:"Consulte le lot, son trim et son affinage avant de le présenter.",room:"arena-storage",href:href("view=harvests&section=storage")},
-   {label:"Distinguer jury et duels",tip:"Le jury individuel se fait depuis le lot. La Ligue de 21 h est une épreuve distincte ; une fleur n’est pas reconduite le lendemain.",room:"jury",href:href("view=arena")},
+   {label:"Vérifier que le lot est prêt",tip:"Consulte le lot, son trim et son affinage avant de le présenter.",room:"arena-storage",href:href("view=harvests&section=storage")},
+   {label:"Distinguer le jury et l’Arène",tip:"Le jury individuel se fait depuis le lot. L’Arène cartes et dés a son rendez-vous distinct à 21 h.",room:"jury",href:href("view=competition")},
  ]},
  competition: {name:"L’Arène",purpose:"Choisis directement un mode de jeu ou consulte le classement de tes duels.",
   moves:[
-   {label:"Repérer l’entraînement",tip:"Les modes sont déjà affichés. En entraînement, joue tes six étapes avec un Buddie et tes cartes, sans effet sur le classement.",result:"L’entraînement ne modifie ni tes stocks, ni la progression de ta ferme.",target:"[data-arena-training]"},
-   {label:"Jouer la partie du jour",tip:"Quand le classé est ouvert, choisis « Partie du jour ». Termine tes six étapes avant 21 h, heure de Paris.",result:"Après le séchage, un duel se lance automatiquement avec chaque autre joueur qui termine. Tu peux quitter le jeu.",target:"[data-arena-station=competition-table]"},
-   {label:"Voir ses résultats",tip:"Touche « Classement des duels » dans le menu. Après ta partie, consulte ton rang du jour et ouvre « Mes duels » pour les replays.",result:"Tu peux consulter la semaine et ta division sans t’inscrire.",target:"[data-arena-station=competition-board]"},
+   {label:"Repérer l’entraînement",tip:"Ouvre « Jouer autrement » puis « Contre l’ordinateur ». En entraînement, joue tes six étapes avec un Buddie et tes cartes, sans effet sur le classement.",result:"L’entraînement ne modifie ni tes stocks, ni la progression de ta ferme.",target:"[data-arena-other-modes]"},
+   {label:"Jouer la partie du jour",tip:"Quand le classé est ouvert, choisis « Jouer la partie du jour » ou reprends ta partie. Termine tes six étapes avant 21 h, heure de Paris.",result:"Tes six étapes suffisent. Les confrontations peuvent être calculées sans que tu restes connecté ; le relevé se clôture à 21 h.",target:"[data-arena-station=competition-table]"},
+   {label:"Voir ses résultats",tip:"Touche « Classement » dans le menu. Après ta partie, consulte ton rang du jour et ouvre « Mes duels » pour les replays.",result:"Tu peux consulter la semaine et ta division sans t’inscrire.",target:"[data-arena-station=competition-board]"},
  ]},
  school: {name:"L’École",purpose:"Retrouve les ressources pour apprendre. Pour jouer aux cartes et aux dés, va à l’Arène.",
   moves:[
@@ -93,7 +93,7 @@ export const BUILDING_TUTORIALS = {
    {label:"Ouvrir un article",tip:"Pars de la question du moment, par exemple un symptôme ou ce que change un mélange.",target:"[data-reference-entry], [data-reference-read]"},
    {label:"Revenir au jeu",tip:"L’article aide à décider ; il n’applique ni soin ni achat.",href:href("view=workshop")},
  ]},
- shop: {name:"La Maison des cartes",purpose:"Ici, tu retrouves tes Buddies, tes cartes de soutien et tes packs.",
+ shop: {name:"La Capitainerie",purpose:"Ici, tu retrouves tes Buddies, tes cartes de soutien et tes packs.",
   moves:[
    {label:"Ouvrir mon album",tip:"Regarde d’abord ce que tu as déjà. Consulter une carte n’utilise aucun exemplaire.",room:"collection",target:"[data-cards-tab=collection]",href:href("view=shop&tab=collection")},
    {label:"Comparer les packs",tip:"Botte du Chanvrier et Buddies ne servent pas à la même chose. Vérifie le contenu et le coût avant d’ouvrir.",room:"packs",target:"[data-cards-tab=packs]",href:href("view=shop")},

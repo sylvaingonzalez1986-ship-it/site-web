@@ -52,12 +52,12 @@ try{
   await exit("competition","Retour à l’Arène");
   await page.goBack({waitUntil:"domcontentloaded"});
   assert.equal(new URL(page.url()).searchParams.get("view"),"competition");
-  for(const [query,view,label] of [["?vue=album","competition","Retour à l’Arène"],["?origine=maison&vue=album","shop","Retour à la Maison des cartes"],["?origine=https%3A%2F%2Fexample.com","competition","Retour à l’Arène"]]){
+  for(const [query,view,label] of [["?vue=album","competition","Retour à l’Arène"],["?origine=maison&vue=album","shop","Retour à la Capitainerie"],["?origine=https%3A%2F%2Fexample.com","competition","Retour à l’Arène"]]){
    await page.goto(origin+entry+query);
    await exit(view,label);
   }
   await page.goto(origin+entry+"?origine=maison&vue=album&retour=collection");
-  await exit("shop","Retour à la Maison des cartes","collection");
+  await exit("shop","Retour à la Capitainerie","collection");
   await page.goto(origin+entry+"?retour=collection");
   await exit("competition","Retour à l’Arène");
   code=401;

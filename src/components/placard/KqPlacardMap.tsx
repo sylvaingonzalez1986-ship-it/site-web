@@ -12,15 +12,15 @@ import { KqMailbox } from "./KqMailbox";
 import styles from "./KqPlacardMap.module.css";
 
 export type PlacardMapView = "game" | "harvests" | "market" | "treasury" | "shop" | "arena" | "missions" | "workshop" | "staff" | "social" | "school";
-export type PlacardMapOpen = (view: PlacardMapView, options?: { staffSection?: "accounting"; marketSection?: "sales" | "dashboard" | "management"; warehouseSection?: "storage" | "processing" | "drying"; harvestSection?: "storage"; catalog?: boolean; equipmentCode?: string; listingId?: string; flowerId?: string; runId?: string; focusCare?: boolean }) => void;
+export type PlacardMapOpen = (view: PlacardMapView, options?: { staffSection?: "accounting"; marketSection?: "sales" | "dashboard" | "management"; warehouseSection?: "storage" | "processing" | "drying"; harvestSection?: "storage"; catalog?: boolean; equipmentCode?: string; listingId?: string; flowerId?: string; runId?: string; zoneId?: string; focusCare?: boolean; focusCycle?: boolean }) => void;
 
 const BUILDINGS = [
   { id: "warehouse", name: "La ferme", action: "Culture, récoltes et atelier", Icon: Warehouse },
   { id: "bank", name: "Banque", action: "Prêts, épargne, bourse et crypto", Icon: Landmark },
   { id: "office", name: "Personnel", action: "Ma journée, mon équipe et la comptabilité", Icon: UsersRound },
   { id: "market", name: "Commerce", action: "Vendre, développer ma boutique et communiquer", Icon: Store },
-  { id: "shop", name: "Maison des cartes", action: "Ouvrir mes packs et parcourir ma collection", Icon: ShoppingBag },
-  { id: "arena", name: "Jury & duels", action: "Présenter mes Fleurs et participer aux duels", Icon: Swords },
+  { id: "shop", name: "Capitainerie", action: "Ouvrir mes packs et parcourir ma collection", Icon: ShoppingBag },
+  { id: "arena", name: "Jury des lots", action: "Retrouver les lots à évaluer au Stockage", Icon: Swords },
   { id: "missions", name: "Missions", action: "Voir mes défis et récompenses", Icon: Target },
   { id: "collection", name: "QuizzShow", action: "Lire l’encyclopédie et participer au tournoi", Icon: BookOpen },
 ] as const;
@@ -157,7 +157,8 @@ export function KqPlacardMap({ onOpen, activeRun, cashCents, readyLotCount, avai
       onOpen("treasury");
     } else if (id === "office") {
       onOpen("staff");
-    } else onOpen(id);
+    } else if(id === "arena") onOpen("harvests",{harvestSection:"storage"});
+    else onOpen(id);
   }
   function closePanel() {
     const previous = selected;
@@ -195,8 +196,8 @@ export function KqPlacardMap({ onOpen, activeRun, cashCents, readyLotCount, avai
     if (id === "warehouse") return hasCulture ? "En culture" : hasCuringFlowers ? `${curingFlowerCount} lot${curingFlowerCount > 1 ? "s" : ""} en affinage` : activeRun === false ? "À cultiver" : null;
     if (id === "market" && hasReadyLots) return `${readyLotCount} lot${readyLotCount > 1 ? "s" : ""} à vendre`;
     if (id === "market" && readyLotCount === 0) return "Aucun lot prêt";
-    if (id === "arena" && hasAvailableFlowers) return `${availableFlowerCount} Fleur${availableFlowerCount > 1 ? "s prêtes" : " prête"}`;
-    if (id === "arena" && availableFlowerCount === 0) return "Aucune Fleur prête";
+    if (id === "arena" && hasAvailableFlowers) return `${availableFlowerCount} lot${availableFlowerCount > 1 ? "s prêts" : " prêt"}`;
+    if (id === "arena" && availableFlowerCount === 0) return "Aucun lot prêt";
     return null;
   }
   function buildingState(id: BuildingId) {

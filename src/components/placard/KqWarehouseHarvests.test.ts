@@ -15,13 +15,14 @@ function storageWithTrim(trim: StoredTrim) {
   lot.flowerStatus = "available";
   lot.projection.stage = "ready";
   lot.projection.capacity!.overflowUnits = 0;
+  lot.projection.capacity!.protectedUnits = lot.projection.capacity!.totalUnits;
   lot.trim = trim;
   return storage;
 }
 
 function renderStorage(storage: KqStorageSnapshot, props: Partial<Parameters<typeof KqWarehouseHarvests>[0]> = {}) {
   return renderToStaticMarkup(createElement(KqWarehouseHarvests, {
-    storage, onOpenWorkshop: vi.fn(), onSellOverflow: vi.fn(), ...props,
+    storage, onOpenWorkshop: vi.fn(), onSellOverflow: vi.fn(), onIndividualJury: vi.fn(), ...props,
   }));
 }
 
@@ -59,15 +60,13 @@ describe("jury links from stored harvests", () => {
     lot.flowerStatus = "available";
     lot.projection.stage = "ready";
     lot.trim = { status: "ready", totalGrams: null, completedGrams: null };
+    lot.projection.capacity!.overflowUnits=0;
+    lot.projection.capacity!.protectedUnits=lot.projection.capacity!.totalUnits;
     const html = renderToStaticMarkup(createElement(KqWarehouseHarvests, {
-      storage, juryReturnView, onOpenWorkshop: vi.fn(), onSellOverflow: vi.fn(),
+      storage, juryReturnView, onOpenWorkshop: vi.fn(), onSellOverflow: vi.fn(), onIndividualJury: vi.fn(),
     }));
-    const href = html.match(/<a[^>]*data-open-jury="selected-lot"[^>]*href="([^"]+)"/)?.[1];
-    expect(href).toBeDefined();
-    const query = new URL(href!.replaceAll("&amp;", "&"), "https://game.test").searchParams;
-    expect(Object.fromEntries(query)).toEqual({
-      view: "arena", flower: lot.flowerId, from: juryReturnView, fromSection: "storage", fromFlower: lot.flowerId,
-    });
+    expect(html).toContain('data-open-individual-jury="selected-lot"');
+    expect(html).not.toContain('view=arena');
   });
 });
 
@@ -132,8 +131,8 @@ describe("trim prerequisites in stored harvests", () => {
     { status: "ready", totalGrams: null, completedGrams: null },
   ] as const)("allows the jury for completed or explicitly exempt trim: %j", trim => {
     const html = renderStorage(storageWithTrim(trim));
-    expect(html).toContain("Prêt pour le jury");
-    expect(html).toContain("data-open-jury=");
+    expect(html).toContain("Présenter au jury");
+    expect(html).toContain("data-open-individual-jury=");
     expect(html).not.toContain("data-open-trim=");
     expect(html).not.toContain("data-refresh-trim=");
   });
@@ -177,7 +176,7 @@ describe("trim prerequisites in stored harvests", () => {
 
   it("disables a previously ready jury action when the source cannot be refreshed", () => {
     const html = renderStorage(storageWithTrim({ status: "ready", totalGrams: 120, completedGrams: 120 }), { error: "Stockage indisponible" });
-    expect(html.match(/<a[^>]*data-open-jury=[^>]*>/)?.[0]).toContain('aria-disabled="true"');
+    expect(html.match(/<button[^>]*data-open-individual-jury=[^>]*>/)?.[0]).toContain("disabled");
   });
 
   it.each(["queued", "locked", "burned"] as const)("preserves %s actions without requiring trim again", status => {
@@ -186,7 +185,7 @@ describe("trim prerequisites in stored harvests", () => {
     const html = renderStorage(storage);
     expect(html).not.toContain("data-open-trim=");
     expect(html).not.toContain("Trim à vérifier");
-    expect(html).toContain(status === "burned" ? "Préparer la vente" : "Suivre le duel");
+    expect(html).toContain(status === "burned" ? "Préparer la vente" : "Ancienne rencontre à libérer");
   });
 
   it("keeps tutorial trim verification inside its simulated flow", () => {

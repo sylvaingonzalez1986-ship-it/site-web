@@ -100,3 +100,12 @@ describe("read-only personal Arena summary", () => {
     expect(calls.filter(call => call.table === "kq_flowers" && !call.options.head)).toHaveLength(2);
   });
 });
+
+it("adds a confirmed individual lot before a market row while deduplicating repeated evidence",async()=>{
+ const id="c0a00002-0000-4000-8000-000000000002";
+ rows.kq_commerce_stock.push(stock("already-seen",id,50));
+ rpc.mockResolvedValue({data:{availableFlowerCount:0,curingFlowerCount:2,individualReadyFlowerIds:[id,"c0a00003-0000-4000-8000-000000000003"],individualUnpersistedCount:1},error:null});
+ const result=await getArenaPlayerSummary(userId);
+ expect(result.readyLotCount).toBe(5);expect(result.availableFlowerCount).toBe(0);
+ expect(result).not.toHaveProperty("individualReadyFlowerIds");
+});

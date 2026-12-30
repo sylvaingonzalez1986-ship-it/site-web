@@ -15,6 +15,7 @@ import styles from "./KqStaffWorkPlan.module.css";
 export type KqStaffStation = KqStaffSkill | "training" | "trim";
 export type KqStaffWorkPlanProps = {
   snapshot: KqStaffSnapshot;
+  initialEmployeeId?: string;
   disabled?: boolean;
   onAssign: (employeeId: string, station: KqStaffStation) => void;
   renderPortrait: (employee: KqStaffEmployee) => ReactNode;
@@ -83,7 +84,7 @@ function taskTarget(task: KqStaffTask, snapshot: KqStaffSnapshot) {
   return null;
 }
 
-export function KqStaffWorkPlan({ snapshot, disabled = false, onAssign, renderPortrait, selectedStation, renderPlayerPortrait, renderScenePortrait = renderPortrait, renderPlayerScenePortrait = renderPlayerPortrait, snapshotReceivedAt, motionPaused = false, onToggleMotion, onSelectActor, onOpenEmployee, onOpenPlanning, employeeSheetDisabled = false }: KqStaffWorkPlanProps) {
+export function KqStaffWorkPlan({ snapshot, initialEmployeeId, disabled = false, onAssign, renderPortrait, selectedStation, renderPlayerPortrait, renderScenePortrait = renderPortrait, renderPlayerScenePortrait = renderPlayerPortrait, snapshotReceivedAt, motionPaused = false, onToggleMotion, onSelectActor, onOpenEmployee, onOpenPlanning, employeeSheetDisabled = false }: KqStaffWorkPlanProps) {
   const titleId = useId(), instructionId = useId(), stationsTitleId = useId();
   const rootRef = useRef<HTMLElement>(null);
   const motion = useKqSceneMotion<HTMLElement>(motionPaused || disabled);
@@ -93,7 +94,7 @@ export function KqStaffWorkPlan({ snapshot, disabled = false, onAssign, renderPo
   const gesture = useRef<Gesture | null>(null);
   const suppressClickUntil = useRef(0);
   const knownTasks = useRef(new Set(snapshot.state.tasks.map(task => task.id)));
-  const [selectedId, setSelectedId] = useState("player");
+  const [selectedId, setSelectedId] = useState(initialEmployeeId ?? "player");
   const [drag, setDrag] = useState<DragPreview | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [arrivedTaskIds, setArrivedTaskIds] = useState<string[]>([]);
@@ -109,6 +110,7 @@ export function KqStaffWorkPlan({ snapshot, disabled = false, onAssign, renderPo
     }),
   ];
   const selected = people.find(person => person.id === selectedId) ?? people[0];
+  const returnedEmployeeMissing = !!initialEmployeeId && selectedId === initialEmployeeId && !people.some(person => person.id === initialEmployeeId);
   const dragged = people.find(person => person.id === drag?.employeeId);
   const activeTasks = snapshot.state.tasks.filter(task => task.status !== "completed");
   const hasActiveTasks = activeTasks.length > 0;
@@ -250,15 +252,16 @@ export function KqStaffWorkPlan({ snapshot, disabled = false, onAssign, renderPo
 
   return <section ref={setRoot} className={styles.workPlan} data-staff-work-plan data-plan-motion={motion.status} aria-labelledby={titleId} aria-describedby={instructionId}>
     <header className={styles.heading}><div className={styles.headingRow}><h3 id={titleId}>Ton équipe</h3><span className={styles.teamCount}>Toi{employees.length ? ` + ${employees.length} salarié${employees.length > 1 ? "s" : ""}` : " · aucun salarié"}</span></div><p id={instructionId}>{people.some(person => person.remaining > 0 && (person.id === "player" || snapshot.outstandingCents <= 0 || canHandlePayroll(person.id))) ? "Choisis un portrait puis un poste, ou glisse-le dessus." : snapshot.context.weeklyPlanVersion === 1 ? "Consulte les fiches ou prépare la semaine type pour les prochains jours." : "Consulte les fiches ou prépare le planning pour les prochains jours."}</p></header>
+    {returnedEmployeeMissing ? <p className={styles.warning} role="status">Ce salarié ne fait plus partie de ton équipe. Choisis un autre portrait avant de préparer une tâche.</p> : null}
     <div className={styles.employees} role="group" aria-label="Choisir qui travaille">
-      {people.map(person => <div key={person.id} className={styles.employeeCard} data-staff-person-card={person.id} data-selected={selected.id === person.id || undefined} data-resting={person.total <= 0 || undefined} role="group" aria-label={"Journée de " + person.name}>
-        <button type="button" className={styles.employee} data-staff-work-employee={person.id} data-no-capacity={person.remaining <= 0} data-dragging={drag?.employeeId === person.id || undefined} aria-label={`Choisir ${person.name} · ${person.availability}`} aria-pressed={selected.id === person.id} disabled={disabled} title={person.availability}
+      {people.map(person => <div key={person.id} className={styles.employeeCard} data-staff-person-card={person.id} data-selected={!returnedEmployeeMissing && selected.id === person.id || undefined} data-resting={person.total <= 0 || undefined} role="group" aria-label={"Journée de " + person.name}>
+        <button type="button" className={styles.employee} data-staff-work-employee={person.id} data-no-capacity={person.remaining <= 0} data-dragging={drag?.employeeId === person.id || undefined} aria-label={`Choisir ${person.name} · ${person.availability}`} aria-pressed={!returnedEmployeeMissing && selected.id === person.id} disabled={disabled} title={person.availability}
           onPointerDown={event => pointerDown(event, person.id)} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={() => cancelGesture(true)} onLostPointerCapture={() => { if (gesture.current?.employeeId === person.id) cancelGesture(true); }}
           onClick={event => { if (event.detail > 0 && performance.now() < suppressClickUntil.current) return; selectActor(person.id); setAnnouncement(person.name + " sélectionné. Choisis un poste pour préparer le travail."); }}>
           <span className={styles.portrait} data-staff-work-drag-handle aria-hidden="true">{person.portrait}<GripVertical size={13} className={styles.grip} /></span>
-          {selected.id === person.id ? <Check size={15} className={styles.selectedMark} aria-hidden="true" /> : null}
+          {!returnedEmployeeMissing && selected.id === person.id ? <Check size={15} className={styles.selectedMark} aria-hidden="true" /> : null}
         </button>
-        <div className={styles.personText}><strong>{person.name}</strong><span>{person.identity}</span>{selected.id === person.id ? <span className={styles.selectionState}><Check size={12} aria-hidden="true" />Sélectionné</span> : null}</div>
+        <div className={styles.personText}><strong>{person.name}</strong><span>{person.identity}</span>{!returnedEmployeeMissing && selected.id === person.id ? <span className={styles.selectionState}><Check size={12} aria-hidden="true" />Sélectionné</span> : null}</div>
         <div className={styles.employeeCapacity}>
           {person.id === "player" ? <p><strong>{hours(person.remaining)} disponibles</strong></p> :
             person.total > 0 ? <KqProgressMeter label="Heures disponibles" value={person.remaining} max={person.total} valueLabel={hours(person.remaining) + " / " + hours(person.total)} /> : <p className={styles.restingState}><Pause size={17} aria-hidden="true" /><strong>{person.availability}</strong></p>}
@@ -274,7 +277,7 @@ export function KqStaffWorkPlan({ snapshot, disabled = false, onAssign, renderPo
     <section className={styles.stations} aria-labelledby={stationsTitleId}>
       <header className={styles.heading}>
         <div className={styles.headingRow}><h3 id={stationsTitleId}>{selected.remaining > 0 && (selected.id === "player" || snapshot.outstandingCents <= 0 || canHandlePayroll(selected.id)) ? "Choisir un poste" : "Les postes de la ferme"}</h3>{onToggleMotion ? <button type="button" className={styles.motionToggle} data-staff-plan-motion-toggle aria-pressed={motionPaused} onClick={onToggleMotion}>{motionPaused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}{motionPaused ? "Reprendre les animations" : "Pause des animations"}</button> : null}</div>
-        <p className={styles.selectedContext}><span className={styles.contextPortrait} aria-hidden="true">{selected.portrait}</span><span><strong>{selected.name}</strong> · {selected.availability}</span></p>
+        <p className={styles.selectedContext}><span className={styles.contextPortrait} aria-hidden="true">{selected.portrait}</span><span><strong>{returnedEmployeeMissing ? "Aucun portrait sélectionné" : selected.name}</strong>{returnedEmployeeMissing ? "" : " · " + selected.availability}</span></p>
         {hasActiveTasks ? <p className={styles.clockNote}>Horaires estimés. Les résultats s’affichent après confirmation.</p> : null}
       </header>
     <div className={styles.floor} aria-label="Postes de la ferme">
@@ -294,7 +297,7 @@ export function KqStaffWorkPlan({ snapshot, disabled = false, onAssign, renderPo
         const previewPerson = hovered ? dragged : chosen ? selected : undefined;
         const arrived = tasks.some(task => arrivedTaskIds.includes(task.id));
         return <section key={station.id} className={styles.room} data-staff-work-station={station.id} data-drop-target={hovered || undefined} data-selected={chosen || undefined} data-task-arrival={arrived || undefined} aria-label={station.title}>
-          <button type="button" className={styles.stationButton} data-staff-station={station.id} disabled={disabled || employeeOnly} onClick={() => prepare(selected.id, station.id)} aria-pressed={chosen} aria-label={(station.id === "trim" ? "Ouvrir le trim dans l’Atelier" : "Préparer une tâche : " + station.title) + " avec " + selected.name + (employeeOnly ? " — réservé aux salariés" : "")} title={station.purpose}>
+          <button type="button" className={styles.stationButton} data-staff-station={station.id} disabled={disabled || employeeOnly || returnedEmployeeMissing} onClick={() => prepare(selected.id, station.id)} aria-pressed={chosen} aria-label={(station.id === "trim" ? "Ouvrir le trim dans l’Atelier" : "Préparer une tâche : " + station.title) + " avec " + selected.name + (employeeOnly ? " — réservé aux salariés" : "")} title={station.purpose}>
             <KqStaffStationScene station={station.id} art={station.art} actor={sceneActor} activity={leadActivity === "completed" ? "idle" : leadActivity === "available" ? "queued" : leadActivity} paused={motionPaused || disabled}>{previewPerson ? <span className={styles.placementPreview} data-staff-placement-preview={hovered ? "drop" : "preparing"} aria-hidden="true"><span className={styles.previewPortrait}>{previewPerson.portrait}</span><span>À préparer</span></span> : null}</KqStaffStationScene>
             <span className={styles.stationSign}>{station.title}{station.id === "trim" ? <ArrowUpRight size={15} aria-hidden="true" /> : null}</span>
           </button>

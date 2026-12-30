@@ -18,3 +18,11 @@
 @keyframes result{from{transform:scaleX(.93);filter:brightness(.88)}to{transform:none;filter:none}}
 @media(prefers-reduced-motion:reduce){.scene :is(.basket,.inspector,.stamp,.score strong,.ticks i){animation:none!important}.scene[data-jury-phase=new] .basket{transform:translateX(110%) scale(.82);opacity:.85}}
 .gate progress{appearance:none;-webkit-appearance:none;border:0;background:#cbb88744;overflow:hidden}.gate progress::-webkit-progress-bar{background:#cbb88744}.gate progress::-webkit-progress-value{background:#e8b64e}.gate[data-gate-state=ready] progress::-webkit-progress-value{background:#91c28f}.gate progress::-moz-progress-bar{background:#e8b64e}.gate[data-gate-state=ready] progress::-moz-progress-bar{background:#91c28f}
+
+.review{margin:4px 0;font-size:.81rem;line-height:1.35;color:#fff4d8}
+.liveOffer{display:grid;min-width:0;gap:3px;padding:8px 0;border-top:1px solid #c2ad73;color:#fff4d8;font-size:.76rem;line-height:1.3}
+.liveOffer>b{font-size:1.15rem;color:#ffdf91;overflow-wrap:anywhere}
+.liveOffer>b small{font-size:.72rem;font-weight:600}
+.liveOffer>span{overflow-wrap:anywhere}
+.offerRetry{min-height:44px;min-width:44px;align-self:start;padding:4px 10px;color:#163d36;font-weight:750;background:transparent;border:2px solid transparent;border-image:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch}
+.offerRetry:focus-visible{outline:2px solid #ffdf91;outline-offset:2px}

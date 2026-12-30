@@ -31,11 +31,11 @@ describe("GET /api/arena/placard/flowers/[flowerId]/rivals", () => {
     expect((await GET(request, context)).status).toBe(404);
   });
 
-  it("searches rivals only for a Flower owned by the current customer", async () => {
+  it("retires rival searching without reading other players", async () => {
     getKqPlayerFlowerRivals.mockResolvedValue([{ flowerId: "rival-1", quality: 72 }]);
     const response = await GET(request, context);
-    expect(response.status).toBe(200);
-    expect(getKqPlayerFlowerRivals).toHaveBeenCalledWith(customerId, flowerId);
-    expect((await response.json()).rivals).toHaveLength(1);
+    expect(response.status).toBe(410);
+    expect(getKqPlayerFlowerRivals).not.toHaveBeenCalled();
+
   });
 });

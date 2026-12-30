@@ -218,12 +218,12 @@ function KqSupportBoosterCounter({
     </button>
     {shop && shop.spendablePoints < shop.costPerPack && !purchaseRetry ? <p className={styles.hint}>Points insuffisants.</p> : null}
   </>;
-  const interior = <Image className={styles.interior} src={shopArt} alt={night ? "Les packs sont exposés en vitrine." : "Loïc montre un pack Buddies à la Maison des cartes."} width={1536} height={512} sizes="(max-width: 768px) 100vw, 1100px" />;
+  const interior = <Image className={styles.interior} src={shopArt} alt={night ? "Les packs sont exposés en vitrine." : "Loïc montre un pack Buddies à la Capitainerie."} width={1536} height={512} sizes="(max-width: 768px) 100vw, 1100px" />;
   const closeReveal = () => { setOpenedCards([]); setOpenedConfirmed(false); };
 
   return <section id="boutique-la-botte" className={styles.embeddedShop} data-shop-page={embedded || undefined}>
     {!embedded ? <button type="button" onClick={() => setShopOpen(true)} aria-haspopup="dialog" className={styles.front}>
-      <Image src={shopArt} alt={night ? "La vitrine de la Maison des cartes." : "Loïc présente un pack Buddies à la Maison des cartes."} width={1536} height={512} sizes="(max-width: 768px) 100vw, 1100px" />
+      <Image src={shopArt} alt={night ? "La vitrine de la Capitainerie." : "Loïc présente un pack Buddies à la Capitainerie."} width={1536} height={512} sizes="(max-width: 768px) 100vw, 1100px" />
       <span>Ouvrir la boutique <PackageOpen aria-hidden="true" /></span>
     </button> : null}
     {shopOpen ? <div className={styles.backdrop} data-embedded={embedded || undefined} onClick={embedded ? undefined : closeShop}>
