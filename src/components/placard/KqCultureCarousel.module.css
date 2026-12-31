@@ -123,25 +123,60 @@
 .panel[hidden] { display: none !important; }
 .panel > * { min-width: 0; }
 
-@container (max-width: 52rem) {
-  .tabs:where(:has(> :nth-child(6))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tabs > button {
-    grid-template-columns: clamp(28px, 9cqw, 42px) minmax(0, 1fr);
-    grid-template-rows: auto;
-    justify-items: stretch;
-    align-items: center;
-    gap: .3rem;
-    min-height: 72px;
-    padding: .45rem .4rem;
-    text-align: left;
-  }
-  .tabs > button > .tabArt { width: 100%; height: 42px; }
-  .tabHeading { justify-content: flex-start; }
-}
 
-@container (max-width: 32rem) {
-  .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tabHeading > strong { font-size: .875rem; }
+/* All destinations stay visible, with their secondary status displayed
+   alongside the selected sheet rather than repeating seven tall cards. */
+.currentDetail, .observationDetail { display: none; }
+@container (max-width: 52rem) {
+  .tabs { gap: .3rem; padding: .25rem; }
+  .tabs:where(:has(> :nth-child(5))) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tabs > button {
+    position: relative;
+    grid-template-rows: 24px auto;
+    align-content: center;
+    gap: .12rem;
+    min-height: 48px;
+    padding: .22rem .2rem;
+    text-align: center;
+  }
+  .tabs > button > .tabArt { width: 28px; height: 24px; }
+  .tabs > button .tabHeading { justify-content: center; min-height: 18px; }
+  .tabs > button .tabHeading > strong {
+    font-size: .875rem;
+    line-height: 1.15;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .tabHeading > [data-action-count] {
+    position: absolute;
+    top: .22rem;
+    right: .28rem;
+  }
+  .tabDetail { display: none; }
+  .navigation { margin: .2rem .25rem .4rem; gap: .25rem; }
   .navigation > button { padding-inline: .4rem; }
-  .navigation > span { font-size: .8125rem; }
+  .navigation > span { gap: .08rem .4rem; font-size: .875rem; }
+  .navigation > span > .currentDetail {
+    display: block;
+    flex-basis: 100%;
+    font-size: .75rem;
+    line-height: 1.25;
+    white-space: normal;
+    text-wrap: pretty;
+  }
+  .observationDetail {
+    display: block;
+    margin: .12rem .25rem .4rem;
+    font-size: .75rem;
+    line-height: 1.25;
+    text-align: center;
+    text-wrap: pretty;
+  }
+}
+@container (min-width: 39rem) and (max-width: 52rem) {
+  .tabs:where(:has(> :nth-child(5))) { grid-template-columns: repeat(var(--culture-panel-count), minmax(0, 1fr)); }
+}
+@container (max-width: 22rem) {
+  .tabs:where(:has(> :nth-child(5))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs:where(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

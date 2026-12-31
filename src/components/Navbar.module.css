@@ -116,3 +116,12 @@
     border-bottom: 2px solid #003f30;
   }
 }
+
+/* The public arena starts on a dark illustrated surface. Match the site's
+   light desktop navigation plate at this entry, without recolouring the shop. */
+@media (min-width: 768px) {
+  .header:global(.game-navbar)[data-arena-header]:not(:global(.is-scrolled)) {
+    background: #fffaf1;
+    border-bottom: 2px solid #003f30;
+  }
+}

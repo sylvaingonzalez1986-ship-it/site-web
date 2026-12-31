@@ -94,6 +94,6 @@ test("a fresh visit after two missed windows exposes only the current real actio
   expect(actions.map(row=>({runId:row.runId,eventId:row.eventId,kind:row.kind}))).toEqual([{runId,eventId:current.cultureCycle!.events[2].id,kind:"bilan"}]);
   expect(dailyTourActions(actions,null,null,undefined).map(row=>row.kind)).toEqual(["culture"]);
   const project=(id:string,z:string,state:KqGameState)=>({runId:id,zoneId:z,buddieCode:state.varietyCode,phase:state.phase,stageIndex:state.stageIndex,startedAt:at,cultureCycle:state.cultureCycle});
-  expect(warehouseCycleAlerts([project(runId,zoneId,current),project(doneId,"z2",done)],readyAt).map(row=>({zoneId:row.zoneId,label:row.label}))).toEqual([{zoneId,label:"Bilan à faire"}]);
+  expect(warehouseCycleAlerts([project(runId,zoneId,current),project(doneId,"z2",done)],readyAt).map(row=>({zoneId:row.zoneId,label:row.label}))).toEqual([{zoneId,label:"Étape à vérifier"}]);
   expect(current).toEqual(opened.state); expect(farmBilanHistory(current)).toEqual(receipts);
 });

@@ -63,10 +63,10 @@ export function dailyCultureCopy(culture: DailyCulture, lang: "fr" | "en") {
   return {
     title: culture.kind === "recolte" ? en ? "Harvest to prepare" : "Récolte à préparer"
       : culture.kind === "enregistrer" ? en ? "Review must be saved" : "Bilan à enregistrer"
-      : en ? "Step to check" : "Bilan de culture à faire",
-    button: culture.kind === "recolte" ? en ? "Harvest" : "Récolte"
-      : culture.kind === "enregistrer" ? en ? "Open review" : "Ouvrir le bilan"
-      : en ? "Check step" : "Voir le bilan",
+      : en ? "Step to check" : "Étape de culture à vérifier",
+    button: culture.kind === "recolte" ? en ? "Open harvest" : "Ouvrir la récolte"
+      : culture.kind === "enregistrer" ? en ? "Open to save" : "Ouvrir pour enregistrer"
+      : en ? "Open step" : "Ouvrir l’étape",
     zone: culture.zoneName ?? (en ? "Crop in progress" : "Culture en cours"),
     deadline: culture.deadline === undefined ? null : (en ? "Before " : "Avant ") + format.format(culture.deadline) + " (Paris)",
   };

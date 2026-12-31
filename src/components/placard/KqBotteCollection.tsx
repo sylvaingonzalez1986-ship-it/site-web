@@ -6,6 +6,8 @@ import Image from "next/image";
 import Link from "@/components/navigation/NavigationLink";
 import { BookOpen, Check, Leaf, Search, ShoppingBag, X, ZoomIn } from "lucide-react";
 import { createPortal } from "react-dom";
+import { navigateAfterOverlays } from "@/lib/overlay-history";
+import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { KQ_ACTIVE_CARDS as KQ_CARDS, type KqSupportCard } from "@/lib/kanab-quest-game";
 import { duelCardGuide } from "@/lib/kq-duel-card-guide";
@@ -29,6 +31,14 @@ export function KqBotteCardDetail({ card, copies, onClose, fromCollection = fals
   const duel = fromCollection ? duelCardGuide.get(card.code) : undefined;
   const guide = getKqCardGuide(card), role = getKqCardRole(card);
   const artwork = getKqCardArtwork(card.code);
+  const cultureFacts = <>
+    <section className={styles.effect}><h3>{fromCollection ? "Effet historique en culture" : "Ce qu’elle t’apporte"}</h3><p>{guide.benefit}</p></section>
+    <dl className={styles.facts}><div><dt>Rareté</dt><dd>{RARITIES[card.rarity]}</dd></div><div><dt>Coût</dt><dd>{card.xpCost} XP</dd></div><div><dt>Quand la jouer</dt><dd>{guide.timing}</dd></div><div><dt>Situations</dt><dd>{guide.scope}</dd></div></dl>
+    {guide.examples.length ? <section className={styles.examples}><h3>Elle répond à ces problèmes</h3><ul>{guide.examples.map(name => <li key={name}>{name}</li>)}</ul></section> : null}
+    <section className={styles.limit}><h3>Sa limite</h3><p>{guide.risk}</p></section>
+    {card.rarity === "epic" ? <p className={styles.epicLimit}>Une seule carte épique peut être jouée par culture.</p> : null}
+    <p className={styles.consumable}>{fromCollection ? "Dans les anciennes cultures avec Bottes, chaque carte jouée consomme un exemplaire." : "En culture, jouer une carte consomme un exemplaire."}</p>
+  </>;
   if (typeof document === "undefined") return null;
   return createPortal(<dialog ref={dialog} className={`${styles.detailDialog} ${mobile.scope}`} data-tutorial-card-detail data-village-card={fromCollection || undefined} aria-labelledby="botte-detail-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => { if (event.key === "Escape") event.stopPropagation(); }} onClick={(event) => { if (clickedBackdrop(event)) onClose(); }} style={{ "--card-role": role.color } as CSSProperties}>
     <button type="button" className={styles.close} onClick={onClose} aria-label="Fermer la carte agrandie"><X aria-hidden="true" /></button>
@@ -38,19 +48,19 @@ export function KqBotteCardDetail({ card, copies, onClose, fromCollection = fals
       <section className={styles.detailCopy}>
         <span className={styles.role}>{role.label}</span>
         <h2 id="botte-detail-title">{card.name}</h2>
-        <p className={styles.detailStock}>{copies === null ? "Stock indisponible" : copies > 0 ? `${copies} exemplaire${copies > 1 ? "s" : ""} en stock` : fromCollection ? "Aucun exemplaire en stock" : "Cette carte te manque"}</p>
-        {duel && <section className={styles.duel} data-duel-effect={card.code}>
-          <h3>En duel · {duel.stage} · 1 jeton</h3>
-          <p>{duel.effect}</p>
-          <small>Jouable même hors album. Ton stock reste intact.</small>
-        </section>}
-        {fromCollection && <p className={styles.zoneNote}>Les nouveaux semis en zone se font sans Botte.</p>}
-        <section className={styles.effect}><h3>{fromCollection ? "En culture avec Bottes" : "Ce qu’elle t’apporte"}</h3><p>{guide.benefit}</p></section>
-        <dl className={styles.facts}><div><dt>Rareté</dt><dd>{RARITIES[card.rarity]}</dd></div><div><dt>Coût</dt><dd>{card.xpCost} XP</dd></div><div><dt>Quand la jouer</dt><dd>{guide.timing}</dd></div><div><dt>Situations</dt><dd>{guide.scope}</dd></div></dl>
-        {guide.examples.length ? <section className={styles.examples}><h3>Elle répond à ces problèmes</h3><ul>{guide.examples.map(name => <li key={name}>{name}</li>)}</ul></section> : null}
-        <section className={styles.limit}><h3>Sa limite</h3><p>{guide.risk}</p></section>
-        {card.rarity === "epic" ? <p className={styles.epicLimit}>Une seule carte épique peut être jouée par culture.</p> : null}
-        <p className={styles.consumable}>En culture, jouer une carte consomme un exemplaire.</p>
+        <p className={styles.detailStock}>{fromCollection && <strong>Stock de culture · </strong>}{copies === null ? "Stock indisponible" : copies > 0 ? `${copies} exemplaire${copies > 1 ? "s" : ""} en stock` : fromCollection ? "Aucun exemplaire en stock" : "Cette carte te manque"}</p>
+        {fromCollection ? <>
+          <section className={styles.duel} data-duel-effect={duel ? card.code : undefined}>
+            <h3>Arène · {duel ? `${duel.stage} · 1 jeton` : "Non jouable en duel"}</h3>
+            {duel ? <><p>{duel.effect}</p><small>Jouable même hors album de duel. Ton stock reste intact.</small></> : <p>Cette Botte n’est pas parmi les 24 jouables à l’Arène.</p>}
+            {duel && <button className={styles.cardConnection} type="button" onClick={()=>navigateWithDraftGuard(()=>navigateAfterOverlays(()=>window.location.assign("/kanab-quest/arene-v9/index.html?vue=cartes")))}>Mon jeu de duel <span aria-hidden="true">→</span></button>}
+          </section>
+          <section className={styles.cultureUse} data-card-culture-usage>
+            <h3>Culture · stock consommable historique</h3>
+            <p>Les nouveaux semis en zone se font sans Botte.</p>
+            <details><summary>Anciennes cultures avec Bottes</summary>{cultureFacts}</details>
+          </section>
+        </> : cultureFacts}
         <button type="button" className={styles.return} onClick={onClose}>Revenir aux cartes</button>
       </section>
     </div>
@@ -144,15 +154,15 @@ export function KqBotteCollection({ onClose, onOpenShop, initialSection = "botte
         {inVillage ? <div className={styles.stock}>
           <div className={styles.copies}>
             {inventory ? <>
-              <KqProgressMeter label="Bottes" value={owned} max={KQ_CARDS.length} />
+              <KqProgressMeter label="Bottes de culture" value={owned} max={KQ_CARDS.length} />
               <span>{copies} exemplaire{copies > 1 ? "s" : ""} en stock</span>
             </> : <span>{loading ? "Lecture du stock…" : "Stock indisponible"}</span>}
           </div>
           <Link href="/kanab-quest/bottes-v10/index.html?origine=maison&vue=album&retour=collection" prefetch={false} className={styles.duelAlbum}>
-            Album de duel <span aria-hidden="true">→</span>
+            Album de duel · réutilisable <span aria-hidden="true">→</span>
           </Link>
         </div> : <>{!api.isTutorial ? <div className={styles.footer}>
-          <span>En culture, chaque carte jouée consomme un exemplaire.</span>
+          <span>Stock des anciennes cultures avec Bottes · consommable à l’usage.</span>
           <Link href="/kanab-quest/bottes-v10/index.html?origine=maison&vue=album&retour=collection" prefetch={false} className={styles.shopLink}>
             <BookOpen size={18} aria-hidden="true" /><span>Cartes de l’Arène <small>Réutilisables en duel</small></span>
           </Link>

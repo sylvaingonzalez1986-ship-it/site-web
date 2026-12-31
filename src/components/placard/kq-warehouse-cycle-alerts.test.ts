@@ -9,7 +9,7 @@ function run(phase: string, status: KqCultureEventStatus, stageIndex=1): KqWareh
   return {runId:"r",zoneId:"z",buddieCode:"b",stageIndex,phase,startedAt:new Date(now-10000).toISOString(),cultureCycle:{version:1,profileVersion:1,plantedAt:new Date(now-10000).toISOString(),stage:events[stageIndex].kind,events} as KqCultureCycle};
 }
 describe("warehouse cycle alerts", () => {
-  it.each([["prepare","available","Bilan à faire"],["rolled","available","Bilan à enregistrer"]] as const)("shows %s %s", (phase,status,label)=>expect(warehouseCycleAlerts([run(phase,status)],now)[0].label).toBe(label));
+  it.each([["prepare","available","Étape à vérifier"],["rolled","available","Bilan à enregistrer"]] as const)("shows %s %s", (phase,status,label)=>expect(warehouseCycleAlerts([run(phase,status)],now)[0].label).toBe(label));
   it.each([["prepare","upcoming"],["prepare","expired"],["complete","resolved"],["rolled","expired"]] as const)("does not announce %s %s",(phase,status)=>expect(warehouseCycleAlerts([run(phase,status)],now)).toEqual([]));
   it("respects opening and closing times",()=>{expect(warehouseCycleAlerts([run("prepare","available")],now-2000)).toEqual([]);expect(warehouseCycleAlerts([run("prepare","available")],now+1000)).toEqual([])});
   it("does not demand another validation for a settled receipt, whether or not read",()=>{expect(warehouseCycleAlerts([run("resolved","resolved")],now)).toEqual([]);expect(warehouseCycleAlerts([run("resolved","resolved")],now+2000)).toEqual([])});

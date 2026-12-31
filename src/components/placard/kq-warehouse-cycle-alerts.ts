@@ -15,7 +15,7 @@ export function warehouseCycleAlerts(runs: readonly KqWarehouseActiveRun[], now:
     const window = getKqCultureEventWindow(cycle, run.stageIndex);
     const available = event.status === "available" && Number.isFinite(now) && now >= window.opensAt && now < window.closesAt;
     const harvest = run.stageIndex === 4 && run.phase === "resolved" && (event.status === "resolved" || event.status === "expired");
-    const label = run.phase === "prepare" && available ? "Bilan à faire"
+    const label = run.phase === "prepare" && available ? "Étape à vérifier"
       : run.phase === "rolled" && available ? "Bilan à enregistrer"
       // A settled receipt never requires an acknowledgment. Harvest remains
       // the one explicit action even if the final milestone was missed.

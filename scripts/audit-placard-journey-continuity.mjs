@@ -2392,7 +2392,8 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
           const title = button.querySelector('strong');
           const detail = button.querySelector('small');
           const badge = button.querySelector('[data-action-count]');
-          const text = [title, detail, badge].filter(Boolean).map(element => element.getBoundingClientRect());
+          const detailVisible = detail?.checkVisibility() ?? false;
+          const text = [title, detailVisible ? detail : null, badge].filter(Boolean).map(element => element.getBoundingClientRect());
           const illustration = image.getBoundingClientRect();
           const bounds = button.getBoundingClientRect();
           return {
@@ -2400,14 +2401,23 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
             art: image.getAttribute('src'),
             titleSize: parseFloat(getComputedStyle(title).fontSize),
             detailSize: parseFloat(getComputedStyle(detail).fontSize),
+            detailVisible,
+            detailPreserved: !!detail?.textContent?.trim() && button.getAttribute('aria-describedby') === detail.id,
+            minTarget: Math.min(bounds.width, bounds.height),
+            selected: button.getAttribute('aria-selected') === 'true',
+            detailText: detail?.textContent?.trim(),
             contentFits: [illustration, ...text].every(rect => contains(bounds, rect)),
             illustrationClear: text.every(rect => !overlaps(illustration, rect)),
             badgesClear: text.every((rect, index) => text.slice(index + 1).every(other => !overlaps(rect, other))),
           };
         });
         const pagerLabels = [...node.querySelectorAll('[data-culture-carousel-prev] > span, [data-culture-carousel-next] > span')];
+        const activeDetail = node.querySelector('[data-culture-current-detail]');
         return {
-          tabs, noHorizontalScroll: list.scrollWidth <= list.clientWidth + 1,
+          tabs,
+          activeDetail: activeDetail?.checkVisibility() ? { text: activeDetail.textContent.trim(), size: parseFloat(getComputedStyle(activeDetail).fontSize) } : null,
+          navHeight: node.getBoundingClientRect().height,
+          noHorizontalScroll: list.scrollWidth <= list.clientWidth + 1,
           pagerLabelsVisible: pagerLabels.length === 2 && pagerLabels.every(label => label.checkVisibility()),
         };
       });
@@ -2416,6 +2426,14 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
         assert(item.art.endsWith(`culture-tab-${item.id}-v1.webp`), `${item.id} uses its dedicated illustration`);
         assert(item.contentFits && item.illustrationClear && item.badgesClear, `${item.id} illustration, label, status and badge stay separated at ${width}px`);
         assert(item.titleSize >= 14 && item.detailSize >= 12, `${item.id} retains readable type sizes`);
+        assert(item.minTarget >= 44 && item.detailPreserved, `${item.id} retains a full touch target and secondary accessible status`);
+        if (item.selected && !item.detailVisible) {
+          assert.equal(visuals.activeDetail?.text, item.detailText, 'Compact navigation visibly presents the selected secondary status');
+          assert(visuals.activeDetail.size >= 12, 'Selected status stays readable');
+        }
+      }
+      if (visuals.tabs.some(item => !item.detailVisible)) {
+        assert(visuals.navHeight <= 260, `Compact navigation must leave room for the active sheet at ${width}px`);
       }
       await navigation.screenshot({ path: resolve(output, `culture-navigation-${width}.png`) });
       await navigation.dispose();
@@ -3479,7 +3497,7 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
   await load('preparation'); expected = await prepare();
   // Culture deliberately hides mobile navigation; leave through its warehouse return.
   await openPlan();
-  await button('Récoltes', 'nav[aria-label="Accès rapides de Kanab Quest"]'); await button('Jury & duels', '[data-placard-harvests]');
+  await button('Récoltes', 'nav[aria-label="Accès rapides de Kanab Quest"]'); await button('Jury (essai)', '[data-placard-harvests]');
   await page.waitForSelector('[data-placard-view="arena"]'); await settled();
   await button('Culture', 'nav[aria-label="Accès rapides de Kanab Quest"]'); await assertPreparation(expected, false);
   results.push({ scenario: 'visiting the arena does not overwrite the saved preparation on return to culture' });

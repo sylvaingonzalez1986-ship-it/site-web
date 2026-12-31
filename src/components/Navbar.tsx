@@ -152,6 +152,7 @@ export function Navbar({ arenaOpen = true }: { arenaOpen?: boolean }) {
         data-site-navigation
         data-tutorial="navbar"
         data-announcement={showAnnouncement || undefined}
+        data-arena-header={pathname === "/arene" || undefined}
         className={`${styles.header} game-navbar safe-area-x fixed inset-x-0 z-40 transition-all duration-300 ${
           showAnnouncement
             ? "top-[var(--announcement-banner-height)]"

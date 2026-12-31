@@ -168,16 +168,23 @@ try{
   await page.evaluate(()=>window.setListingEntry(window.fixtureListing));await page.waitForSelector('[data-online-listing] form');await page.evaluate(()=>window.setListingEntry(undefined));await page.waitForFunction(()=>!document.querySelector('[data-online-listing] form'));await page.evaluate(()=>window.setListingEntry(window.fixtureListing));await page.waitForSelector('[data-online-listing] form');
   results.push({width,emptyHeight,visibleNavigation:true,legacyDestinations:true,targetedListing:true,priceConfirmation:true,unknownData:true});
  }
- if(workspaceOnly)for(const width of [320,390,1440]){
-  await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin+'?workspaces=1',{waitUntil:'networkidle0',timeout:60000});
+ if(workspaceOnly)for(const width of [320,390,844,1440]){
+  await page.setViewport({width,height:width===320?640:width===390?844:width===844?390:900,isMobile:width<700||width===844,hasTouch:width<700||width===844});await page.goto(origin+'?workspaces=1',{waitUntil:'networkidle0',timeout:60000});
   await page.waitForSelector('[data-shop-overview]').catch(async error=>{console.log(JSON.stringify({errors,body:await page.evaluate(()=>document.body.textContent.slice(0,6000)),url:page.url()}));throw error});await settled();await fit('Commerce overview');
   assert.deepEqual(await page.$$eval('[data-workspaces] > button',nodes=>nodes.map(node=>node.textContent.trim())),['Mes lots','Clients','Gérer']);
   assert.equal(await page.$eval('[data-commerce-space][aria-current="page"]',node=>node.dataset.commerceSpace),'home');
+  assert(await page.evaluate(()=>document.querySelector('[data-commercial-network]').getBoundingClientRect().top < document.querySelector('[aria-label="Les chiffres de ma boutique"]').getBoundingClientRect().top),'Réseau visible avant les métriques');
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:resolve(output,'commerce-'+width+'.png')});
   await page.$eval('[aria-label="Outils de gestion"]',node=>node.scrollIntoView({block:"center",behavior:"instant"}));
   await (await page.$('[aria-label="Outils de gestion"]')).screenshot({path:resolve(output,'outils-'+width+'.png')});
   await page.click('[data-workspaces] [data-market-section="demands"]');
+  await page.waitForSelector('[data-screen="demands"] time');
+  await fit('Demandes');
+  const timing=await page.$eval('[data-screen="demands"]',el=>({body:el.textContent,time:el.querySelector('time')?.dateTime}));
+  assert(timing.body.includes('heure réelle') && Number.isFinite(Date.parse(timing.time)), 'Confirmed snapshot deadline');
+  assert(!timing.body.includes('72 h réelles') && !timing.body.includes('annoncée 24 h avant'), 'No hard-coded commercial periods');
+  await shot('demandes-'+width);
   await page.waitForSelector('[data-commerce-space="prospecting"]');
   await page.click('[data-commerce-space="prospecting"]');await page.waitForSelector('[data-commerce-prospecting]');await page.waitForSelector('[aria-label="Organiser la prospection"]');await fit('Prospection');
   await click('Contacts','[aria-label="Organiser la prospection"]');
@@ -192,6 +199,7 @@ try{
     ['rennes:1','Vérifier mes lots pour Le Comptoir du Trichome à Rennes'],
     ['rennes:2','Vérifier mes lots pour La Halle des Fleurs à Rennes'],
   ]);
+  assert(await page.$$eval(contacts+' [data-prospecting-contact]',rows=>rows.every(row=>row.querySelector('button, a[href]')?.textContent.includes('Mes lots'))),'Explicit contact action');
   await fit('Contacts');await shot('contacts-'+width);
   await click('Suivre','[aria-label="Organiser la prospection"]');assert.match(await page.$eval('[data-commerce-prospecting]',node=>node.textContent),/Aucune tournée/);
   await page.click('[data-workspaces] [data-commerce-space="home"]');

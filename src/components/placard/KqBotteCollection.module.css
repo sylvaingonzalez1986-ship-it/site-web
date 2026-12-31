@@ -207,3 +207,9 @@
   .stock + .filters {justify-content:center}
   .stock ~ .cardsArea {grid-column:1/-1}
 }
+
+.cultureUse {border-left:4px solid #7d9761;padding:10px 12px;color:#213927}
+.detailCopy .cultureUse p {margin:0 0 4px;line-height:1.35}
+.cultureUse summary {display:flex;align-items:center;min-height:44px;font-weight:800;cursor:pointer}
+.duel .cardConnection {display:flex;align-items:center;justify-content:space-between;gap:.4rem;width:100%;margin-top:.4rem;padding:.3rem .6rem;border:var(--game-control-border-width,2px) solid transparent;background:transparent;border-image:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;color:#122f2c;font-weight:800;text-align:left;min-height:44px;cursor:pointer}
+@media (max-width:700px) and (orientation:portrait){.detailDialog[data-village-card] .cultureUse{order:1}.detailDialog[data-village-card] .return{order:2}}

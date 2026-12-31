@@ -29,8 +29,8 @@ function SaleRow({ receipt }: { receipt: KqCommerceReceipt }) {
   </li>;
 }
 
-export function KqCommerceOverview({ data, onOpenShop }: {
-  data: KqCommerceSnapshot; onOpenShop: () => void;
+export function KqCommerceOverview({ data, onOpenShop, secondary = false }: {
+  data: KqCommerceSnapshot; onOpenShop: () => void; secondary?: boolean;
 }) {
   const progress = getKqMarketReputationProgress(data.reputation);
   const partners = data.shopPartners;
@@ -40,7 +40,7 @@ export function KqCommerceOverview({ data, onOpenShop }: {
   return <details className={styles.overview} aria-label="Mon commerce">
     <summary className={styles.summary}>
       <Image src={officeArt} width={88} height={68} sizes="88px" alt="" />
-      <span><strong>Mon commerce</strong></span>
+      <span><strong>{secondary ? "Réputation et reçus" : "Mon commerce"}</strong></span>
       <span className={styles.summaryRank}><Trophy size={16} aria-hidden="true" /> {progress.tier.name}</span>
       <ChevronDown className={styles.chevron} size={22} aria-hidden="true" />
     </summary>
@@ -66,11 +66,11 @@ export function KqCommerceOverview({ data, onOpenShop }: {
 ] : [{ art: "help-social" as const, label: "Réputation", value: "Prix et demande améliorés", detail: "Les commandes restent limitées." }]} />
       </details>
       <div className={styles.audiences}>
-        <section aria-label="Clientèle en ligne"><Users size={28} aria-hidden="true" /><div><h3>Clients en ligne</h3>{data.online ? <div className={styles.visuals}><KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" /><small>{number(data.online.followers)} abonnés</small><KqProgressMeter label="Confiance commerciale" value={data.online.confidence} max={100} valueLabel={`${number(data.online.confidence)} / 100`} /></div> : <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />}<details className={styles.explanation}><summary>Comment fidéliser</summary><KqHelpSteps steps={[
+        <section aria-label="Clientèle en ligne"><Users size={28} aria-hidden="true" /><div><h3>Clients en ligne</h3>{data.online ? <div className={styles.visuals}>{!secondary && <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />}<small>{number(data.online.followers)} abonnés</small><KqProgressMeter label="Confiance commerciale" value={data.online.confidence} max={100} valueLabel={`${number(data.online.confidence)} / 100`} /></div> : <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />}<details className={styles.explanation}><summary>Comment fidéliser</summary><KqHelpSteps steps={[
   { art: "help-social" as const, label: "Attirer les visiteurs", detail: "Visites ≠ commandes garanties." },
   { art: "help-quality" as const, label: "Livrer de la qualité", detail: "Elle fidélise ; décevoir peut faire partir les clients." },
 ]} /></details></div></section>
-        <section aria-label="Boutiques partenaires"><Store size={28} aria-hidden="true" /><div><h3>Boutiques partenaires</h3>{partners === undefined ? <p>Réseau indisponible</p> : <><KqNetworkProgress kind="shops" total={partners} label="Boutiques partenaires" /><small>{nextNetwork ? `${nextNetwork - partners} avant le prochain bonus` : "Bonus réseau maximal"}</small></>}<details className={styles.explanation}><summary>Tarifs et bonus du réseau</summary><KqHelpDashboard>{data.online ? <><KqBarChart title="Fleurs indoor · base hors demande temporaire" items={[
+        <section aria-label="Boutiques partenaires"><Store size={28} aria-hidden="true" /><div><h3>Boutiques partenaires</h3>{partners === undefined ? <p>Réseau indisponible</p> : <>{!secondary && <KqNetworkProgress kind="shops" total={partners} label="Boutiques partenaires" />}<small>{nextNetwork ? `${nextNetwork - partners} avant le prochain bonus` : "Bonus réseau maximal"}</small></>}<details className={styles.explanation}><summary>Tarifs et bonus du réseau</summary><KqHelpDashboard>{data.online ? <><KqBarChart title="Fleurs indoor · base hors demande temporaire" items={[
   { label: "Boutiques", value: 300, displayValue: "3 €/g", tone: "teal" },
   { label: "Grossistes", value: 210, displayValue: "2,10 €/g", tone: "gold" },
 ]} /><KqHelpNote>Le réseau développe les volumes de reprise. Les extraits gardent leurs propres barèmes.</KqHelpNote></> : <KqHelpGrid items={[{ art: "help-accounts" as const, label: "Bonus de reprise", value: networkBonus === null ? "Indisponible" : `+${networkBonus} points`, detail: "Sur cette période de 24 heures." }]} />}</KqHelpDashboard></details></div></section>

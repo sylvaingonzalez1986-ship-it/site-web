@@ -13,6 +13,8 @@ import { rarityAccentColor, rarityLabels, RARITY_ORDER } from "@/lib/lottery-car
 import { getKqSchoolBuddieLessons } from "@/lib/kanab-quest-school-content";
 import { TERPENE_BUDDY_LINKS, TERPENE_BUDDY_COMPOUND_LABELS } from "@/lib/kanab-quest-school-terpenes-buddy-links";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
+import { navigateWithDraftGuard } from "@/lib/navigation-guard";
+import { duelBuddieGuide } from "@/lib/kq-duel-buddy-guide";
 import type { LotteryCollectionAlbum, LotteryCollectionCardSlot } from "@/types/lottery";
 import { KqBuddieFlavors } from "./KqBuddieFlavors";
 import { clickedCollectionBackdrop, useKqCollectionDialog } from "./KqCollectionDialog";
@@ -30,6 +32,8 @@ type ReadableBuddie = Pick<LotteryCollectionCardSlot, "code" | "name" | "rarity"
 
 function BuddieDetail({ slot, onClose, onLearnWithBuddy, onReturnToCourse }: { slot: ReadableBuddie; onClose: () => void; onLearnWithBuddy?: (buddyCode: string, moduleId: string, passageId?: string) => void; onReturnToCourse?: () => void }) {
   const dialog = useKqCollectionDialog(onClose);
+  const api = useKqTutorialApi();
+  const duel = api.isTutorial ? null : duelBuddieGuide(slot.code);
   const dismiss = () => onReturnToCourse ? navigateAfterOverlays(onReturnToCourse) : onClose();
   const owned = slot.ownedCount !== null && slot.ownedCount > 0;
   const profile = getKqBuddieCultivationProfile(slot.code);
@@ -48,7 +52,11 @@ function BuddieDetail({ slot, onClose, onLearnWithBuddy, onReturnToCourse }: { s
         <h2 id="buddie-collection-detail-title">{slot.name}</h2>
         <p className={styles.detailStock}>{slot.ownedCount === null ? "Fiche en accès libre · quantité dans ton album indisponible." : owned ? `${slot.ownedCount} exemplaire${slot.ownedCount > 1 ? "s" : ""} · ${Math.max(0, slot.ownedCount - 1)} doublon${slot.ownedCount > 2 ? "s" : ""}` : "Ce Buddie manque encore à ton album. Sa fiche reste accessible."}</p>
         <>
-          {buddie ? <section className={styles.effect}><h3>Dans Kanab Quest</h3><p>{buddie.ability}</p></section> : null}
+          {duel && <section className={styles.duel} data-buddie-duel-signature={slot.code}>
+            <h3>Arène · {duel.name}</h3><p>{duel.detail}</p><small>{owned ? "Ton Buddie reste dans l’album. Disponibilité à vérifier lors de la préparation." : "La fiche reste accessible. La partie classée nécessite un Buddie disponible de ton album."}</small>
+            <button type="button" className={styles.cardConnection} onClick={()=>navigateWithDraftGuard(()=>navigateAfterOverlays(()=>window.location.assign("/arene/placard?view=competition")))}>Voir l’Arène <span aria-hidden="true">→</span></button>
+          </section>}
+          {buddie ? <section className={styles.effect}><h3>Culture · capacité du Buddie</h3><p>{buddie.ability}</p></section> : null}
           {slot.description ? <p className={styles.buddieDescription}>{slot.description}</p> : null}
           <KqBuddieFlavors varietyCode={slot.code} />
           {aromaLinks.length && onLearnWithBuddy ? <section className={styles.effect} data-buddy-terpene-links><h3>Explorer les mots de ces arômes</h3><p>Rapprochements pédagogiques avec l’encyclopédie : ces descriptions attribuées ne prouvent pas la présence des molécules dans ce Buddy.</p>{aromaLinks.flatMap(link => link.compoundIds).filter((id,index,ids) => ids.indexOf(id) === index).map(id => <button type="button" className={styles.shopLink} key={id} onClick={() => onLearnWithBuddy(slot.code, "molecules", `compound-${id}`)}>Consulter la fiche : {TERPENE_BUDDY_COMPOUND_LABELS[id] ?? id}</button>)}</section> : null}
@@ -56,7 +64,7 @@ function BuddieDetail({ slot, onClose, onLearnWithBuddy, onReturnToCourse }: { s
             <dl className={styles.facts}><div><dt>Origine décrite</dt><dd>{variety.origin}</dd></div><div><dt>Généalogie décrite</dt><dd>{variety.lineage}</dd></div></dl>
             {variety.sources.length ? <details><summary>Sources de la fiche</summary><ul>{variety.sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>)}</ul></details> : null}
           </section> : null}
-          {profile ? <section className={styles.buddieProfile} data-buddie-collection-profile={slot.code}><h3>Profil de jeu · {archetypes[profile.archetype]}</h3>
+          {profile ? <section className={styles.buddieProfile} data-buddie-collection-profile={slot.code}><h3>Culture · {archetypes[profile.archetype]}</h3>
             <dl className={styles.facts}><div><dt>Coefficient de récolte</dt><dd>×{number(profile.yieldFactor)}</dd></div><div><dt>CBD potentiel</dt><dd>{number(profile.cannabinoidTargets.cbd)} %</dd></div><div><dt>Terpènes potentiels</dt><dd>{number(profile.terpenePotentialPercent)} %</dd></div><div><dt>Notes aromatiques</dt><dd>{profile.terpeneNotes.join(" · ")}</dd></div></dl>
             <p className={styles.consumable}>Valeurs fictives de simulation. La partie et l’installation déterminent le résultat final.</p>
           </section> : null}
@@ -137,7 +145,7 @@ export function KqBuddiesCollection({ active, onOpenShop, initialBuddyCode, onLe
         <span className={styles.cardInfo}><strong>{slot.ownedCount > 0 ? slot.name : `Buddie n°${slot.cardNumber}`}</strong><span className={styles.rarity} data-rarity={slot.rarity}>{rarityLabels[slot.rarity]}</span><b>{slot.ownedCount > 0 ? <><Check size={14} aria-hidden="true" /> ×{slot.ownedCount} possédé{slot.ownedCount > 1 ? "s" : ""}</> : "À découvrir"}<ZoomIn size={15} aria-hidden="true" /></b></span>
       </button>)}</div>{visible.length === 0 ? <div className={styles.empty}>{cards.length === 0 ? "Aucune carte Buddies n’est publiée dans cet album pour le moment." : ownership === "owned" && owned === 0 ? "Tes premiers Buddies t’attendent dans les boosters." : ownership === "duplicates" && duplicateCards === 0 ? "Tu n’as pas encore de Buddie en double." : "Aucun Buddie ne correspond à ces filtres."}<button type="button" onClick={() => { setOwnership("all"); setRarity("all"); setQuery(""); }}>Voir tous les Buddies</button></div> : null}</> : null}
     </div>
-    <footer className={styles.footer}><span>Tes Buddies de collection restent dans ton album quand tu les utilises dans Kanab Quest.</span>{onOpenShop ? <button type="button" className={styles.shopLink} onClick={onOpenShop}><ShoppingBag size={18} aria-hidden="true" /><span>La Boutique<small>Boosters Buddies</small></span></button> : null}</footer>
+    <footer className={styles.footer}><span>Un album Buddies pour Culture et Arène : tes Buddies ne sont pas consommés.</span>{onOpenShop ? <button type="button" className={styles.shopLink} onClick={onOpenShop}><ShoppingBag size={18} aria-hidden="true" /><span>La Boutique<small>Boosters Buddies</small></span></button> : null}</footer>
     {active && detail ? <BuddieDetail slot={detail} onLearnWithBuddy={onLearnWithBuddy} onReturnToCourse={onCloseBuddy} onClose={() => setSelected(null)} /> : null}
   </div>;
 }

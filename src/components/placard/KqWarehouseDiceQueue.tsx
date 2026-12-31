@@ -37,7 +37,7 @@ export function KqWarehouseDiceQueue({ runs, alerts, zoneNames, now, blocked, re
     document.addEventListener("visibilitychange", resume);
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", resume); };
   }, [next, refresh, blocked]);
-  return alerts.length ? <section className={board.cycleAlertQueue} aria-label="Cultures à valider" data-warehouse-cycle-alerts>
+  return alerts.length ? <section className={board.cycleAlertQueue} aria-label="Cultures demandant ton attention" data-warehouse-cycle-alerts>
     <strong role="status"><CalendarClock size={18} aria-hidden="true" /> {alerts.length} {alerts.length === 1 ? "culture demande ton attention" : "cultures demandent ton attention"}</strong>
     {alerts.map(alert => <button key={alert.zoneId + alert.eventId} type="button" className={board.control} disabled={blocked}
       data-warehouse-cycle-queue={alert.zoneId} onClick={() => open(alert)}>

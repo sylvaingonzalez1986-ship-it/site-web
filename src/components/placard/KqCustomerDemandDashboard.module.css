@@ -87,3 +87,18 @@
 .rules { padding: 8px 16px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .rules > p { max-width: 75ch; margin: 4px 0 16px; }
 .rules > figure { max-width: 560px; margin-bottom: 12px; }
+
+.upcoming, .nextNotice { margin: 0 0 14px; }
+.upcoming > summary { cursor:pointer; display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:.8rem; }
+.upcoming > summary::before { content:"+"; }
+.upcoming[open] > summary::before { content:"−"; }
+.upcoming > header { margin-top:12px; }
+.timer small { overflow-wrap:anywhere; }
+
+.priceDetails { margin: 0 16px 14px; border-top: 1px solid #17292338; font-size:.72rem; }
+.priceDetails > summary { display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:700; }
+.priceDetails > summary::before { content:"+"; }
+.priceDetails[open] > summary::before { content:"−"; }
+.priceDetails > .visual { margin: 0 0 8px; }
+
+.retry { font:inherit; font-weight:800; border:0; color:inherit; background:none; text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:0 6px; }

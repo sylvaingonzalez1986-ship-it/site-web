@@ -200,7 +200,7 @@ export function KqHarvests({ embedded = false, section, initialFilter = "all", o
     </button>;
   }
   const harvestCounts = [
-      { label: api.isTutorial ? "Jury et duels" : "Jury à traiter", value: rows.filter(row => ["jury", "queued", "duel"].includes(row.state)).length, tone: "ink" as const },
+      { label: api.isTutorial ? "Jury (essai)" : "Jury à traiter", value: rows.filter(row => ["jury", "queued", "duel"].includes(row.state)).length, tone: "ink" as const },
       { label: "Au Séchoir", value: rows.filter(row => row.drying).length, tone: "gold" as const },
       { label: "Stockage à vérifier", value: rows.filter(row => row.state === "storage" && !row.drying).length, tone: "ink" as const },
       { label: "Trim à terminer", value: rows.filter(row => row.state === "trim").length, tone: "gold" as const },
@@ -223,9 +223,10 @@ export function KqHarvests({ embedded = false, section, initialFilter = "all", o
             setJuryRequest(undefined);
             onSectionChange("storage", rows.some(row => row.id === targetFlowerId && row.drying) ? undefined : targetFlowerId);
           }}><KqHarvestActionArt gesture="storage" />{api.isTutorial ? "Stockage & affinage" : "Stockage"}</button>
-          {api.isTutorial && <button className={retro.sectionSign} type="button" onClick={() => onOpenArena(targetFlowerId)}>Jury & duels</button>}
+          {api.isTutorial && <button className={retro.sectionSign} type="button" onClick={() => onOpenArena(targetFlowerId)}>Jury (essai)</button>}
         </>}
     </nav>
+    {api.isTutorial && <p className={styles.partialSummary}>Cet essai conserve son parcours historique. Dans ta partie, le jury individuel se fait au Stockage, sans duel.</p>}
     {section === "storage" ? <>
       {!directJury && onOpenDrying ? <div className={styles.actions}><button type="button" data-harvest-drying onClick={() => onOpenDrying(targetFlowerId)}><KqHarvestActionArt gesture="drying" />Voir le séchoir <ArrowRight size={16} aria-hidden="true" /></button></div> : null}
       <KqHarvestStorage initialFlowerId={targetFlowerId} initialJuryId={directJury ? juryRequest : undefined}
@@ -234,7 +235,7 @@ export function KqHarvests({ embedded = false, section, initialFilter = "all", o
       {loaded && (showTodo || showJury) && <div role="group" aria-label="Filtrer les récoltes" className={styles.filters}>
         {filterButton("all", "Tous")}
         {showTodo && filterButton("todo", "À faire")}
-        {showJury && filterButton("jury", api.isTutorial ? "Jury et duels" : "Jury")}
+        {showJury && filterButton("jury", api.isTutorial ? "Jury (essai)" : "Jury")}
       </div>}
       {loaded && rows.length > 0 && errors.length ? <p className={styles.partialSummary} data-harvest-summary-unavailable>Liste partielle : seules les récoltes retrouvées sont comptées.</p> : null}
       {errors.map(error => <p role="alert" key={error} className={styles.error}>{error} <button type="button" onClick={() => void polling.current?.refresh()}>Réessayer</button></p>)}

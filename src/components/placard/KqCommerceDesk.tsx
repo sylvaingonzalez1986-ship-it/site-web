@@ -758,7 +758,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
         <Link prefetch={false} data-commerce-open-lot-storage className={styles.back} href={storageHref} onClick={openStorage}>Stockage de cette récolte <ArrowRight size={16} aria-hidden="true" /></Link>
       </KqLotSummary></div> : null;
   if (activeMode === "overview") return <><KqShopOverview data={data} loading={loading} refreshing={refreshing} error={error || loadError} now={liveNow} headingRef={heading} onRefresh={() => void load()} onPrepareStock={browseDemandLots} onViewSales={listingId => changeMode("dashboard", listingId)} onViewDemands={() => changeMode("demands")} onOpenBusiness={onOpenBusiness} onOpenProspecting={onOpenProspecting} onOpenMerch={onOpenMerch} onOpenTreasury={onOpenTreasury} onOpenCulture={onOpenCulture} />
-    {!api.isTutorial && data?.online?.version === 1 && <KqCommerceOverview data={data} onOpenShop={() => onOpenShop()} />}
+    {!api.isTutorial && data?.online?.version === 1 && <KqCommerceOverview data={data} onOpenShop={() => onOpenShop()} secondary />}
   </>;
   return <section className={styles.page} data-compact-sales={compactSales || undefined} data-screen={screen} data-warehouse-extracts={workshop || undefined} data-commerce-flower={raw?.flowerId ?? stock?.flowerId} data-commerce-lot={raw || stock ? selectedId : undefined} data-commerce-missing-flower={missingRequestedLot ? initialFlowerId : undefined} data-commerce-missing-lot={missingRequestedLot ? initialLotId ?? selectedId : undefined}
     data-sylvain-target={workshop ? "processing" : "commerce"} data-sylvain-seen={!api.isTutorial && !loading && !refreshing && !error && !loadError && (raw || stock) ? workshop ? "processing" : "commerce" : undefined} tabIndex={-1}
@@ -988,7 +988,7 @@ export function KqCommerceDesk({ onOpenShop, onOpenTreasury, onOpenBusiness, onO
             {(channel === "wholesale" || isKqCommerceStockMature(stock, liveNow)) && (!negotiate || !shopNetwork?.maxUnits) ? <DemandStatus data={data} channel={channel} offer={offer} now={liveNow} /> : null}
             {channel === "online" && !data.computerOwned ? <button className={styles.primary} onClick={() => onOpenShop("COMPUTER", raw?.flowerId ?? stock?.flowerId, selectedId || undefined)}>Voir l’ordinateur · 450 €</button>
               : channel === "online" && data.business && !data.business.shop.active ? <Link prefetch={false} href="/arene/placard?view=market&section=management" className={styles.primary} onClick={openBusiness}>{data.business.shop.createdAt ? "Réactiver mon site" : "Créer mon site"}</Link> : null}
-            {channel === "online" ? <p>Ordinateur : 450 €. Création du site : 1 000 €, premier mois inclus. Puis 100 € tous les 30 jours de jeu.</p> : null}
+            {channel === "online" ? <p>{data.online?.version === 1 ? "Ordinateur : 450 €. Boutique de base gratuite, sans abonnement. Frais sur les ventes : 2,5 % en plus de la TVA de jeu." : "Ordinateur : 450 €. Création du site : 1 000 €, premier mois inclus. Puis 100 € tous les 30 jours de jeu."}</p> : null}
           </> : <>
             <div className={offerStyles.quantity}>
               <label htmlFor="kq-sale-quantity">Quantité à vendre (g)</label>

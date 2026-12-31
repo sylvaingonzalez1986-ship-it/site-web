@@ -2897,7 +2897,7 @@ function KqGameSession({
             <article><span>Collection auxiliaire</span><strong>{KQ_COLLECTIONS.support.title}</strong><p><b>{ownedBotteCount}</b> références disponibles · {totalBotteCopies} copies · objectif {KQ_COLLECTIONS.support.totalCards}</p><div><i style={{ width: `${ownedBotteCount / KQ_COLLECTIONS.support.totalCards * 100}%` }} /></div></article>
           </div> : null}
           {viewMode === "arena" ? (
-            <div className={styles.arenaModeHero}><KqChapterHeading title="Jury & duels" level={1} compact><p>Après l’affinage et le trim, fais juger ta Fleur d’Arène. Le stock récolté reste disponible pour la vente.</p></KqChapterHeading></div>
+            <div className={styles.arenaModeHero}><KqChapterHeading title={practiceSession ? "Jury (essai)" : "Jury"} level={1} compact><p>{practiceSession ? "Dans cet essai historique, le jury compare deux fleurs. Dans ta partie, chaque lot reçoit un jury individuel." : "Après l’affinage et le trim, fais juger ta fleur. Le stock récolté reste disponible pour la vente."}</p></KqChapterHeading></div>
           ) : null}
           {viewMode !== "arena" ? seasonBoard : null}
           <details className={styles.packFormat}>
@@ -3744,7 +3744,7 @@ function KqGameSession({
         <p><time dateTime={diceWaiting.opensAt}>{diceWaiting.date}</time> (Paris)</p>
       </div>
       : cycleDecisionAvailable && !cycleSceneOpen ? <button className={styles.primaryButton} type="button" data-zone-next-dice data-culture-open-dice
-        disabled={cycleRefreshPaused} onClick={openDiceScene}>{farmObservation ? "Faire le bilan" : "Voir les dés"}</button>
+        disabled={cycleRefreshPaused} onClick={openDiceScene}>{farmObservation ? "Ouvrir l’étape" : "Voir les dés"}</button>
       : cycleSceneOpen ? <p><strong>{state.phase === "rolled" ? farmObservation ? "Bilan à enregistrer" : "Lancer en cours · bilan à valider" : state.phase === "resolved" ? "Bilan disponible" : farmObservation ? "Étape à vérifier" : "Tour prêt à jouer"}</strong></p>
       : <p><strong>Aucune échéance confirmée</strong></p>)}
     {showCareShortcut && <div className={styles.zonePriorityCare}>
@@ -3798,7 +3798,7 @@ function KqGameSession({
           ? farmObservation ? "Heure de vérification prévue (à confirmer) : " : "L’heure prévue est passée. Le jeu doit encore confirmer l’ouverture des dés. Heure prévue : "
           : farmObservation ? "Prochaine étape : " : "Prochain lancer : "}<time dateTime={firstSownNext.opensAt}>{firstSownNext.date}</time> (heure de Paris).</p>
           : <p>{farmObservation ? "L’étape est prête à être vérifiée." : "Les dés sont disponibles. Tu peux examiner la situation avant de lancer."}</p>}
-        {firstSownNext.kind === "ready" && <button type="button" className={styles.primaryButton} data-culture-open-dice disabled={cycleRefreshPaused} onClick={openDiceScene}>{farmObservation ? "Faire le bilan" : "Voir les dés"}</button>}
+        {firstSownNext.kind === "ready" && <button type="button" className={styles.primaryButton} data-culture-open-dice disabled={cycleRefreshPaused} onClick={openDiceScene}>{farmObservation ? "Ouvrir l’étape" : "Voir les dés"}</button>}
         {firstSownNext.kind === "waiting" && !firstSownNext.checking && !api.isTutorial && !farmObservation && <FirstDecision />}
       </aside>}
 
@@ -3894,7 +3894,7 @@ function KqGameSession({
           </div> : !manualDryingChoice || dryingMethods?.length === 0
             ? <p>Le lot peut être récolté. Vérifie la place au Séchoir avant de lancer.</p> : null)}
           <div className={styles.cycleActions}>
-            {cycleDecisionAvailable && !firstSownNext && <button type="button" className={styles.primaryButton} data-culture-open-dice disabled={cycleRefreshPaused} onClick={openDiceScene}>{farmObservation ? "Faire le bilan" : "Ouvrir les dés"}</button>}
+            {cycleDecisionAvailable && !firstSownNext && <button type="button" className={styles.primaryButton} data-culture-open-dice disabled={cycleRefreshPaused} onClick={openDiceScene}>{farmObservation ? "Ouvrir l’étape" : "Ouvrir les dés"}</button>}
             {cycleHarvestReady && (!manualDryingChoice || dryingMethods !== undefined) && <button type="button" className={styles.primaryButton}
               disabled={cycleRefreshPaused || remoteAction !== null || (!!dryingMethods?.length && !pickedDryingMethod)}
               onClick={() => void applyGameAction("advance", pickedDryingMethod)}>{pickedDryingMethod ? "Confirmer le séchage du lot" : "Lancer la récolte"}</button>}

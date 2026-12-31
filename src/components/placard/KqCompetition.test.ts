@@ -16,6 +16,9 @@ describe("Direct arena rendezvous", () => {
     expect(html).toMatch(/data-arena-station="competition-table"[^>]*>.*?data-kq-gesture="des"/);
     expect(html.indexOf('data-arena-station="competition-table"')).toBeLessThan(html.indexOf('data-arena-week'));
     expect(html).toMatch(/data-arena-station="competition-board"[^>]*data-arena-week[^>]*>.*?data-kq-gesture="trophee".*?350 \/ 500 pts/);
+    expect(html).toContain("5 meilleurs scores retenus");
+    expect(html).toContain("data-arena-buddy-collection");
+    expect(html).toContain("data-arena-collection-missions");
     expect(html).not.toContain('role="meter"');
     expect(html).not.toContain('data-arena-hall');
     expect(html).not.toContain('<canvas');
@@ -46,6 +49,7 @@ describe("Direct arena rendezvous", () => {
       ...home, weekly:{kind:"protected",days:[day]}, closed:{...home.closed,latestDay:{day,rank:null,points:null,protected:true}},
     }}));
     expect(html).toContain('aria-label="Résultat du 25 décembre · À découvrir"');
+    expect(html).toContain("<span>Résultat du 25 déc.</span>");
     expect(html).toContain("Résultat masqué");
     expect(html).not.toContain("350 / 500 pts");
     expect(html).not.toContain("#3 sur 8");

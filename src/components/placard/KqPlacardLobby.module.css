@@ -54,6 +54,7 @@
   box-shadow: 0 3px 10px #0e28208f;
 }
 .worldObjective span { color: #f6da86; font-size: .75rem; font-weight: 750; }
+.worldObjective .objectiveDetail { display: block; margin-top: 3px; font-size: .75rem; line-height: 1.25; color: #fff4d8; overflow-wrap: anywhere; }
 .worldObjective h2 { margin: 0; font: 800 1.15rem/1.12 var(--font-display), sans-serif; overflow-wrap: anywhere; }
 .worldObjective :is(button, a) {
   display: inline-flex; align-items: center; justify-content: center;

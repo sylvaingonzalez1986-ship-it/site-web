@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getKqBuddieCultivationProfile } from "@/lib/kanab-quest-buddie-cultivation";
 import { createKqCultureCycle } from "@/lib/kanab-quest-culture-cycle";
 import type { KqRootNitrogen } from "@/lib/kq-root-nitrogen";
+import { createKqWarehouseStarter, getKqWarehouseRunSnapshot } from "@/lib/kanab-quest-warehouse";
 import { startKqGame } from "@/lib/kanab-quest-game";
 import { KqCultureOverview } from "./KqCultureOverview";
 
@@ -14,13 +15,21 @@ const runId = "lot-1";
 const zoneId = "zone-1";
 const buddieCode = "HH2026-005";
 const startedAt = "2026-03-01T10:00:00Z";
-function renderOverview(clock?: number, available = false, nitrogen?: "covered" | "deficient") {
+function renderOverview(clock?: number, available = false, nitrogen?: "covered" | "deficient", observedStatus?: "resolved" | "expired") {
   const state = startKqGame(1, { varietyCode: buddieCode });
   state.cultureCycle = createKqCultureCycle({
     profile: getKqBuddieCultivationProfile(buddieCode, 2),
     businessStartedAt: startedAt, plantedAt: Date.parse(startedAt),
   });
   if (available) state.cultureCycle.events[0].status = "available";
+  if (observedStatus) {
+    state.rulesVersion = 3;
+    const snapshot = getKqWarehouseRunSnapshot(createKqWarehouseStarter(), 1, "starter");
+    if (snapshot.version !== 2) throw new Error("Le témoin doit être associé à une zone.");
+    state.warehouse = { ...snapshot, zoneId };
+    state.phase = "resolved";
+    state.cultureCycle.events[0].status = observedStatus;
+  }
   if (nitrogen) {
     const taken = nitrogen === "covered" ? 6 : 3;
     const reading: KqRootNitrogen = { at: startedAt, status: nitrogen, taken,
@@ -35,6 +44,13 @@ function renderOverview(clock?: number, available = false, nitrogen?: "covered" 
 }
 
 describe("aperçu d’un lot", () => {
+  it.each([["resolved", "Bilan enregistré"], ["expired", "Étape manquée"]] as const)("affiche le reçu %s en lecture et non comme action urgente", (status, title) => {
+    readCare.mockReturnValue({ state: { needs: [], missions: [], programs: [], serverNow: startedAt } });
+    const html = renderOverview(Date.parse(startedAt), false, undefined, status);
+    expect(html).toContain(title);
+    expect(html).toContain('data-rendezvous="quiet"');
+    expect(html).toContain("Consulter le bilan");
+  });
   it("affiche les deux besoins, la progression et les raccourcis sans accordéon", () => {
     readCare.mockReturnValue({ state: {
       needs: [{ zoneId, runId, status: "care", nutritionStatus: "due" }],

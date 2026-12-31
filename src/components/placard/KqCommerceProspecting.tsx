@@ -85,7 +85,7 @@ export function KqCommerceProspecting({ headingRef, onOpenContact, initialTourId
   const grouped = contacts.length > 1;
   const action = grouped ? styles.openRow : `${retro.sectionSign} ${styles.openLot}`;
   const checkLots = grouped
-    ? <span className={`${retro.sectionSign} ${styles.shortcut}`}><ArrowRight size={20} aria-hidden="true" /></span>
+    ? <span className={`${retro.sectionSign} ${styles.shortcut}`}><span>Mes lots</span><ArrowRight size={17} aria-hidden="true" /></span>
     : <><KqGestureArt kind="recolte" size={34} />Vérifier mes lots<ArrowRight size={16} aria-hidden="true" /></>;
   const statusFirst = !snapshot || controller.error || controller.recovery || controller.recoveryError || controller.authProblem || controller.notice;
   const status = <div className={`${staff.desk} ${staff.overviewStatus}`}>

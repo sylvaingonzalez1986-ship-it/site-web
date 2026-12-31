@@ -19,6 +19,7 @@ import { useKqTutorialApi } from "./KqTutorialApiContext";
 import { KqHelpNote, KqHelpSteps } from "./KqHelpDashboard";
 import { KqAudienceProgress, KqNetworkProgress } from "./KqCommercialProgress";
 import { KqLivingShop } from "./KqLivingShop";
+import { getDemandTiming } from "./kq-commerce-demand-timing";
 import styles from "./KqShopOverview.module.css";
 
 type Props = {
@@ -69,9 +70,8 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
   const stocks = data?.stocks.filter(stock => stock.remainingUnits > 0) ?? [];
   const listings = dashboard?.listings ?? [];
   const demand = data?.customerDemand;
-  const demandNow = now ?? (demand ? Date.parse(demand.serverNow) : 0);
-  const demandActive = Boolean(demand && demandNow < Date.parse(demand.endsAt));
-  const hoursRemaining = demand ? Math.max(0, Math.ceil((Date.parse(demand.endsAt) - demandNow) / 3600000)) : 0;
+  const demandTiming = demand ? getDemandTiming(demand, now) : null;
+  const demandActive = demandTiming?.state === "active";
   const recentSales = activity?.receipts.slice(0, 3) ?? [];
   const hasLots = rawLots.length + stocks.length > 0;
   const needsStock = dashboard?.bottleneck.code === "stock" || dashboard?.bottleneck.code === "restock";
@@ -129,19 +129,26 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
         <div className={styles.heroArt}><KqCounterArt computer={!!data.computerOwned} active={online?.site.active}/></div>
       </section>
 
+      <section className={styles.commercialNetwork} aria-label="Mon réseau commercial">
+        <KqNetworkProgress kind="shops" total={data.shopPartners} label="Boutiques partenaires" />
+        <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />
+        {online && dashboard ? <KqAudienceProgress visits={dashboard.visitorsPerDay} orders={dashboard.ordersPerDay} /> : null}
+      </section>
+
       <div className={styles.metrics} aria-label="Les chiffres de ma boutique">
         <Destination href="/arene/placard?view=staff&section=accounting" onNavigate={onOpenTreasury} className={styles.metric}><span className={styles.metricLabel}><KqGestureArt kind="finances" size={34} />Trésorerie</span><strong>{formatKqCash(data.cashCents)}</strong><small>Voir les comptes<ChevronRight size={14} aria-hidden="true" /></small></Destination>
         <button type="button" className={styles.metric} onClick={onPrepareStock}><span className={styles.metricLabel}><KqGestureArt kind="recolte" size={34} />{api.isTutorial ? "Lots à vendre" : "Mes lots"}</span><strong>{number(rawLots.length + stocks.length)}</strong><small>Voir le stock<ChevronRight size={14} aria-hidden="true" /></small></button>
         {merchOnly ? <button type="button" className={styles.metric} data-open-merch onClick={onOpenMerch ?? onOpenBusiness ?? (() => onViewSales())}><span className={styles.metricLabel}><KqGestureArt kind="textile" size={34} />Produits dérivés</span><strong>{activity?.merch.activeUnits == null ? "—" : number(activity.merch.activeUnits)}</strong><small>{activity?.merch.activeUnits == null ? "Stock indisponible" : !online?.site.active ? "Ventes en ligne à l’arrêt" : "En rayon"}<ChevronRight size={14} aria-hidden="true" /></small></button> : <button type="button" className={styles.metric} onClick={() => onViewSales()}><span className={styles.metricLabel}><KqGestureArt kind="vendre" size={34} />Paquets en rayon</span><strong>{activity?.flowers.activePackets == null ? "—" : number(activity.flowers.activePackets)}</strong><small>{!online ? "Suivi indisponible" : !online.site.active ? "Ventes en ligne à l’arrêt" : `${listings.length} annonce${listings.length > 1 ? "s" : ""} active${listings.length > 1 ? "s" : ""}`}<ChevronRight size={14} aria-hidden="true" /></small></button>}
       </div>
 
-      {online ? <KqLivingShop data={data} onSelect={onViewSales} onMerch={onOpenMerch ?? onOpenBusiness ?? (()=>onViewSales())} onSales={()=>onViewSales()}/> : null}
+      <div className={styles.shortcuts}  role="group" aria-label="Raccourcis du comptoir">
+      {onOpenProspecting ? <button type="button" className={styles.demandShortcut} onClick={onOpenProspecting} data-commerce-prospect-shortcut><KqGestureArt kind="prospection" size={40} /><span><strong>Prospection</strong><small>Choisir mes boutiques</small></span><ArrowRight size={18} aria-hidden="true"/></button> : null}
+      <button type="button" className={styles.demandShortcut} onClick={onViewDemands}>
+        <TrendingUp size={22} aria-hidden="true" /><span><strong>Demandes clients</strong><small>{!demand || !demandTiming || demandTiming.state === "unknown" ? "Suivi indisponible · réessayer" : demandTiming.state === "expired" ? "Période terminée · actualiser" : `${activeDemands.length} prime${activeDemands.length > 1 ? "s" : ""} · ${demandTiming.label}${demand.upcoming.length ? " · prochaine sélection disponible" : ""}`}</small></span><ArrowRight size={18} aria-hidden="true" />
+      </button>
+      </div>
 
-      <section className={styles.commercialNetwork} aria-label="Mon réseau commercial">
-        <KqNetworkProgress kind="shops" total={data.shopPartners} label="Boutiques partenaires" />
-        <KqNetworkProgress kind="clients" total={data.clients} label="Clients fidèles" />
-        {online && dashboard ? <KqAudienceProgress visits={dashboard.visitorsPerDay} orders={dashboard.ordersPerDay} /> : null}
-      </section>
+      {online ? <KqLivingShop data={data} onSelect={onViewSales} onMerch={onOpenMerch ?? onOpenBusiness ?? (()=>onViewSales())} onSales={()=>onViewSales()}/> : null}
 
       {online && (workOrders.length > 0 || online.site.paidUntil || marketing) ? <section className={styles.register} aria-labelledby={`${id}-work`} data-commerce-work-overview>
         <div className={styles.sectionHeading}><h2 id={`${id}-work`}>Travaux et échéances</h2></div>
@@ -149,13 +156,6 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
         {online.site.paidUntil ? <li><span><strong>Hébergement du site</strong><small>{deadlineLabel(online.site.paidUntil)}</small></span><Destination href="/arene/placard?view=market&section=management&business=site" className={styles.textButton}>Gérer <ArrowRight size={14} aria-hidden="true"/></Destination></li> : null}
         {marketing ? <li><span><strong>Campagne en cours</strong><small>{deadlineLabel(marketing.endsAt)}</small></span><Destination href="/arene/placard?view=market&section=management&business=marketing" className={styles.textButton}>Suivre <ArrowRight size={14} aria-hidden="true"/></Destination></li> : null}</ul>
       </section> : null}
-
-      <div className={styles.shortcuts} data-kq-palette="choices" role="group" aria-label="Raccourcis du comptoir">
-      {onOpenProspecting ? <button type="button" className={styles.demandShortcut} onClick={onOpenProspecting} data-commerce-prospect-shortcut><KqGestureArt kind="prospection" size={40} /><span><strong>Prospection</strong><small>Tournées et contacts</small></span><ArrowRight size={18} aria-hidden="true"/></button> : null}
-      <button type="button" className={styles.demandShortcut} onClick={onViewDemands}>
-        <TrendingUp size={22} aria-hidden="true" /><span><strong>Demandes clients</strong><small>{!demand ? "Suivi indisponible · réessayer" : activeDemands.length ? `${activeDemands.length} demande${activeDemands.length > 1 ? "s" : ""} avec une prime · ${hoursRemaining} h restantes environ` : "Voir les prochains besoins"}</small></span><ArrowRight size={18} aria-hidden="true" />
-      </button>
-      </div>
 
       {activity && (activity.merch.inventory === null || (activity.merch.inventory?.length ?? 0) > 0) ? <Destination href="/arene/placard?view=market&section=management&business=merch" onNavigate={onOpenMerch ?? onOpenBusiness} className={styles.merchShortcut}><ShoppingBag size={22} aria-hidden="true" /><span><strong>Mes produits dérivés</strong><small>{activity.merch.activeUnits === null ? "Stock indisponible · vérifier mon atelier" : `${number(activity.merch.activeUnits)} articles en rayon`}{activity.merch.paused?.length ? ` · ${activity.merch.paused.length} référence${activity.merch.paused.length > 1 ? "s" : ""} hors vitrine` : ""}{activity.merch.soldOut?.length ? ` · ${activity.merch.soldOut.length} épuisée${activity.merch.soldOut.length > 1 ? "s" : ""}` : ""}</small></span><ArrowRight size={18} aria-hidden="true" /></Destination> : null}
 

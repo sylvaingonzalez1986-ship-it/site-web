@@ -42,11 +42,11 @@ function getNextAction(state: KqGameState, serverNowMs?: number) {
   const { cultureCycle: cycle, phase, stageIndex } = state;
   const observe = usesKqFarmObservation(state);
   const scene = getKqCultureScene(state, serverNowMs ?? Number.NaN, false);
-  if (state.cultureDead) return { title: "Culture arrêtée", button: "Voir le bilan", icon: CircleAlert, kind: "blocked" };
-  if (phase === "complete") return { title: "Culture terminée", button: "Voir le bilan", icon: Check, kind: "quiet" };
-  if (phase === "rolled") return { title: observe ? "Bilan à enregistrer" : "Lancer à valider", button: observe ? "Ouvrir le suivi" : "Voir le lancer", icon: observe ? Check : Dices, kind: "ready" };
-  if (scene.harvestReady) return { title: "Récolte à effectuer", button: "Ouvrir la récolte", icon: Leaf, kind: "ready" };
-  if (phase === "resolved") return { title: "Résultat à consulter", button: "Voir le résultat", icon: Check, kind: "ready" };
+  if (state.cultureDead) return { title: "Culture arrêtée", button: "Consulter le bilan", icon: CircleAlert, kind: "blocked" };
+  if (phase === "complete") return { title: "Culture terminée", button: "Consulter le bilan", icon: Check, kind: "quiet" };
+  if (phase === "rolled") return { title: observe ? "Bilan à enregistrer" : "Lancer à valider", button: observe ? "Ouvrir pour enregistrer" : "Ouvrir le lancer", icon: observe ? Check : Dices, kind: "ready" };
+  if (scene.harvestReady) return { title: "Récolte à préparer", button: "Ouvrir la récolte", icon: Leaf, kind: "ready" };
+  if (phase === "resolved") return observe ? { title: cycle?.events[stageIndex]?.status === "expired" ? "Étape manquée" : cycle?.events[stageIndex]?.status === "resolved" ? "Bilan enregistré" : "Étape terminée", button: "Consulter le bilan", icon: Check, kind: "quiet" } : { title: "Résultat disponible", button: "Consulter le résultat", icon: Check, kind: "ready" };
   if (stageIndex >= 5 && phase === "prepare" && cycle?.dryingReadyAt && !Number.isFinite(serverNowMs))
     return { title: "Séchage à vérifier", button: "Vérifier le séchage", icon: Hourglass, kind: "quiet" };
   if (scene.drying && serverNowMs !== undefined) return {
@@ -54,7 +54,7 @@ function getNextAction(state: KqGameState, serverNowMs?: number) {
     detail: `Fin prévue dans ${formatKqCultureRealDelay(scene.dryingReadyTime - serverNowMs)} (temps réel)`,
   };
   if (scene.decisionAvailable || (!cycle && phase === "prepare") || (stageIndex >= 5 && phase === "prepare"))
-    return { title: observe ? "Étape à vérifier" : "Dé disponible", button: observe ? "Ouvrir le suivi" : "Accéder au lancer", icon: observe ? CalendarClock : Dices, kind: "ready",
+    return { title: observe ? "Étape à vérifier" : "Dé disponible", button: observe ? "Ouvrir l’étape" : "Accéder au lancer", icon: observe ? CalendarClock : Dices, kind: "ready",
       detail: scene.decisionAvailable && cycle ? getKqCultureEventLabel(cycle.events[stageIndex].kind) : undefined };
   if (!cycle || stageIndex >= 5) return { title: "Étape à poursuivre", icon: ArrowRight, kind: "quiet" };
   const next = getKqNextConfirmedCultureEvent(cycle);

@@ -408,9 +408,11 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
 
   // A confirmed wait is useful when it has a clear next time; do not surface incomplete data.
   const showResume = !!(objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || (culture?.kind === "waiting" && resume.kind === "culture-waiting") || resume.kind === "drying" || resume.kind === "curing"));
+  const compactCulture = tourActions.find(action => action.kind === "culture");
+  const compactCultureCopy = compactCulture ? dailyCultureCopy(compactCulture.culture, lang) : undefined;
   const tourCompact = !showResume && dailyAutoHost && tourActions.length > 0 && !dailyLoading && onOpenTour && createPortal(
     <section className={styles.worldObjective} aria-label={en?"Daily round":"Tour du jour"} data-kq-daily-shortcut>
-      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? (action.count === 1 ? dailyCultureCopy(action.culture, lang).title : en ? `${action.count} crops to check` : `${action.count} cultures à traiter`) : action.kind === "lot" ? en?"Harvests":"Récoltes" : (action.result?.rank!=null||action.result?.protected===true) ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
+      <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? (action.count === 1 ? dailyCultureCopy(action.culture, lang).title : en ? `${action.count} crops to check` : `${action.count} cultures à traiter`) : action.kind === "lot" ? en?"Harvests":"Récoltes" : (action.result?.rank!=null||action.result?.protected===true) ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span>{compactCultureCopy && <small className={styles.objectiveDetail} data-daily-culture-detail>{compactCulture && compactCulture.count > 1 ? (en ? "First: " : "En premier : ") : ""}{[compactCultureCopy.zone, compactCultureCopy.deadline].filter(Boolean).join(" · ")}</small>}</div>
       <button type="button" onClick={onOpenTour}>{en?"My daily round":"Mon tour du jour"} <ArrowRight size={15} aria-hidden="true" /></button>
     </section>, dailyAutoHost);
   const compact = showResume && objectiveHost && nextAction && createPortal(
@@ -418,6 +420,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
       <div aria-live="polite">
         <span>{nextAction.eyebrow}</span>
         <h2>{nextAction.title}</h2>
+        {resumeDaily && resumeCopy && <small className={styles.objectiveDetail} data-daily-culture-detail>{nextAction.description}</small>}
         {(resume.kind === "storage" || resume.kind === "drying" || resume.kind === "curing") && <small>{nextAction.description}</small>}
         {resume.kind === "culture-waiting" && culture?.kind === "waiting" && <small>{new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(Date.parse(culture.until))} · Paris</small>}
       </div>

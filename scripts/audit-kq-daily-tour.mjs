@@ -101,7 +101,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
           await page.evaluate(()=>{window.__dailyPhase="enregistrer";window.__control.notify("arena:progress-updated");});
           await page.waitForFunction(()=>document.querySelector('[data-daily-action="culture"]')?.textContent.includes("Bilan à enregistrer"));
           assert.match(await page.$eval('[data-daily-action="culture"]',e=>e.textContent),/Avant.*Paris/);
-          assert.match(await page.$eval('[data-daily-action="culture"] button',e=>e.textContent),/Ouvrir le bilan/);
+          assert.match(await page.$eval('[data-daily-action="culture"] button',e=>e.textContent),/Ouvrir pour enregistrer/);
           await page.waitForFunction(()=>document.querySelector('[data-placard-next-action][data-priority="culture"]')?.textContent.includes('Bilan à enregistrer'));
           await page.waitForSelector('[data-daily-action="culture"] > [data-kq-gesture="enregistrer"]');
           await take("bilan-a-enregistrer");

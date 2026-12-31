@@ -80,7 +80,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   const play=confirmed?.play??"unknown";
   const first=play==="new";
   const loading=daily.kind==="loading"||boardStatus==="loading";
-  const date=(value:string)=>new Intl.DateTimeFormat(en?"en-GB":"fr-FR",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
+  const date=(value:string,short=false)=>new Intl.DateTimeFormat(en?"en-GB":"fr-FR",{day:"numeric",month:short?"short":"long",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
   const number=(value:number)=>value.toLocaleString(en?"en-GB":"fr-FR");
   const stateText=weekly.kind==="ranked"?phrase(`#${weekly.rank} sur ${weekly.count}`,`#${weekly.rank} of ${weekly.count}`):weekly.kind==="protected"?phrase("Résultat masqué","Result hidden"):weekly.kind==="unranked"?phrase("Pas encore classé","Not ranked yet"):loading?phrase("Lecture du classement…","Reading standings…"):phrase("Classement indisponible","Standings unavailable");
   const latest = confirmed?.closed.latestDay;
@@ -126,6 +126,7 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
           <span className={styles.uniqueRank}>
             <span>{phrase("Classement sur 7 jours","7-day standings")}</span>
             <strong>{stateText}</strong>
+            <span className={styles.rankRule}>{phrase("5 meilleurs scores retenus","Best 5 scores count")}</span>
             {weekly.kind === "protected" && <span>{phrase("Duel du ","Duel of ")}{date(weekly.days[0])}</span>}
             {weekly.kind === "unranked" && <span>{weekly.count} {weekly.count === 1 ? phrase("joueur classé", "ranked player") : phrase("joueurs classés", "ranked players")}</span>}
             {weekly.kind === "ranked" && <span>{number(weekly.points)} / 500 pts</span>}
@@ -139,9 +140,13 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
         aria-label={`${phrase("Résultat du ", "Result of ")}${date(latest.day)} · ${previousLabel}`}
         onClick={()=>leaveFor(arenaResultHref(latest.day))}>
         <MenuIllustration kind="duel" />
-        <span>{date(latest.day)}</span><strong>{previousLabel}</strong>
+        <span>{phrase("Résultat du ", "Result of ")}{date(latest.day,true)}</span><strong>{previousLabel}</strong>
       </button>}
       {first&&<button ref={guideButton} type="button" className={styles.firstGuide} onClick={()=>setShowLoicV9(true)}><MenuIllustration kind="guide"/>{phrase("Apprendre avec Loïc","Learn with Loïc")}</button>}
+      <nav className={styles.crossLinks} aria-label={phrase("Progression commune au Quartier et à l’Arène","Shared Quarter and Arena progress")}>
+        <button type="button" data-arena-buddy-collection onClick={()=>leaveFor("/arene/placard?view=shop&tab=collection&section=buddies&from=competition")}><KqGestureArt kind="cartes" className={styles.matchStamp} />{phrase("Mes Buddies","My Buddies")} <span aria-hidden="true">›</span></button>
+        <button type="button" data-arena-collection-missions onClick={()=>leaveFor("/arene/placard?view=missions&missionTrack=collection")}><KqGestureArt kind="trophee" className={styles.matchStamp} />{phrase("Défis de collection","Collection challenges")} <span aria-hidden="true">›</span></button>
+      </nav>
       <details className={styles.otherModes}><summary data-arena-other-modes>{phrase("Jouer autrement","Other ways to play")}</summary><div className={styles.matchSecondary} data-kq-palette="families">
         <div><button type="button" data-arena-training onClick={()=>leaveFor(championship+"?vue=entrainement")}><MenuIllustration kind="training"/>{phrase("Contre l’ordinateur","Against the computer")}</button></div>
         <div><button type="button" onClick={()=>leaveFor(championship+"?vue=duel-local")}><MenuIllustration kind="duel"/>{t("Duel à deux")}</button></div>

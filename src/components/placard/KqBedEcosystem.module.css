@@ -671,5 +671,15 @@
 .dialog .carePane>header button{min-width:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .carePane>header h2{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
 .chrome[data-bed-menu] .cutawayDashboard [data-bed-gauge-line]{grid-template-columns:repeat(4,minmax(0,1fr));overflow-x:visible}
-.chrome[data-bed-menu] .cutawayDashboard [data-bed-gauge-line] button{min-height:44px;min-width:44px;white-space:normal;overflow-wrap:anywhere}
-@media (max-width: 360px){.chrome[data-bed-menu] .cutawayDashboard [data-bed-gauge-line]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dialog .cutawayDashboard [data-bed-gauge-line] button{min-height:44px;min-width:44px;white-space:normal;overflow-wrap:normal;word-break:normal}
+.dialog .cutawayDashboard [data-bed-gauge-line] button>span:not(:global(.sr-only)){
+ font-size:clamp(12px,3.8vw,15px);line-height:1.15;white-space:nowrap;overflow-wrap:normal;word-break:normal;
+}
+/* The menu's landscape side rail is only 204–240px; keep each label and
+   dial intact. This rule must follow the base four-column strip. */
+@media (max-width:360px),(orientation:landscape) and (max-height:500px){
+ .chrome[data-bed-menu] .cutawayDashboard [data-bed-gauge-line]{grid-template-columns:repeat(2,minmax(0,1fr));gap:.15rem .3rem}
+}
+@media (max-width:360px){
+ .dialog .chrome:not([data-bed-menu]) .cutawayDashboard [data-bed-gauge-line] button>span:not(:global(.sr-only)){font-size:12px}
+}

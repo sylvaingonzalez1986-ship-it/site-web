@@ -29,7 +29,7 @@
 .metric > small { display: flex; justify-content: space-between; align-items: center; gap: 3px; margin-top: auto; color: #536154; font-size: .65rem; line-height: 1.5; }
 .metric > small svg { flex-shrink: 0; }
 .demandShortcut, .merchShortcut { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 70px; padding: 14px 18px; color: #172923; text-align: left; text-decoration: none; }
-.demandShortcut { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); }
+.demandShortcut { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); }
 .merchShortcut { margin-top: 16px; }
 .demandShortcut > span, .merchShortcut > span { display: grid; gap: 5px; min-width: 0; }
 .demandShortcut strong, .merchShortcut strong { font-size: .8rem; }
@@ -128,10 +128,12 @@
 .commercialNetwork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
 .commercialNetwork > [data-commercial-audience]{grid-column:1/-1}
 @media(min-width:700px){.commercialNetwork{grid-template-columns:repeat(3,minmax(0,1fr))}.commercialNetwork > [data-commercial-audience]{grid-column:auto}}
-@media(max-width:350px){.commercialNetwork{grid-template-columns:1fr}}
-@media(max-width:550px){.commercialNetwork{grid-template-columns:1fr}}
+@media(max-width:550px){.commercialNetwork > [data-commercial-network]{padding:7px;}}
 
 @media (max-width: 580px) {
   .metricLabel { flex-direction: column; align-items: flex-start; }
   .metric > strong { margin-block: 4px; }
 }
+
+.commercialNetwork { margin-top:10px; }
+.shortcuts { margin-bottom:12px; }

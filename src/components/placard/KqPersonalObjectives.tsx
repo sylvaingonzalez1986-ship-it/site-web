@@ -149,7 +149,7 @@ export function KqPersonalObjectives({owner, onMission, onArena, onMissionReadin
         <span className={styles.status} data-state={arena}>{arena==="complete"?"Partie déposée":arena==="open"?"Journée en cours":"État non confirmé"}</span>
         <h3>{arena==="complete"?"Retrouver les duels du jour":arena==="open"?"La partie du jour":"Découvrir l’Arène"}</h3>
         <p>{arena==="complete"?"Partie classée enregistrée.":arena==="open"?"Partie classée ou entraînement libre.":"Vérifie ta partie dans l’Arène."}</p>
-        {nextArena&&<KqProgressMeter label={nextArena.title} value={nextArena.current!} max={nextArena.target} tone="teal"/>}
+        {nextArena&&<div data-arena-next-objective><small>Prochaine distinction Arène</small><KqProgressMeter label={nextArena.title} value={nextArena.current!} max={nextArena.target} tone="teal"/></div>}
         <button type="button" className={styles.action} onClick={()=>onArena(arena==="complete")}>{arena==="complete"?"Voir mes duels":"Ouvrir l’Arène"}<ArrowRight size={18}/></button>
         <details className={styles.more}><summary>Parcours duelliste</summary>
           <p>Distinctions de progression, sans nouveau gain.</p>

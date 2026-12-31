@@ -38,7 +38,7 @@
   white-space: normal;
 }
 .register .choose { padding-top: 8px; }
-.register > .multiple > li { position: relative; padding-inline-end: 50px; }
+.register > .multiple > li { position: relative; padding-inline-end: 75px; }
 .register .multiple [data-contact-result] { grid-template-columns: 56px minmax(0, 1fr); }
 /* The whole shop row opens its own lots. Leave the arrow clear of the terms. */
 .openRow {
@@ -55,7 +55,7 @@
 }
 .openRow:disabled { opacity: .6; cursor: not-allowed; }
 .openRow:focus-visible { outline: 3px solid #00685e; outline-offset: 1px; }
-.register .shortcut { width: 44px; padding: 0; }
+.register .shortcut { width: 68px; padding: 4px; display:grid; justify-items:center; gap:2px; font-size:.7rem; line-height:1.15; text-align:center; }
 @media (hover: hover) {
   .openRow:hover:not(:disabled) .shortcut {
     --game-control-art: var(--game-control-apricot, url("/placard/ui/estran-control-apricot.svg"));

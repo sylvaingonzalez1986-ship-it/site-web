@@ -62,6 +62,7 @@ export function KqCultureCarousel({ panels, activeId, onChange, disabled = false
     <div data-culture-navigation>
       <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Panneaux de la culture" style={{ "--culture-panel-count": panels.length } as CSSProperties}>
         {panels.map((panel, index) => <button key={panel.id} type="button" role="tab" id={`${id}-tab-${panel.id}`} aria-controls={`${id}-panel-${panel.id}`}
+          aria-labelledby={`${id}-label-${panel.id}`} aria-describedby={panel.detail ? `${id}-detail-${panel.id}` : undefined}
           aria-selected={index === currentIndex} tabIndex={index === currentIndex ? 0 : -1} disabled={disabled}
           data-culture-tab={panel.id} data-sylvain-target={panel.id === "care" && panel.id !== current.id ? "care" : undefined}
           onClick={() => select(index)} onKeyDown={event => {
@@ -70,18 +71,19 @@ export function KqCultureCarousel({ panels, activeId, onChange, disabled = false
             event.preventDefault();
             select(next, true);
           }}>
-          <KqPrintedArt kind={farmObservation && panel.id === "play" ? "help-culture" : panelArt[panel.id]} className={styles.tabArt} sizes="(max-width: 520px) 36px, 56px" />
+          <KqPrintedArt kind={farmObservation && panel.id === "play" ? "help-culture" : panelArt[panel.id]} className={styles.tabArt} sizes="(max-width: 832px) 32px, 56px" />
           <span className={styles.tabText}>
-            <span className={styles.tabHeading}><strong>{panel.label}</strong><KqActionBadge count={disabled ? null : panel.actionCount} /></span>
-            {panel.detail ? <small>{panel.detail}</small> : null}
+            <span className={styles.tabHeading} id={`${id}-label-${panel.id}`}><strong>{panel.label}</strong><KqActionBadge count={disabled ? null : panel.actionCount} /></span>
+            {panel.detail ? <small id={`${id}-detail-${panel.id}`} className={styles.tabDetail}>{panel.detail}</small> : null}
           </span>
         </button>)}
       </div>
       {!farmObservation && <div className={styles.navigation}>
         <button type="button" aria-label="Panneau précédent" data-culture-carousel-prev disabled={disabled} onClick={() => select(currentIndex - 1)}><ChevronLeft aria-hidden="true" /><span>Précédent</span></button>
-        <span aria-live="polite" aria-atomic="true"><b>{current.label}</b><small>{currentIndex + 1} / {panels.length}</small></span>
+        <span aria-live="polite" aria-atomic="true"><b>{current.label}</b><small>{currentIndex + 1} / {panels.length}</small>{current.detail && <small className={styles.currentDetail} data-culture-current-detail>{current.detail}</small>}</span>
         <button type="button" aria-label="Panneau suivant" data-culture-carousel-next disabled={disabled} onClick={() => select(currentIndex + 1)}><span>Suivant</span><ChevronRight aria-hidden="true" /></button>
       </div>}
+      {farmObservation && current.detail && <p className={styles.observationDetail} data-culture-current-detail aria-live="polite">{current.detail}</p>}
     </div>
     {panels.map((panel, index) => <div key={panel.id} id={`${id}-panel-${panel.id}`} role="tabpanel" aria-labelledby={`${id}-tab-${panel.id}`}
       className={styles.panel} data-culture-panel={panel.id} hidden={index !== currentIndex} inert={index !== currentIndex} tabIndex={0}>
