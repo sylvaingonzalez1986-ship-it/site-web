@@ -3,6 +3,7 @@ import Link from "@/components/navigation/NavigationLink";
 import Image from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BreadcrumbJsonLd, ProductJsonLd } from "@/components/JsonLd";
+import { ShopProductLink } from "@/components/boutique/ShopProductLink";
 import { ProductAromas } from "@/components/boutique/ProductAromas";
 import { ProductDetailActions, ProductDetailAnalysis } from "@/components/boutique/ProductDetailActions";
 import { productProfilePreview } from "@/components/boutique/ProductDetailProfile";
@@ -335,13 +336,13 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
         {totalInCategory > 1 && (
           <nav data-ui-commerce="gold" data-ui-shape="panel" className={styles.pager} aria-label="Autres produits de la même catégorie">
             {prevHref ? (
-              <Link data-ui-commerce="secondary" data-ui-shape="control"
-                href={shopProductHref(prevHref, origin)}
+              <ShopProductLink data-ui-commerce="secondary" data-ui-shape="control"
+                href={prevHref} origin={origin ?? undefined}
                 className="btn-cartoon btn-secondary inline-flex h-10 items-center gap-2 px-4 text-xs"
                 title={prevProduct!.name}
               >
                 ‹ Précédent
-              </Link>
+              </ShopProductLink>
             ) : (
               <span />
             )}
@@ -349,13 +350,13 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
               {currentIndex + 1} / {totalInCategory} — même catégorie
             </span>
             {nextHref ? (
-              <Link data-ui-commerce="secondary" data-ui-shape="control"
-                href={shopProductHref(nextHref, origin)}
+              <ShopProductLink data-ui-commerce="secondary" data-ui-shape="control"
+                href={nextHref} origin={origin ?? undefined}
                 className="btn-cartoon btn-secondary inline-flex h-10 items-center gap-2 px-4 text-xs"
                 title={nextProduct!.name}
               >
                 Suivant ›
-              </Link>
+              </ShopProductLink>
             ) : (
               <span />
             )}

@@ -22,6 +22,7 @@ import {
   getCityReviewDate,
 } from "@/lib/local-seo-data";
 import { dedupeProducts } from "@/lib/product-dedup";
+import { isProductInStock } from "@/lib/product-stock";
 import { getSiteUrl } from "@/lib/site-url";
 
 type LocalCityPageProps = {
@@ -47,8 +48,12 @@ export function getLocalCityMetadata(slug: string): Metadata {
   const baseUrl = getSiteUrl();
   const canonicalUrl = `${baseUrl}/${cityData.slug}`;
   const focus = getCityFocus(slug);
-  const title = focus?.title ?? `${cityData.keywords.split(",")[0].trim()} : livraison, origine et analyses`;
-  const description = focus?.description ?? cityData.description;
+  const title = slug === "cbd-redon"
+    ? "CBD à Redon : boutique en ligne et livraison"
+    : focus?.title ?? `${cityData.keywords.split(",")[0].trim()} : livraison, origine et analyses`;
+  const description = slug === "cbd-redon"
+    ? "Commandez en ligne votre CBD livré à Redon depuis la Bretagne : produits en stock, producteurs identifiés et analyses disponibles selon les références."
+    : focus?.description ?? cityData.description;
 
   return {
     title,
@@ -129,7 +134,7 @@ export async function LocalCityLandingPage({ slug }: LocalCityPageProps) {
         dateModified={reviewedAt}
       />
       <FaqJsonLd questions={faqItems} />
-      <ProductLinksJsonLd products={featuredProducts} />
+      <ProductLinksJsonLd products={featuredProducts.filter(isProductInStock)} />
       <div className="retro-container">
         <div className="cartoon-border bg-cream p-8">
           <nav className="mb-4 text-sm text-charcoal" aria-label="Fil d'Ariane">

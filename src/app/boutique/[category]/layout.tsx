@@ -9,9 +9,9 @@ const categoryMeta: Record<
   { title: string; description: string; label: string }
 > = {
   "fleurs-cbd": {
-    title: "Fleurs de CBD de producteurs français | Les Chanvriers Bretons",
+    title: "Fleurs CBD en ligne : producteurs français, prix et formats",
     description:
-      "Retrouvez les fleurs de notre ferme et celles de nos partenaires. Comparez le producteur, sa région, les formats en stock et les analyses publiées.",
+      "Achetez en ligne les fleurs CBD de notre ferme et de producteurs français : prix au gramme, formats en stock, origine et analyses publiées.",
     label: "Fleurs CBD",
   },
   "resines-cbd": {

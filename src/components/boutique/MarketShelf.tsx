@@ -1,12 +1,11 @@
 "use client";
 import Image from "next/image";
-import Link from "@/components/navigation/NavigationLink";
+import { ShopProductLink } from "./ShopProductLink";
 import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import { PRODUCT_CULTURE_LABELS } from "@/data/products";
 import type { Producer } from "@/types/store";
 import { getShopCardPrice } from "@/lib/shop-price-sort";
-import { shopProductHref } from "@/lib/shop-origin";
 import styles from "./MarketShelf.module.css";
 import { getMarketShelfMotionStep, drawMarketShelfMotionFrame, isMarketShelfPaused, subscribeMarketShelfPause } from "./market-shelf-motion";
 
@@ -61,7 +60,7 @@ export function MarketShelf({products,producers,producer,onShowProducer}:Props){
     setPicked(item.id);const node=rail.current?.querySelector<HTMLButtonElement>(`[data-shelf-index="${products.indexOf(item)}"]`);
     node?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"});
   };
-  const href=shopProductHref(`/boutique/fleurs-cbd/${encodeURIComponent(product.id)}`,{surface:"market",selection:"all",entry:product.id});
+  const href=`/boutique/fleurs-cbd/${encodeURIComponent(product.id)}`;
   return <section className={styles.shelf} aria-label="Étal du moment" data-market-weekly-shelf>
     <div ref={scene} className={styles.scene}>
       <Image className={styles.art} src="/marche/etal-breton.webp" alt="" fill sizes="(max-width: 700px) 100vw, 65vw" unoptimized style={{visibility:animated?"hidden":"visible"}} />
@@ -71,7 +70,7 @@ export function MarketShelf({products,producers,producer,onShowProducer}:Props){
       {greeting&&<span className={styles.greeting} role="status">Bienvenue au marché !</span>}
     </div>
     <div className={styles.feature} data-ui-commerce="paper" data-ui-shape="panel">
-      <div key={product.id} className={styles.featureCopy}><span className={styles.kicker}>Sélection de la semaine</span><h3>{product.name}</h3><p>{farm?.name??"Les Chanvriers Bretons"}<br/>{product.cultureMode?PRODUCT_CULTURE_LABELS[product.cultureMode]:""} · En stock</p><strong className={styles.price}>{price(product)}</strong><Link href={href} data-ui-commerce="primary" data-ui-shape="control" className="btn-cartoon btn-primary block mt-2 text-center">Voir la fiche</Link></div>
+      <div key={product.id} className={styles.featureCopy}><span className={styles.kicker}>Sélection de la semaine</span><h3>{product.name}</h3><p>{farm?.name??"Les Chanvriers Bretons"}<br/>{product.cultureMode?PRODUCT_CULTURE_LABELS[product.cultureMode]:""} · En stock</p><strong className={styles.price}>{price(product)}</strong><ShopProductLink href={href} origin={{surface:"market",selection:"all",entry:product.id}} data-ui-commerce="primary" data-ui-shape="control" className="btn-cartoon btn-primary block mt-2 text-center">Voir la fiche</ShopProductLink></div>
       <div className={styles.featurePhoto}><Image src={product.images?.[0]??product.image} alt={product.name} fill sizes="(max-width:700px) 130px, 200px" /></div>
     </div>
     <div className={styles.railHeading}><h2>À L’ÉTAL</h2>{products.length>1&&<div className={styles.railControls}><button type="button" data-ui-shape="control" aria-label="Référence précédente" className="btn-cartoon btn-secondary" onClick={()=>select(products.indexOf(product)-1)}>‹</button><button type="button" data-ui-shape="control" aria-label="Référence suivante" className="btn-cartoon btn-secondary" onClick={()=>select(products.indexOf(product)+1)}>›</button></div>}</div>

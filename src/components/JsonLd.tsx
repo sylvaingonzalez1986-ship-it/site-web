@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import type { Product } from "@/data/products";
 import { BUSINESS_IDENTITY } from "@/lib/business-identity";
 import { getSiteUrl } from "@/lib/site-url";
+import { getShippingPricingConfig } from "@/lib/shipping";
 import { getProductAnalysisPublication } from "@/lib/product-analysis-url";
 import { getPublicVariantOptions, isProductInStock, isVariantOptionPurchasable } from "@/lib/product-stock";
 
@@ -80,6 +81,26 @@ function getProductUrl(baseUrl: string, product: Pick<Product, "category" | "id"
 function buildProductOffers(product: Product, productUrl: string, baseUrl: string) {
   const seller = { "@id": organizationId(baseUrl) };
   const returnPolicy = { "@id": `${baseUrl}/#return-policy` };
+  // Standard public checkout tariffs, before any individual loyalty benefit.
+  // Relay is a range, not a blanket promise of free shipping. No invented lead time.
+  const config = getShippingPricingConfig();
+  const destination = { "@type": "DefinedRegion", addressCountry: "FR", name: "France métropolitaine" };
+  const shippingDetails = [
+    {
+      "@type": "OfferShippingDetails",
+      name: "Point relais",
+      shippingDestination: destination,
+      shippingRate: { "@type": "MonetaryAmount", currency: "EUR", minValue: 0, maxValue: config.relayFeeEur },
+      description: `Tarif standard en point relais : ${config.relayFeeEur} EUR, offert dès ${config.freeShippingThresholdEur} EUR de panier après remises. Les avantages individuels et l’adresse peuvent modifier le tarif au panier.`,
+    },
+    {
+      "@type": "OfferShippingDetails",
+      name: "Livraison à domicile",
+      shippingDestination: destination,
+      shippingRate: { "@type": "MonetaryAmount", currency: "EUR", value: config.homeFeeEur },
+      description: "Tarif standard à domicile en France métropolitaine, avant avantages individuels.",
+    },
+  ];
 
   if (!product.variantOptions?.length) {
     if (!Number.isFinite(product.price) || product.price < 0) return undefined;
@@ -92,6 +113,7 @@ function buildProductOffers(product: Product, productUrl: string, baseUrl: strin
       url: productUrl,
       seller,
       hasMerchantReturnPolicy: returnPolicy,
+      shippingDetails,
     };
   }
 
@@ -108,6 +130,7 @@ function buildProductOffers(product: Product, productUrl: string, baseUrl: strin
     url: productUrl,
     seller,
     hasMerchantReturnPolicy: returnPolicy,
+    shippingDetails,
   }));
 }
 

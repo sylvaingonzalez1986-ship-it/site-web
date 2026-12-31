@@ -41,10 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const store = await readPublicStoreByBackend();
   const cheapestFlower = getFlowerPriceComparison(store.products, 1)[0];
   const title = cheapestFlower
-    ? `CBD pas cher : fleurs dès ${formatEuro(cheapestFlower.format.pricePerGram)}/g`
+    ? `CBD pas cher en ligne : fleurs dès ${formatEuro(cheapestFlower.format.pricePerGram)}/g`
     : "CBD pas cher : prix et formats disponibles";
   const description = cheapestFlower
-    ? `Fleurs CBD dès ${formatEuro(cheapestFlower.format.pricePerGram)}/g : comparez les prix TTC, les formats en stock et les producteurs. Hors livraison. Catalogue actualisé.`
+    ? `Fleurs CBD dès ${formatEuro(cheapestFlower.format.pricePerGram)}/g hors livraison : comparez les prix TTC, formats en stock et producteurs français. Livraison en France métropolitaine.`
     : "Comparez les formats et prix du CBD dans notre catalogue. Les sélections affichent les produits en stock, leur origine et les analyses disponibles.";
   return { ...baseMetadata, title, description, openGraph: { ...baseMetadata.openGraph, title, description }, twitter: { ...baseMetadata.twitter, title, description } };
 }

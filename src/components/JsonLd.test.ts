@@ -96,3 +96,23 @@ describe("landing page product links", () => {
     expect(await data({})).not.toHaveProperty("review");
   });
 });
+
+describe("public shipping structured data", () => {
+  it("uses checkout pricing and distinguishes the conditional relay range from home", async () => {
+    vi.stubEnv("SHIPPING_RELAY_FEE_EUR", "4.90");
+    vi.stubEnv("SHIPPING_HOME_FEE_EUR", "6.90");
+    vi.stubEnv("SHIPPING_FREE_THRESHOLD_EUR", "89");
+    try {
+      const offer = (await data({})).offers;
+      expect(offer.shippingDetails).toEqual([
+        expect.objectContaining({ name: "Point relais", shippingRate: { "@type": "MonetaryAmount", currency: "EUR", minValue: 0, maxValue: 4.9 }, description: expect.stringContaining("89 EUR de panier après remises") }),
+        expect.objectContaining({ name: "Livraison à domicile", shippingRate: { "@type": "MonetaryAmount", currency: "EUR", value: 6.9 } }),
+      ]);
+      for (const detail of offer.shippingDetails) {
+        expect(detail.shippingDestination).toMatchObject({ addressCountry: "FR", name: "France métropolitaine" });
+        expect(detail).not.toHaveProperty("deliveryTime");
+      }
+      expect((await data({ variantOptions: [{ id: "v", label: "5 g", price: 10 }] })).offers[0].shippingDetails).toEqual(offer.shippingDetails);
+    } finally { vi.unstubAllEnvs(); }
+  });
+});

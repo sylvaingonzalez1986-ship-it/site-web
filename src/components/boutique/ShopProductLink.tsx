@@ -9,19 +9,19 @@ import { saveShopResults, type ShopProductControl } from "./ShopResultsRestore";
 type ShopProductLinkProps = Omit<ComponentProps<typeof Link>, "href" | "onNavigate" | "ref"> & {
   href: string;
   origin?: ShopOrigin;
-  control: ShopProductControl;
+  control?: ShopProductControl;
 };
 
 export function ShopProductLink({ href, origin, control, ...props }: ShopProductLinkProps) {
   const ref = useRef<HTMLAnchorElement>(null);
   const router = useRouter();
 
-  return <Link {...props} ref={ref} href={origin ? shopProductHref(href, origin) : href} data-shop-product-control={control}
+  return <Link {...props} ref={ref} href={href} data-shop-product-control={control}
     onNavigate={event => {
       if (!origin || !ref.current) return;
-      const resume = saveShopResults(ref.current, origin, control);
-      if (!resume) return;
+      // Keep the indexable anchor clean; only actual client navigation carries return state.
+      const resume = control ? saveShopResults(ref.current, origin, control) : undefined;
       event.preventDefault();
-      router.push(shopProductHref(href, { ...origin, resume }));
+      router.push(shopProductHref(href, { ...origin, ...(resume ? { resume } : {}) }));
     }} />;
 }
