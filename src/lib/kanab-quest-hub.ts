@@ -9,6 +9,7 @@ export const KQ_WORKSHOP_TRIM_HREF = "/arene/placard?view=workshop&section=proce
 
 export type KqPlacardNextAction = {
   destination: KqPlacardHubDestination;
+  activeRun?: boolean;
   eyebrow: string;
   title: string;
   description: string;
@@ -42,6 +43,7 @@ export function getKqPlacardNextAction(input: KqPlacardHubSnapshot & { equipment
   if (input.activeRun) {
     return {
       destination: "game",
+      activeRun: true,
       eyebrow: "Suivi",
       title: "Ta culture est en cours",
       description: "Vérifie la prochaine étape et son échéance.",

@@ -11,12 +11,14 @@ describe("Sylvain's village welcome", () => {
   });
   it("does not invent progress or a previous visit when history is absent", () => {
     expect(getKqVillageWelcome(action).reply).not.toMatch(/retour|absence|première vente/);
+    expect(getKqVillageWelcome({ ...action, eyebrow: "Culture en cours" }).reply).not.toContain("Ta culture est sauvegardée");
   });
 
   it("keeps active cultivation advice when there are other available actions", () => {
     const current = getKqPlacardNextAction({ activeRun: true, readyLotCount: 2, availableFlowerCount: 1, equipmentGoalAffordable: true });
     const welcome = getKqVillageWelcome(current);
     expect(welcome.reply).toContain("Ta culture est sauvegardée");
+    expect(getKqVillageWelcome({ ...current, eyebrow: "Mon bac" }).reply).toBe(welcome.reply);
     expect(current.destination).toBe("game");
   });
 });

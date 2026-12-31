@@ -8,7 +8,7 @@ export function getKqVillageWelcome(action: KqPlacardNextAction) {
     ? "Tes Fleurs ont quitté l’atelier. Voyons ce que le jury reconnaît dans ton travail."
     : action.destination === "market"
       ? "Le verdict est là. Au comptoir, prends le temps de comparer ce que ton lot peut devenir."
-      : action.eyebrow === "Culture en cours"
+      : action.activeRun
         ? "Les manches retroussées, on reprend ? Ta culture est sauvegardée, à toi de jouer la suite."
         : action.destination === "shop"
           ? "Il y a de quoi faire évoluer l’atelier. Garde aussi de quoi mener ta prochaine culture."

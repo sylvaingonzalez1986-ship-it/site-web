@@ -32,7 +32,7 @@ describe("Small lot previews", () => {
     for (const id of ["00000001", "00000002"]) {
       expect(render(snapshot,1000,"same-prefix-"+id)).toContain(`aria-label="Transférer au Stockage · Lot · lot ${id}"`);
       const blocked=render(snapshot,1200,"same-prefix-"+id);
-      expect(blocked).toContain(`aria-label="Faire de la place · Lot · lot ${id}"`);
+      expect(blocked).toContain(`aria-label="Trouver 20 g de place · Lot · lot ${id}"`);
       expect(blocked).toContain("Surplus : 20 g · le lot entier reste au Séchoir");
     }
   });
@@ -80,7 +80,8 @@ describe("Small lot previews", () => {
     snapshot.installedContainers={"GLASS-1L":24}; snapshot.capacity.freeUnits=12000;
     const html=render(snapshot,30000).replace(/[\u202f\u00a0]/g," ");
     expect(html).toContain("Surplus : 1 800 g");
-    expect(html).toContain("Faire de la place");
+    expect(html).toContain(">Trouver 1 800 g de place");
+    expect(html).toContain("data-drying-open-storage");
     expect(html).not.toContain("Transférer au Stockage");
   });
   it("renders all 25 homonymous lots in the warehouse", () => {
