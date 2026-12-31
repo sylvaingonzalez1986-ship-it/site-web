@@ -18,7 +18,7 @@ const icons = { dice: Dices, task: Wrench, equipment: Droplets, drying: Wind, lo
 const seasons = { winter: Snowflake, spring: Flower2, summer: Sun, autumn: Leaf };
 type Entry = { label: string; kind: keyof typeof icons; from: string; until: string; status?: "Prévision" | "Résolu" | "Expiré" | "Terminé" };
 type Props = {
-  origin: string; now: number; runs: readonly KqWarehouseCultureSummary[];
+  origin: string; now: number; cutoverMs?: number; runs: readonly KqWarehouseCultureSummary[];
   preparations?: KqWarehousePreparations | null; care?: KqWarehouseCareSnapshot | null;
   lots?: KqStorageSnapshot["lots"]; labelZone: (id: string) => string; dryingCapacityGrams?: number;
 };
@@ -66,13 +66,13 @@ function agendaEntries({ runs, preparations, care, lots, labelZone }: Props) {
 }
 
 function AgendaMonth(props: Props) {
-  const today = getKqFarmDate(props.origin, props.now);
+  const today = getKqFarmDate(props.origin, props.now, props.cutoverMs);
   const [offset, setOffset] = useState(0);
   const [chosen, setChosen] = useState<string | null>(null);
   const first = new Date(Date.UTC(today.year, today.month - 1 + offset, 1));
   const year = first.getUTCFullYear(), month = first.getUTCMonth();
   const length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const dateOf = (ms: number) => getKqFarmDate(props.origin, ms);
+  const dateOf = (ms: number) => getKqFarmDate(props.origin, ms, props.cutoverMs);
   const entries = agendaEntries(props).map(entry => ({
     ...entry, start: dateOf(Date.parse(entry.from)), end: dateOf(Date.parse(entry.until) - 1),
   }));
@@ -129,9 +129,9 @@ function AgendaMonth(props: Props) {
 
 export function KqFarmAgenda(props: Props) {
   const [open, setOpen] = useState(false);
-  const today = getKqFarmDate(props.origin, props.now);
+  const today = getKqFarmDate(props.origin, props.now, props.cutoverMs);
   const Season = seasons[today.season];
   return <><button type="button" className={board.control + " " + board.clock} aria-haspopup="dialog" onClick={() => setOpen(true)}>
     <Season size={16} aria-hidden="true" />{today.dayOfMonth} {KQ_MONTH_NAMES[today.month - 1]} {today.year} · {KQ_SEASON_NAMES[today.season]} <CalendarDays size={14} aria-hidden="true" />
-  </button><AppDialog open={open} onClose={() => setOpen(false)} title="Calendrier de l’exploitation" className={styles.dialog}><AgendaMonth {...props} /></AppDialog></>;
+  </button><AppDialog open={open} onClose={() => setOpen(false)} title={`Calendrier · Jour ${today.day} en jeu`} className={styles.dialog}><AgendaMonth {...props} /></AppDialog></>;
 }

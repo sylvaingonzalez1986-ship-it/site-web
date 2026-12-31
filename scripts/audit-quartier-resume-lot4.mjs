@@ -48,14 +48,14 @@ const cases={mixed:['storage','attention','harvests'],waiting:['curing','waiting
 async function auditVisits(page) {
  await page.emulateTimezone('America/Montreal');
  const action = '[data-placard-next-action]';
- const summary = '[data-placard-lobby] details:not([data-resume-details]) > summary';
+ const summary = '[data-placard-lobby] [data-visit-change]';
  const primary = `${action} > button`;
  const stored = owner => page.evaluate(owner => JSON.parse(localStorage.getItem(`kq:visit:v1:${owner}:1`)), owner);
  const press = async selector => { await page.focus(selector); await page.keyboard.press('Enter'); };
  const evidence = () => page.evaluate(() => ({ snapshot: window.visitEvidence, navigation: window.navigation, requests: window.requests }));
  const textOf = selector => page.$eval(selector, element => element.textContent.replace(/\s+/g, ' ').trim());
  const checkReads = requests => assert.deepEqual(requests.map(({ path, method }) => `${method} ${path}`).sort(), [
-   'GET /api/arena/placard/commerce', 'GET /api/arena/placard/equipment', 'GET /api/arena/placard/storage',
+   'GET /api/arena/placard/commerce', 'GET /api/arena/placard/equipment', 'GET /api/arena/placard/runs', 'GET /api/arena/placard/storage',
  ]);
  const open = async (owner, day) => {
    await page.goto(`${origin}/?owner=${owner}&day=${day}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
@@ -76,26 +76,29 @@ async function auditVisits(page) {
    const curing = await textOf('[data-resume-notice="curing"]');
    assert.match(curing, /10 novembre.*17:00/);
    assert.equal(initial.snapshot.protectedLot.readyAt, '2026-11-10T16:00:00.000Z');
-   assert.equal(await textOf(primary), 'Reprendre');
+   assert.equal(await textOf(primary), 'Voir ma culture');
    checkReads(initial.requests);
    await open(owner, day);
-   assert.match(await textOf(summary), /10\/11\/2026.*11:00/);
-   await activate(summary);
-   await page.waitForSelector(`${summary.split(' > ')[0]}[open]`);
-   const history = await textOf(`${summary.split(' > ')[0]}[open]`);
+   const history = await textOf(summary);
+   assert.match(history, /Fleur de test a fini de s’affiner/);
+
+   assert.equal(await page.$$eval('[data-visit-change] button',nodes => nodes.length), day === 1 ? 0 : 1,
+     'A second button to the same lot is omitted only while the direct jury link is visible');
    const current = await evidence();
    assert.equal(current.snapshot.protectedLot.stage, 'ready');
    assert.equal(current.snapshot.protectedLot.readyAt, initial.snapshot.protectedLot.readyAt);
    assert.equal(await page.$('[data-resume-notice="curing"]'), null);
    if (day === 1) {
-     assert.match(history, /Caisse de 20 € à 20 € \(0 €\)/);
-     assert.match(await textOf('[data-resume-notice="jury"]'), /1 Fleur.*prête pour le jury/);
-     assert.equal(await textOf(primary), 'Reprendre');
+     assert.equal(current.snapshot.cashCents,2000);
+     assert.match(await textOf('[data-resume-notice="jury"]'), /1 lot prêt pour le jury individuel/);
+     assert.equal(await textOf(primary), 'Voir ma culture');
      await activate(primary);
      assert.deepEqual((await evidence()).navigation, [{ view: 'game' }]);
      assert.equal(current.snapshot.listing.status, 'active');
+     await activate('[data-resume-notice="jury"]');
+     assert.deepEqual((await evidence()).navigation.at(-1), { view: 'harvests', options: { harvestSection: 'storage', flowerId: 'dabcde01-2100-4000-8022-100000000091' } });
    } else {
-     assert.match(history, /Caisse de 20 € à 0 € \(-20 €\)/);
+     assert.equal(current.snapshot.cashCents,0);
      assert.match(await textOf(action), /Une facture est échue.*Fournisseur : 2 €.*15 nov\. 2026.*11:00/);
      assert.equal(current.snapshot.supplier.dueAt, '2026-11-15T10:00:00.000Z');
      assert.equal(current.snapshot.listing.status, 'quality-blocked');
@@ -116,7 +119,7 @@ async function auditVisits(page) {
  assert.equal(await page.$(summary), null, 'A different account has no visit history');
  assert.deepEqual(await stored('audit-visit-7'), savedVisit, 'Writing another account leaves the original visit saved');
  assert.notEqual((await stored('audit-visit-other-account')).at, savedVisit.at);
- assert.match(await textOf(action), /Reprends là où tu t’es arrêté/);
+ assert.match(await textOf(action), /Ta culture est en cours/);
  checkReads((await evidence()).requests);
  const report = { passed: true, firstVisit: { historyShown: false, serverCuringDeadlineShown: true },
    otherAccount: { historyShown: false, currentStatusShown: true }, returns: results, errors };
@@ -144,7 +147,7 @@ try{
   await page.setViewport({width,height:844,isMobile:width<700,hasTouch:width<700});await page.goto(origin,{waitUntil:'networkidle0',timeout:90000});await page.waitForFunction(()=>typeof window.mount==='function');
   for(const[mode,[kind,tone,destination]]of Object.entries(cases)){
    if(recoveryOnly&&!['unknown','storage-unknown','exposed-unknown','malformed'].includes(mode))continue;
-   await page.evaluate(mode=>window.mount(mode),mode);await page.waitForSelector('[data-fixture="'+mode+'"] [data-placard-next-action]');await page.waitForSelector('[data-placard-map]');await page.evaluate(()=>document.fonts.ready);
+   await page.evaluate(mode=>window.mount(mode),mode);await page.waitForSelector('[data-fixture="'+mode+'"] [data-placard-next-action]');if(!recoveryOnly)await page.waitForSelector('[data-placard-map]');await page.evaluate(()=>document.fonts.ready);
    if(mode==='waiting-goal')await page.waitForSelector('[data-pinned-mission] [role="meter"]');
    else assert.equal(await page.$$eval('[data-placard-lobby] button',buttons=>buttons.some(button=>button.textContent.includes('Choisir un objectif'))),false,'No objective chooser in the Quartier');
    const metrics=await page.$eval('[data-placard-next-action]',element=>{const button=element.querySelector(':scope > button'),bounds=element.getBoundingClientRect();return{kind:element.dataset.priority,tone:element.dataset.tone,title:element.querySelector('h2').textContent,text:element.textContent,primaryActions:element.querySelectorAll(':scope > button').length,secondaryFacts:element.querySelectorAll(':scope > ul > li').length,height:Math.round(bounds.height),buttonHeight:Math.round(button.getBoundingClientRect().height),buttonFont:parseFloat(getComputedStyle(button).fontSize),descriptionFont:parseFloat(getComputedStyle(element.querySelector('[data-village-reply]')).fontSize)}});
@@ -156,8 +159,8 @@ try{
    if(mode==='manual-overflow')assert.doesNotMatch(metrics.text,/vente automatique/);
    if(mode==='mixed')assert.match(metrics.text,/125 g sans contenant/);
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false,mode+' fits '+width);
-   const layout=await page.evaluate(()=>({actionTop:document.querySelector('[data-placard-next-action]').getBoundingClientRect().top,mapTop:document.querySelector('[data-placard-map]').getBoundingClientRect().top}));
-   if(width<700)assert(layout.actionTop<layout.mapTop,'The next action precedes the map on mobile');
+   const layout=recoveryOnly?{}:await page.evaluate(()=>({actionTop:document.querySelector('[data-placard-next-action]').getBoundingClientRect().top,mapTop:document.querySelector('[data-placard-map]').getBoundingClientRect().top}));
+   if(!recoveryOnly&&width<700)assert(layout.actionTop<layout.mapTop,'The next action precedes the map on mobile');
    if(mode==='mixed'){
     const before=await page.evaluate(()=>window.requests.length);
     await page.focus('[data-resume-details] > summary');await page.keyboard.press('Enter');
@@ -195,6 +198,6 @@ try{
    results.push({width,mode,...metrics,...layout,overflow,onlyReadRequests:true});
   }
  }
- assert.deepEqual(errors,[]);await writeFile(resolve(output,recoveryOnly?'recovery-report.json':'report.json'),JSON.stringify({createdAt:new Date().toISOString(),scope:'Actual KqPlacardLobby, KqPlacardMap and KqPinnedMission; global HUD excluded; local read-only fixtures',viewportHeight:844,results,errors},null,2));console.log(JSON.stringify({passed:results.length,errors}));
+ assert.deepEqual(errors,[]);await writeFile(resolve(output,recoveryOnly?'recovery-report.json':'report.json'),JSON.stringify({createdAt:new Date().toISOString(),scope:recoveryOnly?'Actual KqPlacardLobby recovery, no map':'Actual KqPlacardLobby, KqPlacardMap and KqPinnedMission; global HUD excluded; local read-only fixtures',viewportHeight:844,results,errors},null,2));console.log(JSON.stringify({passed:results.length,errors}));
  }
 }finally{await browser?.close();await server.close()}

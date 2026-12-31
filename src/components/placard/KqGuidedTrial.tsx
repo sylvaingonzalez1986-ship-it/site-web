@@ -104,7 +104,7 @@ export function KqGuidedTrial({userId,onPause,onComplete,busy,error,workshop}:{u
   <header className={styles.top}><span><Compass aria-hidden="true"/> {lesson?'ATELIER · '+lesson.title:'PARTIE D’ESSAI'}</span><button type="button" disabled={busy} onClick={onPause} aria-label={lesson?'Retour aux ateliers':'Mettre l’essai en pause'}><X aria-hidden="true"/> <span>{lesson?'Ateliers':'Pause'}</span></button></header>
   <div className={styles.layout}>
    <aside className={styles.coach}>
-    <Image src="/contest/mascot/arena-scene-carnet-v1.png" alt="Loïc t’accompagne dans l’arène" width={640} height={360} sizes="(max-width: 760px) 100vw, 320px"/>
+    <Image src="/placard/commerce-office-sylvain-v3.webp" alt="Loïc consulte son carnet à son bureau." width={1536} height={1024} sizes="(max-width: 760px) 100vw, 320px"/>
     <span className={styles.kicker}>Étape {lesson?`${Math.min(s.chapter-lesson.startChapter+1,lesson.endChapter-lesson.startChapter+1)} / ${lesson.endChapter-lesson.startChapter+1}`:`${s.chapter+1} / ${KQ_TRIAL_CHAPTERS.length}`}</span>
     <h2 id="trial-title" ref={heading} tabIndex={-1}>{workshopComplete?'Bien joué !':KQ_TRIAL_CHAPTERS[s.chapter]}</h2>
     <p className={styles.instruction}>{workshopComplete?'Tu peux rejouer, essayer une autre mécanique ou revenir plus tard.':s.chapter===4?trialInstruction(s):INTRO[s.chapter]}</p>
@@ -138,7 +138,7 @@ export function KqGuidedTrial({userId,onPause,onComplete,busy,error,workshop}:{u
      <button type="button" data-trial-check="deck" onClick={()=>dispatch({type:'check',value:'deck'})}>{s.checked.includes('deck')?'✓ Deck prêt':'Préparer ce deck d’essai'}</button>
     </>:null}
     {s.chapter===2?<>
-     <Image className={`${styles.scene} ${styles.panorama}`} src="/placard/card-shop-buddies-v2.webp" alt="Loïc présente un pack Buddies devant les cartes de la collection." width={1536} height={512} sizes="(max-width: 760px) 100vw, 1020px"/>
+     <Image className={`${styles.scene} ${styles.panorama}`} src="/placard/card-shop-buddies-v3.webp" alt="Loïc présente un pack Buddies devant les cartes de la collection." width={1536} height={512} sizes="(max-width: 760px) 100vw, 1020px"/>
      <section className={styles.panel}><h3>{getKqEquipmentDefinition('LED-300')!.name}</h3><p>{getKqEquipmentDefinition('LED-300')!.benefit}</p><p>{getKqEquipmentDefinition('LED-300')!.tradeoff} La qualité maximale n’est pas garantie : tes réussites en culture comptent aussi.</p><button type="button" disabled={s.bought} onClick={()=>dispatch({type:'buy'})}>{s.bought?'✓ LED achetée':`Acheter pour ${euro(getKqEquipmentDefinition('LED-300')!.priceCents)} fictifs`}</button></section>
      <details><summary>Packs, collection, niveaux et prérequis</summary><KqHelpDashboard>
       <KqHelpGrid art="collection" items={[

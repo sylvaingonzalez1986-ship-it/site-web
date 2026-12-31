@@ -135,6 +135,8 @@ export function KqWarehouseShop({
   const dialog = useRef<HTMLDialogElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const content = useRef<HTMLElement>(null);
+  const mobileDepartments = useRef<HTMLButtonElement>(null);
+  const [choosingDepartment, setChoosingDepartment] = useState(false);
   const [cameraPlacement, setCameraPlacement] = useState(false);
   const target = getKqWarehouseShopTarget(initialEquipmentCode);
   const targetedCode = target?.kind === "catalog" || target?.kind === "storage-climate" ? target.code : undefined;
@@ -179,7 +181,16 @@ export function KqWarehouseShop({
         || department === "storage" && device.kind === "climate" && device.room === "storage")),
   ].filter(product => !equipmentZone || isKqWarehouseZoneShopProduct(product, equipmentZone.kind));
 
+  function toggleDepartments(show: boolean) {
+    setChoosingDepartment(show);
+    requestAnimationFrame(() => {
+      if (show) tabs.current[departments.findIndex(item => item.code === department)]?.focus();
+      else mobileDepartments.current?.focus({ preventScroll: true });
+    });
+  }
+
   function changeDepartment(value: KqWarehouseDepartment) {
+    if (choosingDepartment) toggleDepartments(false);
     setDepartment(value);
     content.current?.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -196,16 +207,25 @@ export function KqWarehouseShop({
   }
 
   return <dialog ref={dialog} className={styles.dialog} data-warehouse-shop data-shop-zone={equipmentZone?.id} aria-labelledby={`${id}-title`}
-    onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (clickedBackdrop(event)) onClose(); }}>
+    onCancel={event => {
+      event.preventDefault();
+      if (choosingDepartment && mobileDepartments.current?.getClientRects().length) toggleDepartments(false);
+      else onClose();
+    }} onClick={event => { if (clickedBackdrop(event)) onClose(); }}>
     <div className={styles.header}>
       <KqChapterHeading title={cameraPlacement ? "Plan de l’entrepôt" : potTarget && department === "substrate" ? "Matériel déjà possédé" : equipmentZone ? `Aménager · ${equipmentZone.label}` : cultureEquipment ? "Boutique de l’Entrepôt" : "Aménager"} titleId={`${id}-title`} compact />
       <button type="button" className={styles.close} aria-label="Fermer le catalogue" onClick={onClose}><X size={22} /></button>
     </div>
-    {!cameraPlacement && <label className={styles.mobileDepartment} style={{padding:"8px 12px"}}>Rayon<select value={department} data-sylvain-target={department === "substrate" ? "install-lighting" : "install-support"} onChange={event => changeDepartment(event.target.value as KqWarehouseDepartment)}>
-        {departments.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
-      </select></label>}
-    <div className={styles.layout} data-camera-placement={cameraPlacement || undefined}>
-      {!cameraPlacement && <div role="tablist" data-kq-palette="choices" aria-label="Rayons" className={styles.departments}>
+    {!cameraPlacement && <div className={styles.mobileDepartment}>
+      <strong>{departments.find(item => item.code === department)?.label}</strong>
+      {departments.length > 1 && <button type="button" ref={mobileDepartments} aria-expanded={choosingDepartment}
+        aria-controls={`${id}-departments`} onClick={() => toggleDepartments(!choosingDepartment)}
+        data-sylvain-target={choosingDepartment ? undefined : department === "substrate" ? "install-lighting" : "install-support"}>
+        {choosingDepartment ? "Annuler" : "Changer de rayon"}
+      </button>}
+    </div>}
+    <div className={styles.layout} data-camera-placement={cameraPlacement || undefined} data-choosing={choosingDepartment || undefined}>
+      {!cameraPlacement && <div role="tablist" id={`${id}-departments`} data-kq-palette="choices" aria-label="Rayons" className={styles.departments}>
         {departments.map(({ code, label, icon: Icon }, index) => <button key={code} type="button" role="tab"
           ref={element => { tabs.current[index] = element; }} id={`${id}-${code}`} aria-controls={`${id}-products`}
           aria-selected={code === department} tabIndex={code === department ? 0 : -1} data-warehouse-shop-category={code}

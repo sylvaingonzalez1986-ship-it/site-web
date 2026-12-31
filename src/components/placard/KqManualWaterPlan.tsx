@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { KQ_MANUAL_WATER_PLAN, type KqWarehouseCareCommand, type KqWarehouseCareMission } from "@/lib/kanab-quest-warehouse-care";
 import { irrigationDate, irrigationKey } from "./KqWarehouseStationLinks";
 import styles from "./KqWarehouseCareOrders.module.css";
+import plan from "./KqManualWaterPlan.module.css";
 
 type Operator = { actorId: string; name: string };
 const labels = {
@@ -15,6 +16,7 @@ export function KqManualWaterPlan({ zoneId, location, missions, operators, disab
   zoneId: string; location: string; missions: readonly KqWarehouseCareMission[]; operators: readonly Operator[];
   disabled: boolean; onAct: (command: KqWarehouseCareCommand) => Promise<boolean>;
 }) {
+  const id = useId();
   const [actor, setActor] = useState("player");
   const [count, setCount] = useState(3);
   const [intervalDays, setIntervalDays] = useState(1);
@@ -27,6 +29,13 @@ export function KqManualWaterPlan({ zoneId, location, missions, operators, disab
     .sort((a, b) => Date.parse(a.plannedAt!) - Date.parse(b.plannedAt!));
   const remaining = entries.filter(m => m.status === "queued").length;
   const editing = !!series && editingOrder === series && remaining > 0;
+  const selected = operators.find(op => op.actorId === actor);
+  const people = <div className={plan.options} data-water-actors>
+    {operators.map(op => <label key={op.actorId}>
+      <input type="radio" name={id + "-actor"} value={op.actorId} checked={op.actorId === actor} onChange={() => setActor(op.actorId)} />
+      {op.name}
+    </label>)}
+  </div>;
   const startEditing = () => {
     const next = entries.find(m => m.status === "queued");
     const previousActor = next?.actorId ?? "player";
@@ -58,19 +67,30 @@ export function KqManualWaterPlan({ zoneId, location, missions, operators, disab
       });
     }}>
       <fieldset className={styles.stack} disabled={disabled}>
-        <label>Qui arrosera ? <select value={actor} onChange={event => setActor(event.target.value)}>
-          {operators.map(op => <option key={op.actorId} value={op.actorId}>{op.name}</option>)}
-        </select></label>
-        <label>Nombre de passages <select value={count} onChange={event => setCount(Number(event.target.value))}>
-          {options(KQ_MANUAL_WATER_PLAN.maxVisits).map(n => <option key={n} value={n}>{n}</option>)}
-        </select></label>
-        <label>Intervalle <select value={intervalDays} onChange={event => setIntervalDays(Number(event.target.value))}>
-          {options(KQ_MANUAL_WATER_PLAN.maxIntervalDays).map(n => <option key={n} value={n}>{n === 1 ? "Tous les jours de jeu" : `Tous les ${n} jours de jeu`}</option>)}
-        </select></label>
-        <p>Premier passage dans {intervalDays} j de jeu. <strong>30 min de travail par passage commencé, jusqu’à {count * KQ_MANUAL_WATER_PLAN.minutesPerVisit} min au total.</strong></p>
+        {operators.length === 1 && selected ? <p data-water-solo>Arrosage par <strong>{selected.name}</strong></p> :
+          operators.length > 3 && selected ? <details className={plan.team}>
+            <summary>{selected.name} · Changer</summary>{people}
+          </details> : <fieldset className={plan.team}><legend>Qui arrosera ?</legend>{people}</fieldset>}
+        {!selected && <p role="alert">{operators.length ? "Choisis une personne disponible." : "Personne ne peut assurer l’arrosage."}</p>}
+        <div className={plan.quantity} role="group" aria-label="Nombre de passages">
+          <strong>Passages</strong>
+          <button type="button" aria-label="Retirer un passage" data-water-minus disabled={count <= 1} onClick={() => setCount(count - 1)}>−</button>
+          <output data-water-count aria-label="Nombre de passages">{count}</output>
+          <button type="button" aria-label="Ajouter un passage" data-water-plus disabled={count >= KQ_MANUAL_WATER_PLAN.maxVisits} onClick={() => setCount(count + 1)}>+</button>
+        </div>
+        <fieldset className={plan.team}>
+          <legend>{count === 1 ? "Passage dans…" : "Fréquence en jours de jeu"}</legend>
+          <div className={plan.options} data-water-frequency>
+            {options(KQ_MANUAL_WATER_PLAN.maxIntervalDays).map(n => <label key={n}>
+              <input type="radio" name={id + "-frequency"} value={n} checked={n === intervalDays} onChange={() => setIntervalDays(n)} />
+              {count === 1 ? n === 1 ? "1 jour" : `${n} jours` : n === 1 ? "Chaque jour" : `Tous les ${n} j`}
+            </label>)}
+          </div>
+        </fieldset>
+        <p aria-live="polite">Premier passage dans {intervalDays} j de jeu. {KQ_MANUAL_WATER_PLAN.minutesPerVisit} min par passage commencé, <strong>{count * KQ_MANUAL_WATER_PLAN.minutesPerVisit} min maximum.</strong></p>
         {editing && <p>Les nouvelles dates remplacent les passages à venir. Les passages déjà commencés ne changent pas.</p>}
-        <p>Un passage est ignoré si le bac a assez d’eau. Si la personne n’est pas disponible, personne ne prend sa place.</p>
-        <button type="submit" data-primary data-water-plan-confirm disabled={!operators.some(op => op.actorId === actor)}>
+        <p>Passage ignoré si le bac a assez d’eau. Aucun remplacement en cas d’absence.</p>
+        <button type="submit" data-primary data-water-plan-confirm disabled={!selected}>
           {editing ? "Enregistrer les nouvelles dates" : count === 1 ? "Confirmer le passage" : `Confirmer ${count} passages`}
         </button>
         {editing && <button type="button" onClick={() => setEditingOrder(undefined)}>Garder les dates actuelles</button>}

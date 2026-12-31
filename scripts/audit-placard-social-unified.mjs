@@ -102,8 +102,8 @@ try{
   const counts=()=>page.$$eval('[data-social-mini-stats] dd',els=>Object.fromEntries(els.map(el=>[el.dataset.socialMetric,Number(el.textContent)])));
   await page.waitForSelector('[data-social-mini-stats]',{visible:true});
   if(typeOnly){
-    await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()==='Publier'));
-    await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Publier').click());
+    await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.matches('[data-social-compose]')));
+    await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.matches('[data-social-compose]')).click());
     await page.waitForSelector('[data-social-draft], [data-social-decision]',{visible:true});
     const decision=await page.$$eval('[data-social-draft], [data-social-decision]',cards=>cards.flatMap(card=>{
       const audited=[...card.querySelectorAll('[data-social-draft-cost], [data-social-draft-tradeoff] p, [data-social-draft-reason], [data-social-choice]')];
@@ -136,7 +136,7 @@ try{
   assert.equal((await counts()).posts,0);
   assert.equal((await counts()).replies,0);
   const openWrite=async()=>{
-    const button=await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(el=>el.textContent.trim()==='Publier')||false);
+    const button=await page.waitForFunction(()=>[...document.querySelectorAll('button')].find(el=>el.matches('[data-social-compose]'))||false);
     assert.ok(await button.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight),'Entry action fits the first viewport');
     if(width<=844)await button.asElement().tap();else{await button.asElement().focus();await page.keyboard.press('Enter');}
   };
@@ -156,7 +156,7 @@ try{
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(input,v);
     input.dispatchEvent(new Event("input",{bubbles:true}));
   }, value);
-  const publish = () => page.locator("form button[type=submit]").filter(el=>el.textContent.includes("Publier · 12 pts")).click();
+  const publish = () => page.locator("form button[type=submit]").filter(el=>/^Publier sur .+ · 12 pts/.test(el.textContent)).click();
   if(ownerOnly){
     await page.click('[data-platform="x"]');
     await topic(2);
@@ -236,7 +236,7 @@ try{
   await topic(2);
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.trim()==="Texte 1"));
   await page.evaluate(()=>[...document.querySelectorAll("button")].find(n=>n.textContent.trim()==="Texte 1").click());
-  await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>n.textContent.includes("Publier · 12 pts")&&!n.disabled));
+  await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(n=>/^Publier sur .+ · 12 pts/.test(n.textContent)&&!n.disabled));
   await page.waitForFunction(()=>document.querySelector("form img")?.src.includes("fil-fair-price"));
   const dry="Cette sécheresse va donner un coup aux rendements. Plus concentrés en terps c’est un point positif!";
   await setDraft(dry);

@@ -62,12 +62,13 @@ class SceneBoundary extends Component<{ children: ReactNode; onError: () => void
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, unifiedWarehouse, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, competitionControl, arenaDaily, worldLife = null, children }: {
+export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, activeNav = "hub", locationLabel, unifiedWarehouse, lotFlow = false, activityOpen = false, showActivityReturn = true, onOpenOverview, onOpenSupport, onCloseActivity, supportOpen, restoreSupportView, onObjectiveHost, competitionControl, arenaDaily, worldLife = null, children }: {
   onNavigateHref?: (href: string) => void;
   onNavigate?: (key: PlacardNavKey) => void;
   activeNav?: PlacardNavKey;
   locationLabel?: string;
   unifiedWarehouse?: boolean;
+  lotFlow?: boolean;
   activityOpen?: boolean;
   showActivityReturn?: boolean;
   onOpenOverview?: () => void;
@@ -343,23 +344,22 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
       }
     }
   }}>
-    <header inert={visiting} ref={headerNode} className={styles.header}>
+    <header hidden={lotFlow} inert={visiting || lotFlow} ref={headerNode} className={styles.header}>
       <h1 className={styles.srOnly} hidden={activityOpen}>Mon quartier</h1>
       <nav className={styles.headerActions} data-kq-palette="choices" aria-label="Commandes du quartier">
         <KqPlacardNavigation villageActions={!activityOpen ? villageActions : undefined} unifiedWarehouse={unifiedWarehouse} arenaDaily={arenaDaily} active={activeNav} locationLabel={locationLabel} onNavigate={key => { rememberMenu(); navigate(key); }} onHighlight={highlight} onOpenWorkshop={() => { rememberMenu(); openDestination("/arene/placard?view=workshop&section=processing"); }} drawerOnly keepArenaInMenu={!!onObjectiveHost} contextAction={
-          stableHud ? <>
-            <button type="button" className={styles.contextCommand} data-village-toolbar-return={activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : "Recentrer le Quartier"} onClick={() => activityOpen ? navigate("hub") : reset()}>
-              <KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span>
-            </button>
-            <button type="button" className={styles.contextCommand} data-village-objective-trigger aria-label="Objectif : ouvrir le bilan de ma partie" onClick={onOpenOverview}>
-              <KqPrintedArt kind="missions" variant="destination" /><span>Objectif</span>
-            </button>
-          </> : activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
+          stableHud ? (activityOpen
+            ? <button type="button" className={styles.contextCommand} data-village-toolbar-return aria-label="Retour au quartier" onClick={() => navigate("hub")}>
+                <KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span>
+              </button>
+            : <button type="button" className={styles.contextCommand} data-village-objective-trigger aria-label="Ma partie" onClick={onOpenOverview}>
+                <KqPrintedArt kind="missions" variant="destination" /><span>{lang === "en" ? "My game" : "Ma partie"}</span>
+              </button>) : activityOpen && !showActivityReturn ? null : onOpenOverview ? <>{!activityOpen && onObjectiveHost ? <button className={styles.contextCommand} type="button" aria-label="Recentrer le Quartier" onClick={reset}><KqPrintedArt kind="quarter" variant="destination" /><span>Quartier</span></button> : null}<button className={styles.contextCommand} type="button" data-village-toolbar-return={activityOpen || undefined} data-village-objective-trigger={!activityOpen || undefined} aria-label={activityOpen ? "Quartier : revenir au village 3D" : onObjectiveHost ? "Objectif : ouvrir le bilan de ma partie" : "Ouvrir le bilan de ma partie"} onClick={() => { if (activityOpen) onCloseActivity?.(); else navigateWithDraftGuard(onOpenOverview); }}>
             {activityOpen ? <KqPrintedArt kind="quarter" variant="destination" /> : <KqPrintedArt kind="missions" variant="destination" />}<span>{activityOpen ? "Quartier" : onObjectiveHost ? "Objectif" : "Ma partie"}</span>
           </button></> : <Link className={styles.contextCommand} href="/arene/placard" prefetch={false} aria-label="Retour au quartier"><KqPrintedArt kind="quarter" variant="destination" /><span>Retour au jeu</span></Link>
         } />
-        {arenaDaily && <button type="button" className={styles.contextCommand} data-village-arena-daily data-arena-daily-state={arenaDaily.kind} aria-current={activeNav === "competition" ? "page" : undefined} aria-label={`${lang==="en"?"Arena":"Arène"} · ${lang==="en"?(arenaDaily.kind==="open"?"Daily match open":arenaDaily.kind==="deposited"?"Match submitted":arenaDaily.kind==="loading"?"Checking":"Status unavailable"):arenaDailyLabel(arenaDaily)}`} onClick={event=>{if(!activityOpen)opener.current=event.currentTarget;navigate("competition");}}><KqPrintedArt kind="arena" variant="destination"/><span>Arène</span>{(arenaDaily.kind==="open"||arenaDaily.kind==="deposited")&&<span className={styles.dailyDot} data-kq-palette-badge aria-hidden="true">{arenaDaily.kind==="deposited"?"✓":"!"}</span>}</button>}
-        {(stableHud || !activityOpen && !selected && !marketOpen) && competitionControl}
+        {arenaDaily && !(stableHud && activityOpen) && <button type="button" className={styles.contextCommand} data-village-arena-daily data-arena-daily-state={arenaDaily.kind} aria-current={activeNav === "competition" ? "page" : undefined} aria-label={`${lang==="en"?"Arena":"Arène"} · ${lang==="en"?(arenaDaily.kind==="open"?"Daily match open":arenaDaily.kind==="deposited"?"Match submitted":arenaDaily.kind==="loading"?"Checking":"Status unavailable"):arenaDailyLabel(arenaDaily)}`} onClick={event=>{if(!activityOpen)opener.current=event.currentTarget;navigate("competition");}}><KqPrintedArt kind="arena" variant="destination"/><span>Arène</span>{(arenaDaily.kind==="open"||arenaDaily.kind==="deposited")&&<span className={styles.dailyDot} data-kq-palette-badge aria-hidden="true">{arenaDaily.kind==="deposited"?"✓":"!"}</span>}</button>}
+        {!activityOpen && (stableHud || !selected && !marketOpen) && competitionControl}
       </nav>
       <div className={styles.gameSummary} data-village-activity-state={status} hidden={activityOpen}>
         <div className={styles.walletRow}>
@@ -388,6 +388,8 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
         {!calendar && snapshot && <small>Calendrier indisponible</small>}
       </div>
     </header>
+    {/* Keep the objective before the list in the 2D and keyboard reading order. */}
+    {onObjectiveHost && <div ref={onObjectiveHost} data-village-objective-slot className={styles.objectiveSlot} hidden={activityOpen || !!selected || marketOpen} />}
 
     <section className={styles.stage} data-village-focus={focusBuilding ?? ""} onFocusCapture={event => {
       if (!activityOpen && event.target instanceof HTMLAnchorElement) opener.current = event.target;
@@ -483,7 +485,6 @@ export function VillagePrototype({ onNavigateHref, onNavigate: navigateGame, act
           onReturn={fromPort ? () => { setFromPort(false); setSelected("shop"); } : undefined} fallback={unavailable} onClose={closeActivities} snapshot={snapshot} evolution={evolution} onNavigate={onNavigateHref} />
       </> : null}
     </section>
-    {onObjectiveHost && <div ref={onObjectiveHost} data-village-objective-slot className={styles.objectiveSlot} hidden={activityOpen || !!selected || marketOpen} />}
     {marketOpen && !activityOpen && <KorriganMarket isNight={isNight} onClose={closeMarket} onReaction={setKorriganReaction}
       onOpenStock={() => openDestination("/arene/placard?view=harvests&section=storage")} />}
     <VillageOutdoorContext.Provider value={calendar}><VillageNightContext.Provider value={isNight}>{children}</VillageNightContext.Provider></VillageOutdoorContext.Provider>

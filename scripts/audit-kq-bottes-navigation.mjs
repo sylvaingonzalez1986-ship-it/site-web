@@ -5,7 +5,7 @@ import {readFile,mkdir} from "node:fs/promises";
 import {resolve,extname} from "node:path";
 import {Launcher} from "chrome-launcher";
 import puppeteer from "puppeteer-core";
-const root=resolve("public"), out=resolve("output/kq-bottes-navigation");
+const root=resolve("public"), out=resolve(process.env.ARENA_OUT||"output/kq-bottes-navigation");
 await mkdir(out,{recursive:true});
 const entry="/kanab-quest/bottes-v10/index.html";
 const state={album:[34],foil:[],pack:[34,34,34,34,34],available:2,compensation:1,days:2,weekPacks:1,copies:4,protect:false,nextId:"11111111-2222-4333-8444-000000000001",nextKind:"replay",isNew:[true,false,false,false,false],gift:-1};
@@ -57,6 +57,14 @@ try{
    await exit(view,label);
   }
   await page.goto(origin+entry+"?origine=maison&vue=album&retour=collection");
+  await page.waitForSelector('[data-a="try-32"]');
+  assert.equal(await page.$eval('[data-a="try-32"] em',e=>e.textContent),"Hors album");
+  assert.equal(await page.$eval('[data-a="try-34"] em',e=>e.textContent),"En album");
+  assert.match(await page.$eval('.hint',e=>e.textContent),/stock du Quartier est séparé/);
+  await page.click('[data-a="try-32"]');await page.waitForSelector('.practice');
+  assert.match(await page.$eval('.practice',e=>e.innerText),/Jouable hors album/);
+  await page.click('[data-a="back"]');await page.waitForSelector('[data-a="try-32"]');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
   await exit("shop","Retour à la Capitainerie","collection");
   await page.goto(origin+entry+"?retour=collection");
   await exit("competition","Retour à l’Arène");

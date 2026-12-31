@@ -2,7 +2,7 @@
 .headline,.audienceHeader{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:.88rem}
 .headline strong{font:900 1.65rem/1 var(--font-display),Impact,sans-serif;color:#f4c561;font-variant-numeric:tabular-nums}
 .street{position:relative;display:flex;justify-content:center;align-items:end;gap:3px;min-height:62px;padding:7px 0 5px;background:linear-gradient(180deg,transparent 77%,#b49a5e55 78%,#b49a5e55 84%,transparent 85%);}
-.piece,.emptySlot{width:clamp(35px,15%,64px);height:52px;position:relative;display:grid;place-items:center;transform-origin:50% 92%;filter:drop-shadow(0 3px 1px #0e2925);}
+.piece,.emptySlot{min-width:0;width:clamp(35px,15%,64px);height:52px;position:relative;display:grid;place-items:center;transform-origin:50% 92%;filter:drop-shadow(0 3px 1px #0e2925);}
 .piece img,.emptySlot img{width:100%;height:100%;object-fit:contain}
 .network[data-commercial-network=shops] .piece img,.network[data-commercial-network=shops] .emptySlot img{object-fit:cover;border:1px solid #d5b97c;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% 100%,0 100%,0 4px)}
 .emptySlot{opacity:.42;filter:grayscale(1)}
@@ -29,7 +29,8 @@
 .funnel small{font-size:.72rem;line-height:1.2}
 .contactArt{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:9px;min-width:0;flex:1}
 .contactIllustration{height:60px;position:relative}
-.contactIllustration>img{width:100%;height:100%;object-fit:cover;border:1px solid #6b7965;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% 100%,0 100%,0 5px)}
+.contactIllustration>img{width:100%;height:100%;object-fit:contain}
+.contactIllustration>img:not([data-shop-front]){object-fit:cover;border:1px solid #6b7965;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% 100%,0 100%,0 5px)}
 .contactIllustration span{display:grid;place-items:center;position:absolute;right:-4px;bottom:-3px;width:25px;height:25px;background:#b9d1a7;border:1px solid #245047;color:#245047;clip-path:polygon(20% 0,80% 0,100% 20%,100% 80%,80% 100%,20% 100%,0 80%,0 20%)}
 .contactIllustration span[data-success=false]{background:#e4c4ae;color:#773e2c}
 .contactArt[data-contact-result=miss] img{filter:grayscale(.75)}
@@ -39,5 +40,5 @@
 .delta[data-sign=stable]{color:#e6d9bb;font-size:.8rem}
 .delta{font-size:.9rem}
 .street{min-height:72px}
-.piece,.emptySlot{width:clamp(34px,22%,76px);height:60px;flex-shrink:1}
+.piece,.emptySlot{min-width:0;width:clamp(34px,22%,76px);height:60px;flex-shrink:1}
 .piece:only-child,.emptySlot:only-child{width:82px;height:64px}

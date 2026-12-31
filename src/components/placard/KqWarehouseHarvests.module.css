@@ -116,3 +116,17 @@
 
 /* Keep the selected lot below the enclosing sticky chapter, never under it. */
 .section{padding-top:8px;scroll-margin-block-start:88px}.heading{margin-bottom:8px}.lot,.selectionNotice{scroll-margin-block-start:88px}.lotSheet{padding:10px 12px}.lotAction{gap:4px}.lotAction .action{width:100%;font-size:.875rem;min-height:44px}.lotAction .protect{font-size:.82rem}.lot [data-individual-jury-receipt]{display:block;width:100%;min-width:0}.lot [data-individual-jury-receipt]:focus-visible{outline:2px solid #08786b;outline-offset:3px}.lot [data-ready=true]{color:inherit}@media(max-width:600px){.lotSheet{padding:10px}.heading h3{font-size:clamp(1.05rem,5vw,1.35rem)}.counts{margin-top:3px}.counts>span{font-size:.75rem}}
+.secondary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr); align-items: start; border-top: 1px solid #17292330; margin-inline: 5px; }
+.secondary .lotDetails { border: 0; }
+.secondary .lotDetails > summary { font-size: .875rem; color: #075e53; }
+.secondary > [open], .secondary > [role=status] { grid-column: 1 / -1; min-width: 0; }
+.secondary .lotDetails > summary:hover { text-decoration: underline; }
+.lotDetails > summary:focus-visible { outline: 3px solid #08786b; outline-offset: -3px; }
+.pastVerdict { font-size: .875rem; margin: 0; color: var(--muted); }
+.lotDetails [data-individual-jury-receipt] { padding: 4px 12px 10px; }
+.lotSheet:has(+ .secondary) { padding-bottom: 6px; }
+.secondary .lotDetails > summary { justify-content: flex-end; }
+.secondary .lotDetails[open] > summary { justify-content: flex-start; }
+
+.lot :is(button,a):has([data-harvest-art]) { padding-block: 4px; }
+.overflowActions { --harvest-art-size: 32px; }

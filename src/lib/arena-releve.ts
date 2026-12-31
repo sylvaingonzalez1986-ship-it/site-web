@@ -6,7 +6,7 @@ export type ArenaReleveScene = "arrival" | "renovation" | "culture" | "packing";
 export type ArenaReleveMeetingId = "expansion" | "workshop" | "business" | "social" | "merch" | "bank" | "community" | "notebook";
 
 export const ARENA_RELEVE_SCENES: Record<ArenaReleveScene, string> = {
-  arrival: "/contest/releve/arrival-sylvain-v1.webp",
+  arrival: "/contest/releve/arrival-sylvain-v2.webp",
   renovation: "/contest/releve/renovation-sylvain-v1.webp",
   culture: "/contest/releve/culture-sylvain-v1.webp",
   packing: "/contest/releve/packing-sylvain-v1.webp",

@@ -94,7 +94,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
  const dashboardId=useId();
  const [offer,setOffer]=useState<Offer|null>(null);
  const draftKey=useRef<string|null>(null);
- const quickFill=useRef<HTMLDetailsElement>(null);
+ const quickFill=useRef<HTMLDivElement>(null);
  const quotePanel=useRef<HTMLElement>(null);
  const lifeHeading=useRef<HTMLHeadingElement>(null);
  const opener=useRef<HTMLElement|null>(null), confirmHeading=useRef<HTMLParagraphElement>(null), nextAction=useRef<HTMLParagraphElement>(null);
@@ -622,7 +622,18 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
   {view&&living&&zone&&!bed&&item&&<>
    <h4 className={mixStyles.prepTitle}>Préparer le sol · {zone.area} m² · {litres(volume)}</h4>
    {pot?.nextModel||zone.lotId?<p>Libère d’abord le pot ou le mélange réservé.</p>:null}
-   <div className={mixStyles.startBed} data-bed-shop>
+   <div data-bed-shop>
+   <div ref={quickFill} className={mixStyles.quickFill} tabIndex={-1} data-bed-quick-fill>
+    <p>Terreau · {litres(stock)} en stock{packs>0?` · il manque ${litres(volume-stock)}`:" · aucun achat"}</p>
+    {packs>0&&<p>{packs} {packs===1?"sac inclus":"sacs inclus"} dans le prix. Le surplus reste en stock.</p>}
+    <button type="button" className={board.control} data-primary data-sylvain-target={!mixQuote?"prepare-bed-fill":undefined}
+     disabled={unavailable||!!pot?.nextModel||!!zone.lotId||cost>view.cashCents||!!offer}
+     onClick={()=>choose({action:"bed-fill",zoneId,expectedArea:zone.area,expectedCents:cost},`Remplir le bac de ${zone.name} avec ${litres(volume)} de terreau${packs>0?` (achat inclus : ${formatKqCash(cost)})`:" (aucun achat)"} ?`,"Bac rempli. Tu peux choisir un paillage ou préparer le semis.")}>
+     Remplir le bac · {litres(volume)} · {formatKqCash(cost)}</button>
+    {offer?.command.action==="bed-fill"&&confirmation}
+    {cost>view.cashCents&&<p>Il manque {formatKqCash(cost-view.cashCents)} pour acheter le terreau.</p>}
+   </div>
+   <div className={mixStyles.startBed}>
    {capacity&&composition&&<details data-bed-mix-form onToggle={event=>{
     if(!event.currentTarget.open&&offer&&(offer.reprice||offer.command.action==="bed-mix"))event.currentTarget.open=true;
    }}><summary data-bed-compose-now data-sylvain-target="prepare-bed-options">
@@ -688,8 +699,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
        data-bed-show-plain data-primary disabled={unavailable||!!offer} onClick={()=>{
         const target=quickFill.current;
         if(!target)return;
-        target.open=true;
-        target.querySelector("summary")?.focus({preventScroll:true});
+        target.focus({preventScroll:true});
         target.scrollIntoView({block:"start"});
        }}>Voir le terreau seul · {formatKqCash(cost)}</button>}
      </div>:<div className={mixStyles.checkout}>
@@ -738,15 +748,6 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
      {!showBoth&&<KqBedWaterDetails profile={mixQuote.profile}/>}
     </section>}
    </details>}
-   <details ref={quickFill} className={mixStyles.quickFill} data-bed-quick-fill onToggle={event=>{if(!event.currentTarget.open&&offer?.command.action==="bed-fill")event.currentTarget.open=true;}}>
-    <summary>Terreau seul{packs>0?` · ${formatKqCash(cost)}`:""}</summary>
-    <p>{packs>0?`${litres(stock)} en stock · ${packs} ${packs===1?"sac inclus":"sacs inclus"} dans le prix.`:"Tu as assez de terreau, sans achat."}</p>
-    <button type="button" className={board.control} data-sylvain-target="prepare-bed-fill" disabled={unavailable||!!pot?.nextModel||!!zone.lotId||cost>view.cashCents||!!offer}
-     onClick={()=>choose({action:"bed-fill",zoneId,expectedArea:zone.area,expectedCents:cost},`Remplir le bac de ${zone.name} avec ${litres(volume)} de terreau${packs>0?` (achat inclus : ${formatKqCash(cost)})`:" (aucun achat)"} ?`,"Bac rempli. Tu peux choisir un paillage ou préparer le semis.")}>
-     {packs>0?`Acheter le terreau et remplir · ${formatKqCash(cost)}`:"Remplir avec du terreau seul"}</button>
-    {offer?.command.action==="bed-fill"&&confirmation}
-    {cost>view.cashCents&&<p>Ta trésorerie ne couvre pas le remplissage.</p>}
-   </details>
      <details className={mixStyles.shelfDetails} data-bed-ingredients onToggle={event=>{if(!event.currentTarget.open&&offer&&!offer.reprice&&["buy","buy-seed-kit"].includes(offer.command.action))event.currentTarget.open=true;}}>
       <summary><Package size={18} aria-hidden="true"/> Point boutique · Stocks et achats</summary>
       <ul className={mixStyles.shopEntries}>
@@ -778,6 +779,7 @@ export function KqLivingBedControls({liquidNeed,lastNutritionAt,renderCare,careI
    <KqContextCourse disabled={busy||!!offer} article={KQ_SUBSTRATE_COURSE} sources={KQ_SUBSTRATE_SOURCES}
     opening="Comprendre le mélange" returnLabel="Reprendre mon mélange"
     cues={[{label:"Capacité de ce bac",value:litres(volume)}]}/>
+   </div>
 
   </>}
   {zone&&living&&bed&&readiness&&<>

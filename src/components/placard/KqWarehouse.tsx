@@ -51,7 +51,7 @@ import { KqWarehouseCultureRoom } from "./KqWarehouseCultureRoom";
 import { KqWarehouseCareOrders, type WarehouseCareTarget } from "./KqWarehouseCareOrders";
 import { getKqSowingSoilStatus, KQ_MEDIUM_ROUTE, type KqMediumSnapshot } from "@/lib/kq-medium-recipes";
 import { WAREHOUSE_FIRST_STEPS, type WarehouseFirstStep } from "@/lib/kq-warehouse-first-step";
-import { getKqWarehouseBedDestination } from "@/lib/kq-warehouse-bed-destination";
+import { getKqWarehouseBedDestination, getSingleFreeBed } from "@/lib/kq-warehouse-bed-destination";
 import { KQ_WOOD_BED_CODE } from "@/lib/kq-wood-bed";
 import { useWarehouseCareOrders } from "./useWarehouseCareOrders";
 import type { KqGrowRoomEvent } from "./KqGrowRoomModel";
@@ -81,6 +81,7 @@ import { KqWarehouseCleaningPanel } from "./KqWarehouseSupplies";
 import { useWarehousePreparations } from "./useWarehousePreparations";
 import KqWarehouseSecurity from "./KqWarehouseSecurity";
 import type { KqWarehouseSecuritySnapshot } from "@/lib/kanab-quest-warehouse-security";
+import { getKqCultivationClock } from "@/lib/kanab-quest-buddie-cultivation";
 import { getKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { getKqBuddieSelectionContext } from "./KqBuddieCultivationStats";
 import { KqFarmAgenda } from "./KqFarmAgenda";
@@ -173,11 +174,12 @@ function ZoneDialogAction({ onClick, children, disabled, action, className, leav
   return <button type="button" className={className} disabled={disabled} data-warehouse-zone-action={action} onClick={() => leave ? navigate(onClick) : onClick()}>{children}</button>;
 }
 
-export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomEquipmentTrial = true, roomLife, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, capacityForDryingLot, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, renderZoneCulture, initialCultureOpen = false, initialCultureRunId, initialCultureCare = false, onCloseCulture, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
+export function KqWarehouse({ embedded = false, workspaceNavigation = false, roomEquipmentTrial = true, roomLife, roomLinks, draftOwnerId, initialSection = "equipment", initialWorkshopTab = "trim", initialFlowerId, capacityForDryingLot, initialEmployeeId, initialEquipmentCode, initialZoneId, initialCareOverview = false, initialShopOpen = false, initialShopDepartment, initialStorageEquipmentOpen = false, draftStore, renderZoneHealth, renderZoneCulture, initialFreeBed, initialCultureOpen = false, initialCultureRunId, initialCultureCare = false, onCloseCulture, onOpenCulture, onOpenMarket, onOpenHarvests, onOpenStaff, onOpenPostHarvest, onClose, onReturnToVillage, contextNavigation, onGuideTools, onOpenWarehouse }: {
   embedded?: boolean; workspaceNavigation?: boolean; roomEquipmentTrial?: boolean; roomLife?: RoomLifeAdapter; roomLinks?: Partial<Record<KqFarmRoomId, string>>; draftOwnerId?: string; initialSection?: "equipment" | "storage" | "processing" | "irrigation" | "drying"; initialWorkshopTab?: "trim" | "machines"; initialFlowerId?: string; capacityForDryingLot?: string; initialEmployeeId?: string; initialEquipmentCode?: string | null; initialZoneId?: string | null; initialCareOverview?: boolean; initialShopOpen?: boolean; initialStorageEquipmentOpen?: boolean; onClose: () => void;
   draftStore?: { read: (revision: number) => KqWarehouseState | null; write: (state: KqWarehouseState) => void };
   initialShopDepartment?: KqWarehouseDepartment;
   renderZoneCulture?: (selection: { zoneId?: string; runId?: string; focusCare?: boolean; focusVariety?: boolean }, controls: { close: () => void; openCare?: () => void; openHealth?: () => void; healthInBed?: boolean; openEquipment?: () => void; onBusyChange?: (busy: boolean) => void }) => ReactNode;
+  initialFreeBed?: boolean;
   initialCultureOpen?: boolean;
   initialCultureCare?: boolean;
   initialCultureRunId?: string;
@@ -727,7 +729,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       if (!response.ok) throw new Error(result.error || "Cet aménagement n’a pas pu être enregistré.");
       if (!isKqWarehouseState(result.state) || !Number.isSafeInteger(result.revision) || result.revision <= snapshot.revision || !Number.isSafeInteger(result.cashCents) || result.cashCents < 0 || result.productionReservation !== undefined && !isKqProductionReservation(result.productionReservation)) throw new Error("Le reçu est incomplet. Réessaie la même confirmation pour vérifier son résultat.");
       if (mounted.current) {
-        setSnapshot({ serverNow: snapshot.serverNow, cutoverAt: snapshot.cutoverAt, ...result }); setDraft(result.state); setPlacementCode(null); setFixtureTarget(null); clearCoverage();
+        setSnapshot({ serverNow: snapshot.serverNow, businessStartedAt: snapshot.businessStartedAt, cutoverAt: snapshot.cutoverAt, ...result }); setDraft(result.state); setPlacementCode(null); setFixtureTarget(null); clearCoverage();
         const placed = pendingPotPlacement.current;
         pendingPotPlacement.current = null;
         if (placed && !api.isTutorial && !activeRuns.some(run => run.zoneId === placed.zoneId && run.stageIndex < 5)) {
@@ -1288,7 +1290,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     restoreZoneFocus();
   }
   function acceptZoneRemoval(value: KqWarehouseViewSnapshot, receipt: KqWarehouseRemovalReceipt) {
-    setSnapshot(value); setDraft(value.state); setSelectedId(null); setZoneMenuId(null); setZoneDialogId(null);
+    setSnapshot(current => ({ serverNow: current?.serverNow, businessStartedAt: current?.businessStartedAt, cutoverAt: current?.cutoverAt, ...value })); setDraft(value.state); setSelectedId(null); setZoneMenuId(null); setZoneDialogId(null);
     setPlacementCode(null); setError(""); setStaleDraft(null);
     setNotice(`Zone supprimée. ${receipt.soldCount ? `${formatKqCash(receipt.resaleCents)} versés au portefeuille. ` : ""}${receipt.keptCount ? `${receipt.keptCount} élément${receipt.keptCount > 1 ? "s" : ""} conservé${receipt.keptCount > 1 ? "s" : ""} en réserve.` : ""}`);
     restoreZoneFocus();
@@ -1610,7 +1612,12 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     disabled: dirty || locked || workInProgress || !!reservation || loading || saveOutcome !== "idle" } : undefined;
   const linkedZoneId = initialZoneId ?? (initialCultureRunId ? activeRuns.find(run => run.runId === initialCultureRunId || run.leaderRunId === initialCultureRunId)?.zoneId
     ?? snapshot?.completedRuns?.find(run => run.runId === initialCultureRunId)?.zoneId : undefined);
-  const directBedZone = linkedZoneId ? snapshot?.state.zones.find(zone => zone.id === linkedZoneId) : undefined;
+  const freeBed = initialFreeBed && unifiedZone && !linkedZoneId && !initialCultureRunId && !initialCultureOpen
+    && !initialShopOpen && !initialCare && !initialEquipmentCode && !postHarvestView && snapshot && zoneCultures
+    && !loading && !error && !dirty && !staleDraft && !editing && !workInProgress && !locked && !menuZone && !shopOpen
+    ? getSingleFreeBed(snapshot.state.zones, lockedZoneIds, isKqWarehouseZoneOperational)
+    : undefined;
+  const directBedZone = linkedZoneId ? snapshot?.state.zones.find(zone => zone.id === linkedZoneId) : freeBed;
   const directBedDestination = directBedZone ? getKqWarehouseBedDestination(directBedZone.optionCodes,
     growingRuns.find(run => run.zoneId === directBedZone.id), reservation?.zoneId === directBedZone.id) : null;
   useEffect(() => {
@@ -1666,7 +1673,9 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [sampledTime]);
   const serverTime = clockSample && clockSample.sampledTime === sampledTime ? clockSample.now : Date.parse(sampledTime ?? "");
-  const calendar = calendarOrigin && Number.isFinite(Date.parse(calendarOrigin)) && Number.isFinite(serverTime) ? getKqFarmDate(calendarOrigin, serverTime) : null;
+  const cultivationClock = getKqCultivationClock(serverTime, snapshot?.cutoverAt);
+  const calendar = calendarOrigin && Number.isFinite(Date.parse(calendarOrigin)) && cultivationClock
+    ? getKqFarmDate(calendarOrigin, serverTime, cultivationClock.cutoverMs) : null;
   const cleaning = preparations.state?.cleaning;
   const cleaningStep = cleaning?.vacuum.pending ? "vacuum" : cleaning?.mop.pending ? "mop" : undefined;
   const cleaningPending = cleaningStep ? cleaning?.[cleaningStep].pending : null;
@@ -2820,7 +2829,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
       </div>}
       <div className={board.masthead} data-arena-tour="warehouse">
         <KqChapterHeading tabIndex={planFirst ? -1 : undefined} level={planFirst ? 1 : 2} title={postHarvestView === "drying" ? "Le Séchoir" : postHarvestView === "storage" ? "Le Stockage" : room === "processing" ? "Atelier" : "Entrepôt"} titleId={`${id}-title`} compact actions={<div className={board.headingActions}>
-          {calendar && calendarOrigin && <KqFarmAgenda origin={calendarOrigin} now={serverTime} runs={activeRuns} preparations={preparations.state}
+          {calendar && calendarOrigin && <KqFarmAgenda origin={calendarOrigin} now={serverTime} cutoverMs={cultivationClock?.cutoverMs} runs={activeRuns} preparations={preparations.state}
             care={orders.error ? undefined : orders.state} lots={storageError ? undefined : storage?.lots} labelZone={labelZone} dryingCapacityGrams={installedSummary?.dryingCapacityGrams} />}
           <div className={board.wallet}><small>Trésorerie</small><strong>{snapshot ? formatKqCash(snapshot.cashCents) : "—"}</strong></div>
           {!postHarvestView && !spacesOn && alerts.length > 0 && <button className={board.control} type="button" data-warehouse-priorities data-alert-count="positive" disabled={!snapshot || workInProgress} onClick={openPriorities}>
@@ -3121,7 +3130,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
                     onChanged={acceptWallet} onBusyChange={setSecurityBusy} onSelectZone={id => { setSelectedId(id); showDrawingPlan(); }} calendarOrigin={calendarOrigin} />
                 </div>}
               </aside>
-              {showBuddieDock && <KqWarehouseBuddieDock warehouse={draft} previewZoneId={selectedId ?? undefined} plantedOn={calendar?.isoDate} buddies={buddies} runs={activeRuns} zones={draft.zones} disabled={locked} open={buddiesOpen} onOpenChange={setBuddiesOpen} selectedCode={pickedBuddie} onPick={pickBuddie} onDragPoint={dragBuddie} onDrop={dropBuddie} />}
+              {showBuddieDock && <KqWarehouseBuddieDock warehouse={draft} previewZoneId={selectedId ?? undefined} plantedOn={calendar?.isoDate} clock={cultivationClock} buddies={buddies} runs={activeRuns} zones={draft.zones} disabled={locked} open={buddiesOpen} onOpenChange={setBuddiesOpen} selectedCode={pickedBuddie} onPick={pickBuddie} onDragPoint={dragBuddie} onDrop={dropBuddie} />}
               {mainPlanReview}
             </div>}
             {room !== "culture" && <div className={board.wideActivity} id={postHarvestView ? `${id}-postharvest-room` : `${id}-activity`}
@@ -3304,7 +3313,7 @@ export function KqWarehouse({ embedded = false, workspaceNavigation = false, roo
             </ZoneMenuTools>
           </> : zoneMenuPage === "buddies" && !("kind" in menuZone) ? <div data-warehouse-zone-buddies>
             <p>Le Buddie choisi sera affecté à cette zone. Enregistre le plan pour valider.</p>
-            <KqBuddieCarousel cultivationContext={calendar && draft ? getKqBuddieSelectionContext(draft, menuZone.id, calendar.isoDate, labelZone(menuZone.id)) : undefined} buddies={KQ_BUDDIES.filter(buddie => buddies?.ownedBuddieCodes.includes(buddie.code))} artwork={{}} selectedCode={menuZone.buddieCode ?? ""} rotation={buddies?.buddieRotation ?? null} compactRotation title="Choisir un Buddie" id={`${id}-zone-buddies`} disabled={selectedLocked} unavailableReasons={Object.fromEntries(activeRuns.map(run => [run.buddieCode, "Ce Buddie est déjà en culture."]))} onSelect={code => assignBuddie(code, menuZone, true)} />
+            <KqBuddieCarousel cultivationContext={calendar && draft ? getKqBuddieSelectionContext(draft, menuZone.id, calendar.isoDate, labelZone(menuZone.id), cultivationClock) : undefined} buddies={KQ_BUDDIES.filter(buddie => buddies?.ownedBuddieCodes.includes(buddie.code))} artwork={{}} selectedCode={menuZone.buddieCode ?? ""} rotation={buddies?.buddieRotation ?? null} compactRotation title="Choisir un Buddie" id={`${id}-zone-buddies`} disabled={selectedLocked} unavailableReasons={Object.fromEntries(activeRuns.map(run => [run.buddieCode, "Ce Buddie est déjà en culture."]))} onSelect={code => assignBuddie(code, menuZone, true)} />
             {notice && <p role="status" data-warehouse-buddie-save-status>{notice}</p>}
             {dirty && quoteReview(<button type="button" className={styles.primary} data-warehouse-zone-save-buddie disabled={saveLocked || !!selectedRun || !!selectedProduction || !quote || !affordable || adoptionBlocked || productionInstallationBlocked} onClick={async () => {
               buddieSaveFocus.current = menuZone.id;

@@ -40,3 +40,7 @@
   .table td::before { content: attr(data-label); color: #456052; font-size: .875rem; }
   .quickActions button { width: 100%; }
 }
+.inventoryDetails { margin-top: 6px; border-block: 1px solid #17292333; }
+.inventoryDetails > summary { cursor: pointer; min-height: 44px; padding-block: 8px; align-content: center; font-size: .875rem; font-weight: 750; }
+.inventoryDetails > summary span { color: #075e53; margin-inline-start: 8px; display: inline-block; }
+.inventoryDetails .help { margin-block: 6px; }

@@ -18,13 +18,14 @@ export function KqAlbumSummary({ label, owned, total, quantity, quantityLabel }:
   </section>;
 }
 
-export function KqAlbumSearch({ children, active, matches }: {
+export function KqAlbumSearch({ children, active, matches, label }: {
+  label?: string;
   children: ReactNode;
   active: boolean;
   matches: number | null;
 }) {
   return <details className={styles.searchTools}>
-    <summary><ListFilter size={18} aria-hidden /><span>Rechercher et filtrer</span>
+    <summary><ListFilter size={18} aria-hidden /><span>{label ?? "Rechercher et filtrer"}</span>
       {active && matches !== null ? <span className={styles.count} role="status">{matches} résultat{matches > 1 ? "s" : ""}</span> : null}
       <ChevronDown size={16} aria-hidden />
     </summary>

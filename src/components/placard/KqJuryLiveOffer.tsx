@@ -43,9 +43,9 @@ export function KqJuryLiveOffer({flowerId,units}:{flowerId:string;units:number|n
   const current=status.key===key?status.state:"loading";
   const offer=current==="ready"?status.preview?.offer:null;
   return <section className={styles.liveOffer} data-jury-live-offer={flowerId} data-state={current} aria-live="polite">
-    <strong>{en?"Current offers":"Offres du moment"}</strong>
+    <strong>{en?"Estimated offer":"Offre estimée"}</strong>
     {offer?<><b data-jury-offer-amount>{formatKqCash(offer.payoutCents)} <small>{en?"game currency":"monnaie du jeu"}</small></b><span>{offer.route} · {offer.policy}</span><span>{fmt.format(offer.inputGrams)} g {en?"covered":"concernés"}{offer.remainderGrams>0? ` · ${fmt.format(offer.remainderGrams)} g ${en?"remaining":"restants"}`:""}</span><span>{en?"Demand":"Demande"} : {fmt.format(offer.demand)} / 100 · {en?"estimate, not guaranteed":"estimation non garantie"}</span></>
       : <span>{current==="loading"?(en?"Checking offers…":"Lecture des offres…"):current==="error"?(en?"Could not refresh offers.":"Impossible d’actualiser les offres."):(en?"No confirmed offer for the current quantity.":"Aucune offre confirmée pour la quantité actuelle.")}</span>}
-    {current!=="loading"&&<button type="button" className={styles.offerRetry} onClick={()=>setAttempt(a=>a+1)}>{en?"Refresh offers":"Actualiser les offres"}</button>}
+    {(current==="error" || current==="empty") && <button type="button" className={styles.offerRetry} onClick={()=>setAttempt(a=>a+1)}>{en?"Refresh offers":"Actualiser les offres"}</button>}
   </section>;
 }

@@ -636,3 +636,21 @@
 .root .labels .label[data-sign-side="top"]::before {top:auto;bottom:-4px;left:70%;transform:rotate(225deg);}
 .root .labels .label[data-sign-side="left"]::before {top:48%; left:auto;right:-4px;transform:rotate(135deg);}
 .root .labels .label.korriganAccess {font:900 15px/1.1 var(--font-display),sans-serif;max-inline-size:96px;padding:4px 7px;}
+
+.root[data-village-stable-hud] > .header[hidden] { display: none; }
+@media (max-width: 620px) {
+  .root[data-village-stable-hud][data-village-arena-hud] .headerActions {
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+  .root[data-village-stable-hud][data-activity-open] .headerActions {
+    grid-template-columns: repeat(2, minmax(44px, 1fr));
+    width: min(100%, 12rem);
+  }
+  .root[data-village-stable-hud][data-activity-open] .headerActions > button {
+    flex-direction: row;
+    gap: .25rem;
+  }
+  .root[data-village-stable-hud][data-activity-open] .headerActions > button > [aria-hidden=true] {
+    --kq-menu-art-size: 1.125rem;
+  }
+}

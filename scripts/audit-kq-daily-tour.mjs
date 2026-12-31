@@ -49,6 +49,10 @@ export async function auditDailyTour({ origin, output, browser, root }) {
         await page.waitForFunction(()=>document.querySelectorAll("[data-daily-action]").length===3);
         await page.evaluate(()=>document.fonts.ready);
         assert.deepEqual(await page.$$eval("[data-daily-action]",rows=>rows.map(r=>r.getAttribute("data-daily-action"))),["culture","lot","arena"]);
+        assert.equal(await page.$$eval("[data-placard-next-action]",nodes=>nodes.length),1,"une seule priorité à l’arrivée");
+        assert.ok(await page.$('[data-daily-action="culture"][data-placard-next-action]'),"le tour porte directement la priorité");
+        assert.equal(await page.$('[data-resume-notice="ready-lots"]'),null,"pas de double accès à la vente");
+        assert.equal(await page.$$eval('[data-kq-daily-tour] [data-tone="gold"]',nodes=>nodes.length),1);
         // The arrival itself must not show a stale navigation overlay. Also
         // require the complete controls in the actual scroll panel, not just
         // their nominal dimensions (the previous landscape footer was clipped).
@@ -68,7 +72,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
               const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
               return {text:el.textContent,w:r.width,h:r.height,top:r.top,bottom:r.bottom,clipTop:top,clipBottom:bottom,full:r.top>=top&&r.bottom<=bottom&&r.left>=left&&r.right<=right,hit:!!hit&&el.contains(hit)};
             });
-            return controls.length===5&&controls.every(g=>g.w>=44&&g.h>=44&&g.full&&g.hit)?controls:false;
+            return controls.length===4&&controls.every(g=>g.w>=44&&g.h>=44&&g.full&&g.hit)?controls:false;
           },{timeout:10000});
           return values.jsonValue();
         };
@@ -76,7 +80,19 @@ export async function auditDailyTour({ origin, output, browser, root }) {
         try{geometry=await visibleControls();}
         catch(error){await take("tour-arrivee-echec");throw error;}
         assert.equal(await page.$eval(visibleTour,node=>node.scrollWidth<=node.clientWidth+1),true);
+        await page.waitForFunction(()=>[...document.querySelectorAll("[data-daily-action] > img")].every(i=>i.complete&&i.naturalWidth>0));
+        assert.deepEqual(await page.$$eval("[data-daily-action] > img",els=>els.map(i=>i.dataset.kqGesture)),["des","vendre","cartes"]);
         await take("tour-ouvert");
+        if(width===390 && !process.env.KQ_DAILY_CONTINUITY_ONLY && !process.env.KQ_DAILY_RENDEZVOUS_ONLY && !process.env.KQ_VILLAGE_EVOLUTION_ONLY){
+          await page.evaluate(()=>{window.__control.storage("malformed");window.__control.notify("kq:storage-updated");});
+          await page.waitForSelector("[data-resume-retry]",{visible:true,timeout:10000});
+          await page.evaluate(()=>window.__control.storage("known"));
+          await page.focus("[data-resume-retry]");
+          await page.keyboard.press("Enter");
+          await page.waitForFunction(()=>!document.querySelector("[data-resume-retry]")&&document.activeElement?.id==="daily-tour-heading",{timeout:10000});
+          assert.ok(await page.$('[data-daily-action="culture"][data-placard-next-action]'));
+          report.keyboardRecovery=true;
+        }
         if(process.env.KQ_DAILY_CONTINUITY_ONLY==="1") {
           const closeTour=async()=>{await tap(visibleTour+' footer button');await page.waitForSelector(visibleTour,{hidden:true});await page.waitForSelector('[data-kq-daily-shortcut]',{visible:true});};
           await closeTour();
@@ -87,6 +103,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
           assert.match(await page.$eval('[data-daily-action="culture"]',e=>e.textContent),/Avant.*Paris/);
           assert.match(await page.$eval('[data-daily-action="culture"] button',e=>e.textContent),/Ouvrir le bilan/);
           await page.waitForFunction(()=>document.querySelector('[data-placard-next-action][data-priority="culture"]')?.textContent.includes('Bilan à enregistrer'));
+          await page.waitForSelector('[data-daily-action="culture"] > [data-kq-gesture="enregistrer"]');
           await take("bilan-a-enregistrer");
           await closeTour();
           await page.evaluate(()=>window.__control.notify("arena:progress-updated"));
@@ -97,7 +114,13 @@ export async function auditDailyTour({ origin, output, browser, root }) {
           // Press Arena and hold before the new event arrives. The popup cannot
           // steal the deliberate input. The pending action must still exist on return.
           const arenaHud='[data-village-arena-daily]';
-          const point=await page.$eval(arenaHud,e=>{const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};});
+          // On short screens the closing tap can leave the village header above the viewport.
+          const point=await page.$eval(arenaHud,e=>{
+            e.scrollIntoView({block:"nearest",behavior:"instant"});
+            const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+            return {x,y,hit:e.contains(document.elementFromPoint(x,y))};
+          });
+          assert.ok(point.hit,"la commande Arène reçoit le premier contact");
           await page.touchscreen.touchStart(point.x,point.y);
           await page.evaluate(()=>{window.__dailyEvent='event-after-player-input';window.__control.notify('arena:progress-updated');});
           await new Promise(r=>setTimeout(r,1000));
@@ -421,7 +444,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
           await page.waitForSelector('[data-placard-stage="market"]',{visible:true});
           assert.equal(new URL(page.url()).searchParams.get("section"),"sales");
         } else {
-          await tap(visibleTour+" header button");
+          await tap(visibleTour+" footer button");
           await page.waitForSelector(visibleTour,{hidden:true});
           await page.evaluate(()=>{window.__dailyEvent="next-confirmed";window.__control.notify("arena:progress-updated");});
           await page.waitForSelector(visibleTour,{visible:true});
@@ -477,7 +500,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
         await new Promise(r=>setTimeout(r,500));
         assert.equal(await page.$('[data-kq-daily-tour]'),null);
         assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.query==='?action=board').length),0);
-        await page.tap('[data-sylvain-guide] [aria-label="Fermer le guide"]');
+        await page.tap('[data-sylvain-guide] [data-sylvain-control="close"]');
         await page.waitForSelector('[data-daily-result="ranked"]',{visible:true});
         assert.equal(await page.evaluate(()=>window.__calls.filter(c=>c.method!=='GET').length),0);
         report.guideDeferred=true;
@@ -519,7 +542,7 @@ export async function auditDailyTour({ origin, output, browser, root }) {
       await guidePage.waitForSelector("[data-sylvain-guide]:not([hidden])",{visible:true});
       await guidePage.waitForFunction(()=>window.__calls?.some(c=>c.path.endsWith("/storage"))&&window.__calls?.some(c=>c.path.endsWith("/runs")));
       assert.equal(await guidePage.$("[data-kq-daily-tour]"),null,"guide jamais interrompu");
-      await guidePage.tap('[data-sylvain-guide] [aria-label="Fermer le guide"]');
+      await guidePage.tap('[data-sylvain-guide] [data-sylvain-control="close"]');
       await guidePage.waitForSelector("[data-kq-daily-tour]",{visible:true});
       assert.equal(await guidePage.$("[data-kq-navigation-feedback]"),null,"tour après guide sans loader parasite");
       report.guideDeferred=true;

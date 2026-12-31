@@ -91,7 +91,7 @@ try {
     await noOverflow();await shot('circuits-'+width);
     await page.click('[aria-label="Voir l’offre Grossistes"]');
     await click('Voir le montant net');await page.waitForSelector('dialog[open]');
-    assert(await page.$eval('dialog[open]',element=>element.textContent.includes('Versé au portefeuille')),'Net payout visible before committing');
+    assert(await page.$eval('dialog[open]',element=>element.textContent.includes('Net prévu')),'Net payout visible before committing');
     await click('Confirmer');await page.waitForFunction(()=>document.querySelector('#commerce-step-title')?.textContent==='Vente terminée');
     assert.deepEqual(await page.evaluate(()=>window.__actions.map(action=>action.action)),['prepare','quote','sell']);
     await noOverflow();

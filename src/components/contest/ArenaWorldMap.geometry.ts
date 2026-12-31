@@ -15,7 +15,7 @@ export type ArenaMapPlaceShape = {
 export const ARENA_MAP_SCENE = {
   width: 1536,
   height: 1024,
-  image: "/contest/map/arena-roman-sylvain-v7.webp",
+  image: "/contest/map/arena-roman-sylvain-v8.webp",
   alt: "Vu de dos, Loïc se tient en hauteur dans les gradins de l’arène romaine. À sa droite, son téléphone affiche le carnet de dégustation ; à sa gauche se trouve le panneau des classements. En contrebas, au centre de l’arène, une estrade porte une table où le plan du village est posé à plat sous une bulle de verre.",
 } as const;
 

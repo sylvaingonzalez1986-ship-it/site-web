@@ -23,7 +23,7 @@ const ACTION_RESULTS = {
 } as const;
 const STAGES = ['locked', 'opened', 'emptied', 'renovated'] as const;
 const PORTRAITS = {
-  locked: { src: '/contest/releve/arrival-sylvain-portrait-v1.webp', anchor: [53, 46], camera: 38 },
+  locked: { src: '/contest/releve/arrival-sylvain-portrait-v2.webp', anchor: [53, 46], camera: 38 },
   opened: { src: '/contest/releve/clearing-sylvain-portrait-v1.webp', anchor: [65, 61], camera: 38 },
   emptied: { src: '/contest/releve/worksite-sylvain-portrait-v1.webp', anchor: [72, 66], camera: 42 },
   renovated: { src: '/contest/releve/renovation-sylvain-portrait-v1.webp', anchor: [55, 51], camera: 42 },

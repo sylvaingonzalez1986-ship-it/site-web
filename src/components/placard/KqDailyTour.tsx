@@ -1,7 +1,9 @@
 "use client";
 import Image from "next/image";
-import { ArrowRight, Bell, BellOff, X } from "lucide-react";
-import { KqPrintedArt } from "./KqPrintedArt";
+import type { Ref } from "react";
+import { ArrowRight, Bell, BellOff } from "lucide-react";
+import { KqGestureArt } from "./KqGestureArt";
+import { dailyGesture } from "./kq-next-gesture";
 import { useKqLanguage } from "./KqLanguage";
 import { dailyCultureActionKey, dailyCultureCopy, type DailyTourAction } from "@/lib/kq-daily-tour";
 import styles from "./KqDailyTour.module.css";
@@ -11,48 +13,61 @@ function describe(action: DailyTourAction, lang:"fr"|"en") {
   if (action.kind === "culture") {
     const copy = dailyCultureCopy(action.culture, lang);
     return {
-      art: "warehouse" as const, tone: "gold", eyebrow: en?"Action required":"Action requise",
+      tone: "gold", eyebrow: en?"Action required":"Action requise",
       title: copy.title, detail: [copy.zone, copy.deadline].filter(Boolean).join(" · "),
       button: copy.button,
     };
   }
   if (action.kind === "lot") return {
-    art: "harvest" as const, tone: action.exposed ? "gold" : "teal", eyebrow: action.exposed ? en?"To protect":"À protéger" : action.matured ? en?"In storage":"Dans ton stockage" : en?"Ready to sell":"Prêt à vendre",
-    title: action.exposed ? en?"Storage to check":"Rangement à vérifier" : action.matured ? en?"Curing complete":"Affinage terminé" : en?"Batch available":"Lot disponible",
-    detail: action.count + (en?" batch":" lot") + (action.count === 1?"":"s") + (action.exposed ? en?" without confirmed storage":" sans rangement confirmé" : action.matured ? en?" to view":" à consulter" : en?" ready to sell":action.count === 1 ? " prêt à vendre" : " prêts à vendre"), button: action.exposed || action.matured ? en?"My harvests":"Mes récoltes" : en?"Sell":"Vendre",
+    tone: action.exposed ? "gold" : "teal", eyebrow: action.exposed ? en?"To protect":"À protéger" : action.matured ? en?"In storage":"Dans ton stockage" : en?"Ready to sell":"Prêt à vendre",
+    title: action.exposed ? en?"Storage to check":"Rangement à vérifier" : action.matured ? en?"Curing complete":"Affinage terminé"
+      : en ? action.count + (action.count === 1 ? " batch to sell" : " batches to sell") : action.count + (action.count === 1 ? " lot à vendre" : " lots à vendre"),
+    detail: action.exposed || action.matured ? action.count + (en?" batch":" lot") + (action.count === 1?"":"s") + (action.exposed ? en?" without confirmed storage":" sans rangement confirmé" : en?" to view":" à consulter") : "",
+    button: action.exposed || action.matured ? en?"My harvests":"Mes récoltes" : en?"View batches":"Voir les lots",
   };
   if(action.result){
     const result=action.result;
     const date=new Intl.DateTimeFormat(en?"en-GB":"fr-FR",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(result.day+"T12:00:00Z"));
-    return {art:"arena" as const,tone:"blue",eyebrow:(en?"Closed · ":"Clôture · ")+date,
+    return {tone:"blue",eyebrow:(en?"Closed · ":"Clôture · ")+date,
       title:result.rank===null&&result.protected?(en?"Result to discover":"Résultat à découvrir"):result.rank===null?(en?"Entry closed":"Dépôt clos"):(en?"Your arena result":"Ton résultat d’Arène"),
-      detail: result.rank===null&&result.protected?(en?"Suspense kept.":"Surprise gardée."):result.rank===null?(en?"No ranked duel":"Aucune confrontation classée"):"#"+result.rank+" · "+result.points.toLocaleString(en?"en-GB":"fr-FR")+" pts",
+      detail: result.rank===null&&result.protected?(en?"Suspense kept.":"Résultat masqué."):result.rank===null?(en?"No ranked duel":"Aucune confrontation classée"):"#"+result.rank+" · "+result.points.toLocaleString(en?"en-GB":"fr-FR")+" pts",
       button:result.rank===null?(en?"Details":"Détails"):(en?"Results":"Résultats")};
   }
-  return { art: "arena" as const, tone: "blue", eyebrow: en?"9 pm rendezvous":"Rendez-vous de 21 h", title: en?"Today’s Arena":"L’Arène du jour", detail: en?"Open · Paris time":"Partie ouverte · heure de Paris", button: en?"Play":"Jouer" };
+  return { tone: "blue", eyebrow: "", title: en?"Today’s Arena":"L’Arène du jour", detail: en?"Open · 9 pm Paris time":"Ouverte · 21 h (Paris)", button: en?"Play":"Jouer" };
 }
 
-export function KqDailyTour({ actions, partial, onAction, onLater, onPlayArena, reminders, onReminders, resultsStatus, onRetryResults }: {
+export function KqDailyTour({ actions, priority, headingRef, partial, onAction, onLater, onPlayArena, reminders, onReminders, resultsStatus, onRetryResults }: {
+  headingRef?: Ref<HTMLHeadingElement>;
+  priority?: { key: string; kind: string; title: string; detail: string; label: string };
   actions: DailyTourAction[]; partial: boolean; onAction: (action: DailyTourAction) => void; onLater: () => void;
   onPlayArena:()=>void; reminders:boolean; onReminders:(enabled:boolean)=>void;
   resultsStatus?:"loading"|"confirmed"|"unavailable";onRetryResults?:()=>void;
 }) {
   const {lang}=useKqLanguage();
   const en=lang==="en";
+  const ordered = priority ? [...actions].sort((a,b) => Number(b.key === priority.key) - Number(a.key === priority.key)) : actions;
   return <section className={styles.panel} aria-labelledby="daily-tour-heading" data-kq-daily-tour>
     <header className={styles.head}>
       <Image src="/placard/tutorial/sylvain-culture-v1.webp" alt="" width={72} height={72} unoptimized />
-      <div><h2 id="daily-tour-heading">{en?"Hello, grower!":"Bonjour, chanvrier !"}</h2><p>{en?"Your daily round, prepared by Loïc.":"Ton tour du jour, préparé par Loïc."}</p></div>
-      <button type="button" className={styles.close} aria-label={en?"Close my daily round":"Fermer mon tour du jour"} onClick={onLater}><X aria-hidden="true" size={20} /></button>
+      <h2 id="daily-tour-heading" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{priority ? en ? "Start here" : "À faire maintenant" : en ? "My daily round" : "Mon tour du jour"}</h2>
     </header>
     <div className={styles.tasks}>
-      {actions.map(action => { const task = describe(action,lang); const result=action.kind==="arena"?action.result:undefined;return <article className={styles.task} data-daily-action={action.kind} data-tone={task.tone} data-daily-result={result?(result.rank===null?(result.protected?"protected":"unranked"):"ranked"):undefined} key={action.kind}>
-        <KqPrintedArt kind={task.art} variant="destination" sizes="56px" />
-        <div className={styles.copy}><small>{task.eyebrow}</small><h3>{task.title}</h3><span>{task.detail}</span></div>
+      {ordered.map(action => {
+        const task = describe(action,lang);
+        const result = action.kind === "arena" ? action.result : undefined;
+        const main = action.key === priority?.key ? priority : undefined;
+        const detail = main && !en ? main.detail : task.detail;
+        return <article className={styles.task} data-daily-action={action.kind} data-tone={main ? "gold" : task.tone === "gold" ? "paper" : task.tone}
+          data-placard-next-action={main ? true : undefined} data-priority={main?.kind}
+          data-daily-result={result?(result.rank===null?(result.protected?"protected":"unranked"):"ranked"):undefined} key={action.kind}>
+        <KqGestureArt kind={dailyGesture(action)} size={52} />
+        <div className={styles.copy}>{!main && task.eyebrow && (action.kind !== "lot" || action.exposed) && <small>{task.eyebrow}</small>}
+          <h3>{main && !en ? main.title : task.title}</h3>
+          {detail && <span>{detail}</span>}</div>
         {result&&action.kind==="arena"&&action.currentOpen?<div className={styles.arenaActions}>
           <button type="button" data-tour-result onClick={()=>onAction(action)}>{task.button}<ArrowRight aria-hidden="true" size={15}/></button>
           <button type="button" data-tour-play aria-label={en?"Play or resume today’s Arena":"Jouer ou reprendre l’Arène du jour"} onClick={onPlayArena}>{en?"Play":"Jouer"}<ArrowRight aria-hidden="true" size={15}/></button>
-        </div>:<button type="button" data-tour-result={result?true:undefined} data-daily-culture-target={action.kind === "culture" ? action.culture.runId : undefined} onClick={() => onAction(action)}>{task.button}<ArrowRight aria-hidden="true" size={15}/></button>}
+        </div>:<button type="button" data-tour-result={result?true:undefined} data-daily-culture-target={action.kind === "culture" ? action.culture.runId : undefined} onClick={() => onAction(action)}>{main && !en ? main.label : task.button}<ArrowRight aria-hidden="true" size={15}/></button>}
         {action.kind === "culture" && action.cultures.length > 1 && <details className={styles.otherCultures} data-daily-other-cultures>
           <summary>{en ? "Other crops to check" : "Autres cultures à traiter"} ({action.cultures.length - 1})</summary>
           {action.cultures.slice(1).map(culture => {

@@ -8,9 +8,9 @@ import type { KqStorageSnapshot } from "@/lib/kanab-quest-api";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import styles from "./KqPlacardLobby.module.css";
 
-export function KqVisitChanges({ storageKey, storage, cashCents, readyLotCount, culture, primaryRunId, primaryFlowerId, onCulture, onLot }: {
+export function KqVisitChanges({ storageKey, storage, cashCents, readyLotCount, culture, primaryRunId, visibleFlowerIds, onCulture, onLot }: {
   storageKey: string; storage: KqStorageSnapshot; cashCents: number; readyLotCount: number;
-  culture: KqVillageCultureActivity | null; primaryRunId?: string; primaryFlowerId?: string;
+  culture: KqVillageCultureActivity | null; primaryRunId?: string; visibleFlowerIds: readonly (string | undefined)[];
   onCulture: (runId: string) => void; onLot: (flowerId: string) => void;
 }) {
   const current = useMemo(() => ({
@@ -33,7 +33,7 @@ export function KqVisitChanges({ storageKey, storage, cashCents, readyLotCount, 
   const change = getKqVisitChange(previous, current, storage.lots);
   if (!change) return null;
   const showAction = change.kind === "culture" ? change.runId !== primaryRunId
-    : change.kind === "affinage" && change.flowerId !== primaryFlowerId;
+    : change.kind === "affinage" && !visibleFlowerIds.includes(change.flowerId);
   return <section className={styles.visitChange} aria-label="Depuis ton dernier passage" data-visit-change={change.kind}>
     <p><strong>Depuis ton dernier passage</strong>
       <span>{change.kind === "culture" ? "Une étape de culture est disponible." : change.kind === "affinage"

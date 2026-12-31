@@ -1,5 +1,8 @@
 "use client";
 
+import NextImage from "next/image";
+import {ChevronDown} from "lucide-react";
+import {KqGestureArt} from "./KqGestureArt";
 import {useCallback,useEffect,useId,useMemo,useRef,useState} from "react";
 import {getKqPlantView,type KqPlantCare as Care,type KqPlantCommand} from "@/lib/kq-plant-care";
 import {kqPlantEnvironment} from "@/lib/kq-plant-environment";
@@ -44,6 +47,18 @@ function loadArt(live:boolean){
 type Snapshot={cycle:KqCultureCycle;stageIndex:number;zoneId:string;plantCare:Care|null;serverNow:string;generation?:string;powerOutage?:boolean};
 type Tool=KqPlantCommand["kind"];
 const tools={orient:"Palisser",section:"Tailler",defoliate:"Effeuiller",thin:"Gourmands"};
+const toolArt:Record<Tool,string>={
+ orient:"botte-015-palissage-doux-v1",
+ section:"botte-028-taille-apicale-v1",
+ defoliate:"botte-029-effeuillage-mesure-v1",
+ thin:"botte-036-secateur-propre-v2",
+};
+const targetHint:Record<Tool,string>={
+ orient:"Touche une tige à incliner.",
+ section:"Touche la tige à tailler.",
+ defoliate:"Touche une feuille basse.",
+ thin:"Touche le rameau à retirer.",
+};
 function savedGesture(command:KqPlantCommand) {
  if(command.kind==="section")return command.level?"Coupe haute":"Coupe basse";
  return {orient:"Palissage",defoliate:"Effeuillage",thin:"Retrait d’un rameau"}[command.kind];
@@ -195,14 +210,14 @@ export function KqPlantCare({runId,zoneId,disabled,onSaved,pattern,foliageLabel}
  return <>
   <button type="button" ref={trigger} data-plant-open data-sylvain-target="plant-open" disabled={disabled} onClick={()=>{
    setSnapshot(undefined);setOpen(true);ref.current?.showModal();void act();
-  }}>Conduire</button>
+  }}><KqGestureArt kind="taille" size={32}/>Conduire</button>
   <dialog ref={ref} className={css.sheet} aria-label="Conduite de la plante" data-loic-plant-zone={zoneId} onCancel={e=>{e.stopPropagation();if(busy)e.preventDefault();}}
    onClose={e=>{e.stopPropagation();setOpen(false);trigger.current?.focus();}}>
    <div className={css.head}>
-    <div className={css.headRow}><h3>Conduite de la plante</h3><button type="button" disabled={busy} onClick={()=>ref.current?.close()}>Fermer</button></div>
+    <div className={css.headRow}><h3>Conduire la plante</h3><button type="button" disabled={busy} onClick={()=>ref.current?.close()}>Fermer</button></div>
     <div className={css.gestureStatus}>
      <p role="status">{message}</p>
-     {!needsReview&&snapshot?.plantCare?.last&&<p data-plant-last>Dernier geste du bac : <strong>{savedGesture(snapshot.plantCare.last.command)}</strong> · relevé {snapshot.plantCare.last.tick}</p>}
+     {!needsReview&&snapshot?.plantCare?.last&&<p data-plant-last>Dernier geste · <strong>{savedGesture(snapshot.plantCare.last.command)}</strong> · relevé {snapshot.plantCare.last.tick}</p>}
      {needsReview&&<button type="button" data-plant-review disabled={busy} onClick={()=>void act()}>Vérifier le dernier geste</button>}
     </div>
    </div>
@@ -246,6 +261,7 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
  const hitMarkers=useRef<LightMarkerHit[]>([]);
  const drag=useRef<{pointer:number; x:number; angle:number; moved:boolean} | null>(null);
  const suppressClick=useRef(false);
+ const primaryTouch=useRef<number|null>(null);
  useEffect(()=>{
   const cancel=()=>{
    const d=drag.current;if(!d)return;
@@ -420,14 +436,21 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
  },[art,s,visualState,shown,tool,id,locked,map,after,options,zoom,target,pattern,selected,lightId,canopyObstacle,allMarkers,rayDetails]);
  return <section className={css.body} data-plant-revision={revision} data-loic-plant-preview={map || !!target && candidate !== s || undefined}>
   <div className={css.modes}>
-   {!locked&&<div className={css.tools} role="group" aria-label="Choisir le geste">
-    {(Object.keys(tools) as Tool[]).map(t=><button type="button" key={t} data-plant-tool={t} aria-pressed={!map&&tool===t} onClick={()=>chooseTool(t)}>{tools[t]}</button>)}
+   {!locked&&<div className={css.tools} role="group" data-kq-palette="choices" aria-label="Choisir le geste">
+    {(Object.keys(tools) as Tool[]).map(t=><button type="button" key={t} data-plant-tool={t} aria-pressed={!map&&tool===t} onClick={()=>chooseTool(t)}>
+     <NextImage className={css.toolArt} src={`/app/kanab-quest/cards/${toolArt[t]}.webp`} alt="" width={48} height={72}/>
+     <span>{tools[t]}</span>
+    </button>)}
    </div>}
-   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={toggleLight}>Exposition</button>
+   <button type="button" aria-pressed={map} data-sylvain-target="plant-light" onClick={toggleLight}>
+    <NextImage className={css.lamp} src="/placard/equipment-sylvain-v1/lighting-1.webp" alt="" width={36} height={36}/>
+    Exposition
+   </button>
   </div>
   <div className={css.lens}><canvas ref={canvas} role="img" data-plant-drag={!locked&&!map&&tool==="orient"&&!!target&&!zoom||undefined} aria-label="Plante en coupe. Les repères se choisissent aussi dans la liste."
    onPointerDown={e=>{
     if(!e.isPrimary || drag.current)return;
+    primaryTouch.current=e.pointerType==="touch"?e.pointerId:null;
     suppressClick.current=false;
     if(locked||map||tool!=="orient"||!target||zoom||e.button!==0)return;
     const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
@@ -443,7 +466,10 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
    onPointerUp={e=>{const d=drag.current;if(d?.pointer!==e.pointerId)return;suppressClick.current=d.moved;drag.current=null;}}
    onClick={e=>{
    if(drag.current)return;
-   if("pointerType" in e.nativeEvent && e.nativeEvent.pointerType==="touch" && "isPrimary" in e.nativeEvent && !e.nativeEvent.isPrimary)return;
+   // Chromium may mark even a single touch click as non-primary. Use
+   // the pointer captured at pointerdown to reject a second finger.
+   if("pointerType" in e.nativeEvent&&e.nativeEvent.pointerType==="touch"&&
+     "pointerId" in e.nativeEvent&&e.nativeEvent.pointerId!==primaryTouch.current)return;
    if(suppressClick.current){suppressClick.current=false;return;}
    const rect=e.currentTarget.getBoundingClientRect(),[x,y,k]=camera.current;
    if(map){
@@ -466,7 +492,7 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
   <button type="button" data-plant-loupe className={css.zoom} aria-pressed={zoom} onClick={()=>setZoom(!zoom)}>{zoom?"Plante entière":"Loupe"}</button>
   {failed&&<p role="alert">Dessin indisponible. Utilise la liste des organes.</p>}
   {!map&&close.length>1&&<div className={css.nearby} role="group" aria-label="Cibles proches">
-   <p>Plusieurs organes sont proches. Lequel choisis-tu ?</p>
+   <p>Quel repère vises-tu ?</p>
    {close.slice(0,4).map(candidate=>{const option=options.find(o=>o.id===candidate);return option?<button key={candidate} type="button" onClick={()=>pick(candidate)}>{option.label}</button>:null;})}
    {close.length>4&&<small>Les autres cibles sont dans la liste du geste.</small>}
   </div>}
@@ -498,7 +524,7 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
     </details>}
     {preview&&<button type="button" disabled={busy} onClick={()=>pick("")}>Annuler l’aperçu</button>}
    </div>:observed?<p role="status" data-plant-light-reading>{observed.label} serait retiré par ce geste.</p>:
-     <p>Touche la plante ou choisis un point dans la liste.</p>}
+     <p>Touche la plante ou utilise la liste.</p>}
    <button type="button" data-plant-map-depth aria-pressed={allMarkers} onClick={()=>setAllMarkers(!allMarkers)}>{allMarkers?"Masquer la carte complète":"Afficher la carte complète"}</button>
    {!target&&<button type="button" onClick={toggleLight}>Revenir aux gestes</button>}
   </div>}
@@ -508,8 +534,8 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
    <p>{env.observed?(env.rootVigor<1?"Relevé racinaire · croissance freinée":"Relevé racinaire · pas d’alerte mesurée"):"Relevé racinaire indisponible"}</p>
    {env.vitality!==undefined&&env.vitality<75&&<p>Vitalité au relevé : {env.vitality}/100</p>}
    {canAct&&snapshot.stageIndex<4?<fieldset disabled={busy}>
-    <p className={css.activeTool}>{map?"Aperçu du geste":"Geste"} : {tools[tool]}</p>
-    {live&&tool==="section"&&<div className={css.tools} role="group" aria-label="Hauteur de coupe">
+    {map&&<p className={css.activeTool}>Aperçu · {tools[tool]}</p>}
+    {live&&tool==="section"&&<div className={css.tools} role="group" data-kq-palette="choices" aria-label="Hauteur de coupe">
      {([0,1] as const).map(h=><button type="button" key={h} data-plant-height={h}
       disabled={!available(h)} aria-pressed={height===h} onClick={()=>changeHeight(h)}>{h?"Coupe haute":"Coupe basse"}</button>)}
     </div>}
@@ -523,12 +549,12 @@ function Plant({snapshot,busy,send,pattern,foliageLabel}:{foliageLabel:string|nu
     {basal!==null&&<>
      <p data-plant-opening><span>Espace libre au pied</span> {basal} %{nextBasal!==basal?" → "+nextBasal+" %":""}</p>
     </>}
-    {options.length?<select ref={menu} value={id} aria-label={live&&tool==="section"?"Tige à tailler":"Organe de la plante"} data-sylvain-target="plant-select" onChange={e=>pick(e.target.value)}>
-     <option value="">{close.length?"Repères voisins · choisis":live&&tool==="section"?"Choisir la tige":"Choisir la cible"}</option>
+    {options.length?<div className={css.picker}><select ref={menu} value={id} aria-label={live&&tool==="section"?"Tige à tailler":"Organe de la plante"} data-sylvain-target="plant-select" onChange={e=>pick(e.target.value)}>
+     <option value="">{close.length?"Repères voisins":"Choisir dans la liste"}</option>
      {[...options].sort((a,b)=>Number(close.includes(b.id))-Number(close.includes(a.id))).map(o=><option value={o.id} key={o.id}>{close.includes(o.id)?"• ":""}{o.label}</option>)}
-    </select>:<p>{tool==="thin"?"Aucun rameau latéral à retirer.":basal!==null?"Le pied est déjà dégagé.":"Aucune cible disponible à ce stade."}</p>}
-    {tool==="orient"&&id&&<label>Angle {degree}°<input type="range" min={-60} max={60} value={degree} onChange={e=>setDegree(Number(e.target.value))}/></label>}
-    <p role="status">{target?<strong>{target.label}{live&&tool==="section"?" · "+(level?"coupe haute":"coupe basse"):""}</strong>:tool==="thin"?"Examine le rameau et ses feuilles avant de décider.":basal!==null&&options.length?"Choisis une feuille basse pour dégager le pied.":live&&tool==="section"?"Choisis la hauteur puis touche une tige ou sélectionne-la dans la liste.":"Choisis un repère ou utilise la liste."}</p>
+    </select><ChevronDown size={20} aria-hidden="true"/></div>:<p>{tool==="thin"?"Aucun rameau latéral à retirer.":basal!==null?"Le pied est déjà dégagé.":"Aucune cible disponible à ce stade."}</p>}
+    {tool==="orient"&&id&&<label>Angle {degree}°<input type="range" aria-label="Angle de la tige" aria-valuetext={degree+"°"} min={-60} max={60} value={degree} onChange={e=>setDegree(Number(e.target.value))}/></label>}
+    <p role="status" className={css.target}>{target?<strong>{target.label}{live&&tool==="section"?" · "+(level?"coupe haute":"coupe basse"):""}</strong>:options.length>0&&targetHint[tool]}</p>
     {target&&candidate!==s&&<div className={css.impact} data-plant-impact>
      <strong>Avant de confirmer</strong>
      <dl>

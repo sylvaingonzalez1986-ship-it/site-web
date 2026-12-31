@@ -105,6 +105,10 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
   const followup = (overview || inBed) && run ? getKqCultureFollowup(run.state) : null;
   const gauge = followup && getKqCultureHealthGauge(followup.vitality);
   const clue = followup?.action === "Examiner" && getKqCultureVisibleClue(run?.state.incidentView);
+  // In the open bed, the magnifier already displays the first sign. Keep
+  // the summary clue if it could refer to a different focus or a closed panel.
+  const active = run?.state.incidentView?.observations.filter(o => o.stage !== "controlled") ?? [];
+  const clueInView = inBed && !overview && active.length === 1 && (!observationSelection?.id || observationSelection.id === active[0].id);
   const summary = (overview || inBed) && <section className={healthStyles.cultureSheet + " " + healthStyles.zoneFollowup}
     data-zone-health-summary data-tone={followup?.tone} aria-labelledby={overviewId + "-heading"}>
     <div className={healthStyles.zoneFollowupSummary}>
@@ -132,7 +136,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
         }}>{overview.open ? "Retour aux soins" : followup?.action === "Examiner" ? "Examiner les signes" : "Voir le suivi"}</button>}
     </div>
     {followup && followup.label !== "En forme" && <div className={healthStyles.zoneFollowupClue} aria-live="polite">
-      <strong>{followup.label}</strong>{clue && <p data-culture-first-clue>{clue}</p>}
+      <strong>{followup.label}</strong>{clue && !clueInView && <p data-culture-first-clue>{clue}</p>}
     </div>}
   </section>;
   const details = overview?.open ?? true;
@@ -153,6 +157,7 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
   const view = run.state.incidentView;
   const canAct = !run.state.cultureDead && run.state.phase !== "complete" && run.state.stageIndex < 5;
   const openPbi = canAct && run.state.incidentVersion === 1 && !run.state.campaign ? onOpenPbi : undefined;
+  const showReserve = (inBed && run.state.incidentVersion === 1) || (openPbi && !active.length);
   const labelSector = (sector: KqCareSector) => getKqCareSectorLabel(run.state, sector);
   return <>{summary}{mineralAlerts}{receipt}{inventory}<div id={overview ? overviewId : undefined} ref={overviewDetails} tabIndex={-1} hidden={!details}>
     <KqLivingIncidentPanel view={view} canAct={canAct}
@@ -162,6 +167,15 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
         key={observation.id} state={run.state} sector={observation.sector} target={target} reserve={reserve} onPendingChange={setPending}
         loading={reserveLoading} reserveError={reserveError} disabled={blocked && !checkoutBusy} onOpenPbi={openPbi}
         onLoad={() => {void loadReserve(); void reload();}} onApply={(code, sector, requestKey) => submit(observation.id, code, sector, requestKey)} onOrder={order} /> : null}
+      renderReserve={showReserve ? selected => {
+        const cell = selected?.sector;
+        const hasCellActions = !!openPbi && !observationActions && cell?.zoneId === zoneId &&
+          !view.pendingSectors.some(other => other.zoneId === zoneId && other.x === cell.x && other.y === cell.y);
+        return <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
+          reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }}
+          onOpenPbi={openPbi} inputShortcut={hasCellActions} onOrder={order} onPendingChange={setPending}
+          onApplyReserve={(code, sector, key, coverage) => submit(null, code, sector, key, coverage)} />;
+      } : undefined}
       onAct={async (id, action) => {
         onCheckoutBusyChange?.(true);
         try {
@@ -173,11 +187,6 @@ export function KqZoneIncidentCare({ runId, zoneId, label, inBed = false, onChan
           return state;
         } finally { onCheckoutBusyChange?.(false); }
       }} />
-    {(inBed && run.state.incidentVersion === 1 || openPbi && !view.observations.some(o => o.stage !== "controlled")) &&
-      <KqIncidentTreatment state={run.state} zoneId={zoneId} reserve={reserve} loading={reserveLoading}
-        reserveError={reserveError} disabled={loading} onLoad={() => { void loadReserve(); }}
-        onOpenPbi={openPbi} onOrder={order} onPendingChange={setPending}
-        onApplyReserve={(code, sector, key, coverage) => submit(null, code, sector, key, coverage)} />}
     {!view.observations.length && <KqCareFieldGuide />}
     {!after && view.observations.some(observation => observation.awaitingEffect || observation.afterRelease) && <button type="button" className={styles.qualityLink}
       disabled={loading} onClick={() => void reload()}>{loading ? "Actualisation…" : "Actualiser le bilan"}</button>}

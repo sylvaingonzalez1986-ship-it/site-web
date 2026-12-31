@@ -130,3 +130,8 @@
 @media(min-width:700px){.commercialNetwork{grid-template-columns:repeat(3,minmax(0,1fr))}.commercialNetwork > [data-commercial-audience]{grid-column:auto}}
 @media(max-width:350px){.commercialNetwork{grid-template-columns:1fr}}
 @media(max-width:550px){.commercialNetwork{grid-template-columns:1fr}}
+
+@media (max-width: 580px) {
+  .metricLabel { flex-direction: column; align-items: flex-start; }
+  .metric > strong { margin-block: 4px; }
+}

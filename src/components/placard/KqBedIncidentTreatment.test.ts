@@ -31,6 +31,20 @@ describe("Choix du soin dans Mon bac", () => {
     expect(html).toContain("data-bed-care-pbi");
     expect(html).toContain('data-incident-category="pbi"');
   });
+  it.each([1, 5])("ne répète pas le lâcher du bac avec une case active sur %i m²", area => {
+    const state = startKqGame(31, { careInvestigations: true });
+    const reserve = (inputShortcut: boolean) => renderToStaticMarkup(createElement(KqIncidentTreatment, {
+      state, zoneId: "zone", disabled: false, loading: false, reserve: null, reserveError: "",
+      onLoad() {}, onOpenPbi() {}, inputShortcut,
+    }));
+    const active = render(area) + reserve(true);
+    expect(active.match(/data-bed-care-pbi/g)).toHaveLength(1);
+    expect(active).toContain("Intrants sur cette case");
+    expect(active).toContain("Intrants du bac");
+    const pending = render(area, true) + reserve(false);
+    expect(pending.match(/data-bed-care-pbi/g)).toHaveLength(1);
+    expect(pending).toContain("Choisir un intrant");
+  });
   it("attend le bilan sur une case qui a déjà reçu un soin", () => {
     const html = render(5, true);
     expect(html).not.toContain("data-bed-care-pbi");

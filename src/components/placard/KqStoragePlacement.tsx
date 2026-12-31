@@ -74,9 +74,10 @@ export function openKqStoragePlacement(root: ParentNode | null | undefined, flow
 }
 
 /** A placement reserves installed containers for this harvest only, with no purchase. */
-export function KqStoragePlacement({ snapshot, flowerId, disabled = false, storageError, onPlace, onRetry }: {
+export function KqStoragePlacement({ snapshot, flowerId, compact = false, disabled = false, storageError, onPlace, onRetry }: {
   snapshot: KqStorageSnapshot;
   flowerId: string;
+  compact?: boolean;
   disabled?: boolean;
   storageError?: string;
   onPlace: (flowerId: string, containerCode: string) => Promise<boolean>;
@@ -168,9 +169,10 @@ export function KqStoragePlacement({ snapshot, flowerId, disabled = false, stora
     } finally { inFlight.current = false; setPending(false); }
   }
 
-  return <><details ref={details} className={styles.placement} data-storage-placement={flowerId} onToggle={event => { if (!event.currentTarget.open && !pending) { setConfirmation(null); setError(""); } }}>
-    <summary><PackageCheck size={18} aria-hidden="true" /><span className={styles.summaryCopy}><strong>{allocations?.length ? "Changer de contenant" : "Choisir un contenant"}</strong><small>{currentPlacement}</small></span><ChevronDown size={17} aria-hidden="true" /></summary>
+  return <><details ref={details} className={styles.placement} data-compact={compact || undefined} data-storage-placement={flowerId} onToggle={event => { if (!event.currentTarget.open && !pending) { setConfirmation(null); setError(""); } }}>
+    {compact ? <summary aria-label={"Changer de contenant · " + currentPlacement}><PackageCheck size={16} aria-hidden="true" />Contenant<ChevronDown size={16} aria-hidden="true" /></summary> : <summary><PackageCheck size={18} aria-hidden="true" /><span className={styles.summaryCopy}><strong>{allocations?.length ? "Changer de contenant" : "Choisir un contenant"}</strong><small>{currentPlacement}</small></span><ChevronDown size={17} aria-hidden="true" /></summary>}
     <div className={styles.editor}>
+      {compact && <p className={styles.scope}>Actuellement · <strong>{currentPlacement}</strong></p>}
       {!lot || !knownUnits || !inventory ? <><p className={styles.notice}>La quantité du lot ou les réservations sont indisponibles. Actualise le stockage avant de choisir un contenant.</p>{onRetry ? <button type="button" disabled={pending} onClick={onRetry}>Actualiser les disponibilités</button> : null}</>
         : units === 0 ? <p className={styles.notice}>Ce lot ne contient plus de stock à ranger.</p>
           : !options.length ? <p className={styles.notice}>Aucun contenant installé. Installe les contenants dans ta zone de stockage, puis reviens ranger ce lot.</p>

@@ -34,7 +34,12 @@ const snapshot=()=>{const result=getKqOperationsCommerce(state);return {...resul
 window.fixture={snapshot,requests:()=>orders,failNext:command=>{drop=command;save();}};
 const api={isTutorial:false,notify(){},subscribe(){return ()=>{};},request:async(input,init={})=>{
  const u=new URL(String(input),location.origin);const path=u.pathname+u.search;const method=init.method??'GET';
- if(method==='GET'&&u.pathname===base)return Response.json(snapshot());
+ if(method==='GET'&&u.pathname===base){
+   const view=snapshot();
+   // An inventory refresh can reorder the stocks while a draft is open.
+   if(orders.some(order=>order.command==='buy-packaging'))view.stocks=[...view.stocks].reverse();
+   return Response.json(view);
+ }
  const body=init.body?JSON.parse(init.body):{};
  try {
   if(method==='POST')orders.push({command:body.command??body.action,key:body.requestKey,payload:body.payload});
@@ -108,6 +113,39 @@ try {
   const confirm='dialog[open]:not(:has([data-ink-scroll]))';
   const workshop=()=>select('[data-shop-workspace-tab=atelier]');
   await workshop();
+  const pack = '[data-shop-packing]';
+  const form = '[aria-label="Préparer des paquets pour la vente en ligne"]';
+  await page.waitForSelector(pack+' [data-shop-my-lot]',{visible:true});
+  assert.equal(await page.$$eval('[data-workspaces] button',buttons=>buttons.filter(b=>b.getClientRects().length).length),0);
+  assert.equal(await page.$(pack+' select, '+pack+' [type=range]'),null);
+  assert.equal(await page.$$eval('[data-shop-my-lot] button',buttons=>buttons.length),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Packaging fits');
+  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>setTimeout(r,200))});
+  const metrics=await page.$eval(form,node=>({height:node.offsetHeight,quantityOffset:Math.round(node.querySelector('input[type=number]').getBoundingClientRect().top-node.getBoundingClientRect().top)}));
+  console.log('Mesures',width,JSON.stringify(metrics));
+  await page.screenshot({path:resolve(out,`paquets-${width}.png`),fullPage:true});
+  await select(pack+' header button');
+  await page.waitForSelector('[data-shop-workspace-tab=ventes][aria-selected=true]',{visible:true});
+  await workshop();
+  await textButton("Changer de lot",form);
+  await select('[aria-label="Choisir le lot"] button:last-child');
+  assert.match(await page.$eval(form+' h3',n=>n.textContent),/Rivage de test/);
+  await select(form+' [type=radio][value="10"]');
+  assert.equal(await page.$eval(form+' [type=radio][value="10"]',n=>n.checked),true);
+  await select(form+' [type=radio][value="printed"]');
+  await page.waitForFunction(()=>document.body.textContent.includes("Active ton identité de marque"));
+  await select(form+' [type=radio][value="kraft"]');
+  await select(form+' [type=radio][value="5"]');
+  await textButton("Changer de lot",form);
+  await select('[aria-label="Choisir le lot"] button:first-child');
+  await page.type(form+' [inputmode=decimal]','9,13');
+  await textButton("Revenir à",form);
+  assert.equal((await attempts()).length,0,"Choosing stock, format or packaging never writes");
+  if(width===320){
+    // Leave and re-enter so the default lot, never explicitly picked, is tested as well.
+    await select(pack+' header button');
+    await workshop();
+  }
   await select('[data-shop-my-lot] button:first-of-type');
   await page.waitForSelector(fields,{visible:true});
   assert.deepEqual(await page.$$eval(tabs,n=>n.map(x=>x.textContent.trim())),["Décor","Style","Texte","Album"]);
@@ -126,20 +164,38 @@ try {
   assert.deepEqual((await fixture()).stocks,before.stocks);
   assert.equal((await fixture()).cashCents,before.cashCents);
   assert.equal((await fixture()).online.labelAlbum[0].name,"Brume atelier");
+  const qty=form+' [aria-label^="Quantité de"]';
+  assert.equal(await page.$eval(qty,el=>el.value),"2","Only the missing packages are prefilled");
+  if(width===390){
+    await page.focus(qty);await page.keyboard.down("Control");await page.keyboard.press("a");await page.keyboard.up("Control");await page.keyboard.type("10");
+  }
   await page.evaluate(()=>window.fixture.failNext("buy-packaging"));
   await textButton("Acheter ·","[class*=purchase]");
   await textButton("Confirmer",confirm);
   await page.waitForFunction(()=>window.fixture.requests().some(x=>x.command==="buy-packaging"));
+  if(width===390){
+    await page.waitForSelector(confirm+' [role="alert"]');
+    await select(confirm+' [aria-label="Fermer la confirmation"]');
+    await textButton("Reprendre la demande","body");
+    await page.waitForSelector(confirm,{visible:true});
+    const reprise=await page.$eval(confirm,n=>n.innerText);
+    assert.doesNotMatch(reprise,/Aucun débit immédiat/i);
+    assert.match(reprise,/2,50/);
+  }
   await textButton("Confirmer",confirm);
   await page.waitForSelector(confirm,{hidden:true});
   const purchase=(await attempts()).filter(x=>x.command==="buy-packaging");
   assert.equal(purchase.length,2);assert.equal(purchase[0].key,purchase[1].key);
-  assert.equal((await fixture()).online.packaging.find(x=>x.code==="kraft-5").quantity,10);
+  assert.equal((await fixture()).online.packaging.find(x=>x.code==="kraft-5").quantity,width===390?10:2);
+  assert.match(await page.$eval(form+' h3',n=>n.textContent),/Brume bretonne/);
+  await page.type(form+' [inputmode=decimal]', '9,13');
   await textButton("mettre en vente",'[aria-label="Préparer des paquets pour la vente en ligne"]');
   await textButton("Confirmer",confirm);
   await page.waitForSelector('[data-shop-workspace-tab=vitrine]',{visible:true});
   const saved=await fixture();
   assert.equal(saved.online.listings.length,1);
+  assert.equal(saved.online.listings[0].packetPriceCents,913);
+  assert.equal(saved.online.listings[0].stockId,before.stocks[0].id);
   assert.equal(saved.online.listings[0].label.variety,"Édition du large");
   assert.equal(saved.stocks[0].remainingUnits,before.stocks[0].remainingUnits-100);
   await select('[data-shop-workspace-tab=vitrine]');

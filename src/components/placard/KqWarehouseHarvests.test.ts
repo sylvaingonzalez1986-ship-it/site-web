@@ -66,6 +66,7 @@ describe("jury links from stored harvests", () => {
       storage, juryReturnView, onOpenWorkshop: vi.fn(), onSellOverflow: vi.fn(), onIndividualJury: vi.fn(),
     }));
     expect(html).toContain('data-open-individual-jury="selected-lot"');
+    expect(html).toMatch(/data-open-individual-jury="selected-lot"[^>]*>.*?data-kq-gesture="jury".*?Présenter au jury/);
     expect(html).not.toContain('view=arena');
   });
 });
@@ -94,7 +95,13 @@ describe("trim prerequisites in stored harvests", () => {
     expect(html).not.toContain("Prêt pour le jury");
     expect(html).not.toContain("data-open-jury=");
     expect(html).not.toContain("data-open-commerce=");
-    if (trim.status === "in-progress") expect(html).toContain("40 g sur 120 g confirmés");
+    expect(html).toMatch(/data-open-trim="[^"]+"[^>]*>.*?data-kq-gesture="taille"/);
+    if (trim.status === "in-progress") {
+      const [summary, details] = html.split("data-lot-details");
+      expect(summary).toContain("40 / 120 g");
+      expect(summary).not.toContain("40 g sur 120 g confirmés");
+      expect(details).toContain("40 g sur 120 g confirmés");
+    }
   });
 
   it.each(["required", "in-progress", "unknown"] as const)("offers %s trim while curing remains the current stage", status => {

@@ -23,7 +23,7 @@ const destinations = {
   workshop: { label: "Entrepôt", short: "Entrepôt", building: "warehouse" },
   market: { label: "Commerce", short: "Commerce", building: "market" },
   treasury: { label: "Banque", short: "Banque", building: "bank" },
-  staff: { label: "Personnel", short: "Personnel", building: "office" },
+  staff: { label: "Équipe", short: "Équipe", building: "office" },
   social: { label: "Réseaux", short: "Réseaux", building: "market" },
   missions: { label: "Missions", short: "Missions", building: "missions" },
   arena: { label: "Jury", short: "Jury", building: null },
@@ -48,6 +48,11 @@ const activityGroups = [
   { label: "Gérer ma partie", keys: ["treasury", "staff", "social", "missions"] },
   { label: "Apprendre et jouer", keys: ["school", "shop", "competition", "arena"] },
 ] as const;
+const mainChoices = ["workshop", "harvests", "market", "staff", "missions", "shop"] as const;
+const directLabels: Partial<Record<DestinationKey, readonly [string, string]>> = {
+  workshop: ["Cultures", "Crops"], harvests: ["Mes lots", "My lots"], market: ["Commerce", "Sales"],
+  staff: ["Équipe", "Team"], missions: ["Missions", "Missions"], shop: ["Cartes", "Cards"],
+};
 const mobileKeys = ["hub", "game", "harvests", "market"] as const;
 const arenaHref = "/arene";
 
@@ -74,12 +79,16 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
   const drawer = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const shortcuts = drawerOnly && unifiedWarehouse && !localNavigation;
+  const moreId = useId();
   const currentKey = active === "collection" ? "shop" : active;
   const atelierActive = currentKey === "workshop" && locationLabel === "L’Atelier";
   const currentLabel = locationLabel ?? destinations[currentKey].short;
   const history = useOverlayHistory(open, () => {
     drawer.current?.close();
     setOpen(false);
+    setMore(false);
     onHighlight(null);
     if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
   });
@@ -117,7 +126,11 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
 
   function menuTrigger(quick = false) {
     return <button type="button" className={styles.menuTrigger} data-placard-menu-trigger ref={trigger} aria-haspopup="dialog" aria-label={quick ? "Plus d’activités" : "Ouvrir le menu du quartier"} aria-describedby={`${drawerId}-trigger-location`} aria-expanded={open} aria-controls={drawerId}
-      onClick={() => { drawer.current?.showModal(); setOpen(true); }}>
+      onClick={() => {
+        drawer.current?.showModal();
+        drawer.current?.querySelector<HTMLElement>("[data-shortcuts]")?.scrollTo(0, 0);
+        setOpen(true);
+      }}>
       <KqVillageArt kind="menu-compass" className={styles.commandArt} />
       <span>{quick ? "Plus" : "Menu"}</span>
       <span id={`${drawerId}-trigger-location`} hidden>Rubrique actuelle · {currentLabel}</span>
@@ -128,7 +141,10 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
     const item = destinations[key];
     const art = destinationArt[key];
     const reason = unavailable?.[key];
-    const detail = !quick && (key === "competition" && arenaDaily ? t(arenaDailyLabel(arenaDaily)) : destinationDetail[key]);
+    const direct = shortcuts ? directLabels[key]?.[lang === "en" ? 1 : 0] : undefined;
+    const detail = direct && key === "shop" ? (lang === "en" ? "Harbour office" : "Capitainerie")
+      : direct && key === "staff" ? (lang === "en" ? "Accounts" : "Comptes")
+      : !quick && (key === "competition" && arenaDaily ? t(arenaDailyLabel(arenaDaily)) : destinationDetail[key]);
     const current = currentKey === key && !(key === "workshop" && ((onOpenWorkshop && atelierActive) || (onOpenPostHarvest && (locationLabel === "Le Séchoir" || locationLabel === "Le Stockage"))));
     return <button type="button" key={key} className={styles.navDestination} data-placard-nav={key}
       aria-current={current ? "page" : undefined} disabled={!!reason} title={reason}
@@ -136,26 +152,20 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
       onClick={() => navigate(key)} onMouseEnter={() => onHighlight(item.building, true)} onMouseLeave={() => onHighlight(null)}
       onFocus={() => onHighlight(item.building, true)} onBlur={() => onHighlight(null)}>
       {art ? <KqPrintedArt kind={art} variant={key === "arena" ? "menu" : "destination"} className={styles.navArt} /> : <KqEmblem kind={key === "competition" ? "arena" : key} className={styles.navArt} />}
-      <span className={styles.navLabel}>{key === "competition" && arenaDaily && !quick ? t("Arène du jour") : quick ? item.short : item.label}{detail && <small>{detail}</small>}</span>
+      <span className={styles.navLabel}>{direct ?? (key === "competition" && arenaDaily && !quick ? t("Arène du jour") : quick ? item.short : item.label)}{detail && <small>{detail}</small>}</span>
       {current ? <KqCut kind="tick" className={styles.navState} size={16} />
         : reason ? <KqCut kind="lock" className={styles.navState} size={14} /> : null}
     </button>;
   }
 
-  const directory = (mobile = false) => <div className={styles.directoryBody}>
-    <nav aria-label={mobile ? "Toutes les activités de Kanab Quest" : "Navigation de Kanab Quest"}>
-      {arenaDaily && !localNavigation && <div data-arena-daily-destination className={styles.dailyDestination} data-kq-palette="choices">{destination("competition")}</div>}
-      {destination("hub")}
-      {activityGroups.map(group => <div className={styles.navGroup} data-kq-palette="choices" role="group" aria-label={group.label} key={group.label}>
-        <p className={styles.navGroupLabel}>{group.label}</p>
-        {group.keys.filter(key => (key !== "arena" || !localNavigation && !unifiedWarehouse) && (!unifiedWarehouse || key !== "game") && !(arenaDaily && !localNavigation && key === "competition")).map(key => destination(key))}
-        {group.keys.some(key => key === "workshop") && onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
+  const warehouseExtras = <>
+        {onOpenWorkshop ? <button type="button" className={styles.navDestination} data-placard-nav-workshop
           aria-current={atelierActive ? "page" : undefined}
           onClick={() => { if (open) history.navigate(onOpenWorkshop); else onOpenWorkshop(); }}>
           <KqPrintedArt kind="help-workshop" variant="destination" className={styles.navArt} /><span className={styles.navLabel}>Atelier</span>
           {atelierActive && <KqCut kind="tick" className={styles.navState} size={16} />}
         </button> : null}
-        {group.keys.some(key => key === "workshop") && onOpenPostHarvest && (["drying", "storage"] as const).map(room => {
+        {onOpenPostHarvest && (["drying", "storage"] as const).map(room => {
           const label = room === "drying" ? "Le Séchoir" : "Le Stockage";
           const current = locationLabel === label;
           const enter = () => onOpenPostHarvest(room);
@@ -165,8 +175,34 @@ export function KqPlacardNavigation({ active, locationLabel, onNavigate, onHighl
             {current && <KqCut kind="tick" className={styles.navState} size={16} />}
           </button>;
         })}
+  </>;
+  const directory = (mobile = false) => <div className={styles.directoryBody} data-shortcuts={shortcuts || undefined}>
+    {shortcuts ? <>
+      <nav className={styles.directGrid} data-kq-palette="choices" data-quick-activities aria-label={lang === "en" ? "My activities" : "Mes activités"}>
+        {mainChoices.map(key => destination(key))}
+      </nav>
+      <button type="button" className={styles.otherTrigger} aria-controls={moreId} aria-expanded={more} data-more-activities
+        onClick={() => setMore(value => !value)}>
+        {lang === "en" ? (more ? "Show fewer activities" : "Other activities") : (more ? "Voir moins" : "Autres activités")}
+        <span aria-hidden="true">{more ? "−" : "+"}</span>
+      </button>
+      <nav id={moreId} hidden={!more} className={styles.directGrid} data-kq-palette="choices" aria-label={lang === "en" ? "Other activities" : "Autres activités"}>
+        <div data-arena-daily-destination={arenaDaily ? true : undefined}>{destination("competition")}</div>
+        {destination("hub")}
+        {warehouseExtras}
+        {destination("treasury")}
+        {destination("social")}
+        {destination("school")}
+      </nav>
+    </> : <nav aria-label={mobile ? "Toutes les activités de Kanab Quest" : "Navigation de Kanab Quest"}>
+      {arenaDaily && !localNavigation && <div data-arena-daily-destination className={styles.dailyDestination} data-kq-palette="choices">{destination("competition")}</div>}
+      {destination("hub")}
+      {activityGroups.map(group => <div className={styles.navGroup} data-kq-palette="choices" role="group" aria-label={group.label} key={group.label}>
+        <p className={styles.navGroupLabel}>{group.label}</p>
+        {group.keys.filter(key => (key !== "arena" || !localNavigation && !unifiedWarehouse) && (!unifiedWarehouse || key !== "game") && !(arenaDaily && !localNavigation && key === "competition")).map(key => destination(key))}
+        {group.keys.some(key => key === "workshop") && warehouseExtras}
       </div>)}
-    </nav>
+    </nav>}
     {unavailable && [...new Set(Object.values(unavailable))].map(reason => <p key={reason} className={styles.availabilityNote}><KqCut kind="lock" size={13} />{reason}</p>)}
     {villageActions?.length ? <details className={styles.villageDirectory} data-village-menu-directory>
       <summary className={styles.navDestination} data-village-menu-directory-trigger>

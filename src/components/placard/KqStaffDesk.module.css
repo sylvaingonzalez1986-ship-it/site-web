@@ -1,7 +1,7 @@
 .page { composes: gameSurface from "../contest/ArenaRetro.module.css"; min-height: 100svh; padding: 30px clamp(16px,4vw,56px) 48px; color: #172923; background: #fff1d6; }
 .page > * { max-width: 1180px; margin-inline: auto; }
-.desk { display: grid; gap: 22px; min-width: 0; color: #172923; }
-.departments { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.desk { display: grid; gap: 10px; min-width: 0; color: #172923; }
+.departments { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .desk [hidden] { display: none !important; }
 .overview { min-width: 0; padding: 4px 4px 0; }
 .cash { display: grid; gap: 4px; margin: 0; }
@@ -143,3 +143,22 @@
 .dialogContent > .actions > button { flex:1 1 8rem; min-height:var(--kq-touch-min,44px); min-width:0; overflow-wrap:anywhere; white-space:normal; }
 @media (max-width:680px) { .metric span { font-size:.875rem; } }
 @media (max-height:300px) { .dialogContent { display:block; max-height:none; } .dialogReview { overflow:visible; min-height:0; } }
+
+.desk [data-staff-hire-form] { scroll-margin-block-start: calc(var(--staff-carousel-top, 8px) + 108px); }
+.desk [data-staff-hire-form] > fieldset { gap: .75rem; }
+.desk [data-staff-hire-form] .fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,8.6rem),1fr)); gap: .5rem; }
+.desk [data-staff-hire-form] select { padding-inline: .5rem; }
+.desk [data-staff-hire-first-pay] { font-size: .9rem; }
+.desk [data-staff-hire-first-pay] p { line-height: 1.4; }
+.desk [data-staff-team-files] .dossier { gap: .5rem; }
+.desk .dossier button.personLink {
+  min-height: 44px;
+  padding: .2rem .3rem;
+  color: #07594f;
+  text-decoration: underline;
+  text-underline-offset: .2rem;
+  border: none;
+  border-image: none;
+  background: transparent;
+  box-shadow: none;
+}

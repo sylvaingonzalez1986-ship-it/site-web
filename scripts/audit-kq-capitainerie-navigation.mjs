@@ -29,7 +29,7 @@ export async function auditCapitainerieNavigation({origin, output, browser, root
         await page.waitForSelector("[data-placard-world]",{visible:true});
         // From an unrelated activity, global navigation opens the hall, not a
         // paid packs surface and not a stale contextual return to the School.
-        await openMenu();await tap('dialog[open] [data-placard-nav="school"]');
+        await openMenu();await tap('dialog[open] [data-more-activities]');await tap('dialog[open] [data-placard-nav="school"]');
         await page.waitForFunction(()=>new URL(location.href).searchParams.get("view")==="school");
         await openMenu();await tap('dialog[open] [data-placard-nav="shop"]');
         await page.waitForSelector(room,{visible:true});

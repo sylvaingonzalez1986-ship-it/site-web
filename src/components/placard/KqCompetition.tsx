@@ -8,7 +8,8 @@ import { type ArenaDaily, arenaResultHref } from "@/lib/kq-arena-daily";
 import { useKqLanguage } from "./KqLanguage";
 import { navigateWithDraftGuard } from "@/lib/navigation-guard";
 import { navigateAfterOverlays } from "@/lib/overlay-history";
-import {KqPrintedArt} from "./KqPrintedArt";
+import { KqGestureArt } from "./KqGestureArt";
+import { KqProgressMeter } from "./KqVisuals";
 import type { ArenaHomeBoard, ArenaHomeRank } from "@/lib/kq-arena-home";
 import "./kq-estran.css";
 import "./kq-competition-cards.css";
@@ -16,7 +17,7 @@ import styles from "./KqCompetition.module.css";
 
 const championship = "/kanab-quest/arene-v9/index.html";
 const standings = championship + "?vue=semaine";
-const menuArt = { daily: "daily", ranking: "ranking", duel: "duel", training: "training", guide: "guide" } as const;
+const menuArt = { daily: "daily", duel: "duel", training: "training", guide: "guide" } as const;
 function MenuIllustration({ kind }: { kind: keyof typeof menuArt }) {
   return <Image className={styles.matchStamp} src={`/placard/ui/competition/menu-v1/${menuArt[kind]}.webp`}
     width={48} height={48} alt="" aria-hidden="true" unoptimized draggable={false}/>;
@@ -82,40 +83,63 @@ export function KqCompetition({ onReturn, initialTab = "play", initialTutorial =
   const date=(value:string)=>new Intl.DateTimeFormat(en?"en-GB":"fr-FR",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(value+"T12:00:00Z"));
   const number=(value:number)=>value.toLocaleString(en?"en-GB":"fr-FR");
   const stateText=weekly.kind==="ranked"?phrase(`#${weekly.rank} sur ${weekly.count}`,`#${weekly.rank} of ${weekly.count}`):weekly.kind==="protected"?phrase("Résultat masqué","Result hidden"):weekly.kind==="unranked"?phrase("Pas encore classé","Not ranked yet"):loading?phrase("Lecture du classement…","Reading standings…"):phrase("Classement indisponible","Standings unavailable");
+  const latest = confirmed?.closed.latestDay;
+  const previousLabel = latest && (latest.rank !== null
+    ? `#${latest.rank} · ${number(latest.points)} pts`
+    : latest.protected ? phrase("À découvrir", "To discover") : phrase("Dépôt clos", "Entry closed"));
+  const completed = play === "resume" ? confirmed?.completedSteps : undefined;
+  const deadline = phrase("À finir avant 21 h (Paris)", "Finish before 9 pm (Paris)");
   let action=phrase("Vérifier ma partie","Check my game"), href:string|null=null, title="", detail="";
   if(play==="ready"||first){
     href=championship+"?vue=preparation"; action=first?phrase("Préparer ma partie","Prepare my game"):phrase("Jouer la partie du jour","Play today's game");
-    title=first?phrase("Ta première partie de la semaine","Your first game this week"):"";
-    detail=phrase("À terminer avant 21 h, heure de Paris.","Finish by 9 pm Paris time.");
+    detail=deadline;
   }else if(play==="resume"){
     href=championship+"?vue=reprise";action=phrase("Reprendre ma partie","Resume my game");
-    title=phrase(`${confirmed?.completedSteps} étapes sur 6 terminées`,`${confirmed?.completedSteps} of 6 stages complete`);
-    detail=phrase("Ta partie reste enregistrée · avant 21 h.","Your game is saved · before 9 pm Paris.");
+    detail=deadline;
   }else if(play==="deposited"){
     href=championship+"?vue=duels";action=phrase("Voir mes duels","See my duels");
     title=phrase("Partie enregistrée","Game recorded");
-    detail=today?.kind==="ranked"?phrase(`#${today.rank} sur ${today.count} · ${number(today.points)} / 100 pts · provisoire`,`#${today.rank} of ${today.count} · ${number(today.points)} / 100 pts · provisional`):today?.kind==="unranked"?phrase("En attente du premier adversaire.","Waiting for the first opponent."):today?.kind==="protected"?phrase("Résultat du jour masqué par ton choix.","Today's result is hidden by your choice."):phrase("Relevé des duels à vérifier.","Duel results need checking.");
-  }else detail=loading?phrase("Lecture de ta partie…","Reading your game…"):phrase("L’état de ta partie n’a pas pu être confirmé.","Your game state could not be confirmed.");
+    detail=today?.kind==="ranked"?phrase(`#${today.rank} sur ${today.count} · ${number(today.points)} / 100 pts · provisoire`,`#${today.rank} of ${today.count} · ${number(today.points)} / 100 pts · provisional`):today?.kind==="unranked"?phrase("En attente du premier adversaire","Waiting for the first opponent"):today?.kind==="protected"?phrase("Résultat du jour masqué","Today's result is hidden"):phrase("Relevé des duels à vérifier","Check duel results");
+  }else detail=loading?phrase("Lecture de ta partie…","Reading your game…"):phrase("État de la partie non confirmé","Game status unconfirmed");
   return <section ref={arena} className={styles.arena+" "+styles.singleArena} data-kq-skin="estran" data-kq-competition data-competition-ready="true" data-competition-in-play="false" data-arena-daily-state={daily.kind} aria-label={t("Arène des cartes et des dés")}>
     <KqChapterHeading title={t("L’Arène")} level={onReturn ? 2 : 1} compact actions={onReturn && <button type="button" aria-label={t("Retour au quartier")} onClick={onReturn}>‹ {t("Quartier")}</button>} />
     {tab==="duels"?<OpenChampionshipBoard shortcut={initialTab==="duels"} onBack={returnToModes}/>:<section className={styles.uniqueMenu} data-loic-arena-modes aria-label={t("Partie du jour")}>
-      <div className={styles.uniqueBanner} aria-hidden="true"><MenuIllustration kind="daily"/></div>
-      <div className={styles.uniqueRank} data-arena-week data-week-state={weekly.kind} role="status">
-        <MenuIllustration kind="ranking"/>
-        <div><small>{phrase("Classement sur 7 jours","7-day standings")}</small><strong>{stateText}</strong>{weekly.kind==="protected"&&<small>{phrase("Duel du ","Duel of ")}{date(weekly.days[0])}</small>}{weekly.kind==="unranked"&&<small>{weekly.count} {phrase("joueurs classés","ranked players")}</small>}</div>
-        {weekly.kind==="ranked"&&<b>{number(weekly.points)} <small>/ 500 pts</small></b>}
-      </div>
+      <div className={styles.uniqueBanner} data-arena-scene-state={play} aria-hidden="true" />
       <div className={styles.uniqueAction} data-arena-daily-label>
-        {title&&<strong>{title}</strong>}<p id="kq-day-note">{detail}</p>
-        <button type="button" className={styles.primary} data-arena-station="competition-table" data-sylvain-target="arena-table" aria-describedby="kq-day-note" disabled={loading} onClick={()=>href?leaveFor(href):onRetryDaily?.()}>{action} →</button>
-        {!loading && play==="unknown"&&<button type="button" data-arena-daily-retry onClick={onRetryDaily}>{t("Réessayer")}</button>}
+        <button type="button" className={styles.primary} data-arena-station="competition-table" data-sylvain-target="arena-table"
+          aria-describedby="kq-day-note" data-arena-daily-retry={!loading && !href || undefined} disabled={loading || (!href && !onRetryDaily)}
+          onClick={()=>href?leaveFor(href):onRetryDaily?.()}>
+          {href && (play === "deposited" ? <MenuIllustration kind="duel" /> :
+            <KqGestureArt kind="des" className={styles.matchStamp} />)}
+          {action}
+        </button>
+        <div id="kq-day-note" className={styles.dayNote} role="status">
+          {completed !== undefined && <KqProgressMeter label={phrase("Étapes enregistrées", "Stages saved")} value={completed} max={6} />}
+          {title && <strong>{title}</strong>}
+          <span>{detail}</span>
+        </div>
       </div>
       <div className={styles.uniquePair}>
-        <button type="button" className={styles.rankButton} data-arena-station="competition-board" data-sylvain-target="arena-board" onClick={()=>navigateWithDraftGuard(()=>setTab("duels"))}><MenuIllustration kind="ranking"/>{phrase("Classement","Standings")}</button>
-        <button type="button" className={styles.cardsButton} onClick={()=>leaveFor(championship+"?vue=cartes")}><KqPrintedArt kind="buddies-cards" className={styles.matchStamp} sizes="32px"/>{phrase("Mes cartes","My cards")}</button>
+        <button type="button" className={styles.rankButton} data-arena-station="competition-board" data-sylvain-target="arena-board"
+          data-arena-week data-week-state={weekly.kind} aria-live="polite" aria-atomic="true" onClick={()=>navigateWithDraftGuard(()=>setTab("duels"))}>
+          <KqGestureArt kind="trophee" className={styles.matchStamp} />
+          <span className={styles.uniqueRank}>
+            <span>{phrase("Classement sur 7 jours","7-day standings")}</span>
+            <strong>{stateText}</strong>
+            {weekly.kind === "protected" && <span>{phrase("Duel du ","Duel of ")}{date(weekly.days[0])}</span>}
+            {weekly.kind === "unranked" && <span>{weekly.count} {weekly.count === 1 ? phrase("joueur classé", "ranked player") : phrase("joueurs classés", "ranked players")}</span>}
+            {weekly.kind === "ranked" && <span>{number(weekly.points)} / 500 pts</span>}
+          </span>
+        </button>
+        <button type="button" className={styles.cardsButton} onClick={()=>leaveFor(championship+"?vue=cartes")}>
+          <KqGestureArt kind="cartes" size={72} className={styles.matchStamp} />{phrase("Mon jeu de duel","My duel deck")}
+        </button>
       </div>
-      {confirmed?.closed.latestDay&&<button type="button" className={styles.previousResultLink} data-arena-result="available" onClick={()=>leaveFor(arenaResultHref(confirmed.closed.latestDay!.day))}>
-        <span>{phrase("Résultat du ","Result of ")}{date(confirmed.closed.latestDay.day)}</span><strong>{confirmed.closed.latestDay.rank!==null?`#${confirmed.closed.latestDay.rank} · ${number(confirmed.closed.latestDay.points)} pts`:confirmed.closed.latestDay.protected?phrase("À découvrir","To discover"):phrase("Dépôt clos","Entry closed")}</strong>
+      {latest && <button type="button" className={styles.previousResultLink} data-arena-result="available"
+        aria-label={`${phrase("Résultat du ", "Result of ")}${date(latest.day)} · ${previousLabel}`}
+        onClick={()=>leaveFor(arenaResultHref(latest.day))}>
+        <MenuIllustration kind="duel" />
+        <span>{date(latest.day)}</span><strong>{previousLabel}</strong>
       </button>}
       {first&&<button ref={guideButton} type="button" className={styles.firstGuide} onClick={()=>setShowLoicV9(true)}><MenuIllustration kind="guide"/>{phrase("Apprendre avec Loïc","Learn with Loïc")}</button>}
       <details className={styles.otherModes}><summary data-arena-other-modes>{phrase("Jouer autrement","Other ways to play")}</summary><div className={styles.matchSecondary} data-kq-palette="families">

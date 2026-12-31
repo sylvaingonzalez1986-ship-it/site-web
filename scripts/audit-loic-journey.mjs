@@ -183,9 +183,9 @@ async function journey(browser, origin, target, viewport, welcome) {
     }
     phase = 'contrôler les deux choix de l’invitation';
     await wait(`${guide}[data-mode=invited]`);
-    await wait(`${guide}[data-mode=invited] ${closeGuide}`);
+    await wait(`${guide}[data-mode=invited] ${control("close")}`);
     assert.equal(await page.$eval(`${guide} h2`, node => node.textContent), 'Tes premiers gestes');
-    assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Mon bac');
+    assert.equal(await page.$eval(`${guide} ${control('start')}`, node => node.textContent.trim()), 'Préparer mon bac');
     assert.equal(await page.$('[data-world-objective]'), null, 'L’objectif de reprise ne doit pas recouvrir le guide actif');
 
     await page.waitForFunction(() => typeof window.loicFixture?.read === 'function');
@@ -974,7 +974,7 @@ async function auditLoicLibrary(browser, origin, output) {
       await page.evaluate(() => localStorage.removeItem('kq:sylvain-guide:v1:loic-local-fixture'));
       await page.goto(url + '&section=storage&history-test=error');
       await page.waitForSelector('[data-sylvain-warehouse-room=storage]');
-      await act(guide + ' ' + control('start'));
+      await act(guide + ' ' + control('book'));
       await wait('[data-loic-history=error]');
       assert.equal(await page.$(book + ' [role=meter]'), null);
       await page.evaluate(() => { window.loicFixture.historyRepaired = true; });

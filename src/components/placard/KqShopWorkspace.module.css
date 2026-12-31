@@ -19,3 +19,7 @@
 /* Le titre de la boutique est un élément flex : autoriser son retour à la ligne. */
 .header > [data-kq-chapter] { flex: 1 1 12rem; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .header > [data-kq-chapter] h2 { overflow-wrap: anywhere; }
+
+.views { display:grid; grid-column:span 3; grid-template-columns:repeat(3,minmax(0,1fr)); gap:inherit; }
+.workspace button.back { min-height:44px; padding:6px; background:transparent; color:#07594f; font-weight:800; border:0; cursor:pointer; }
+.workspace button.back:focus-visible { outline:3px solid #07594f; outline-offset:2px; }

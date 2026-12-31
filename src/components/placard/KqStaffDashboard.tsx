@@ -35,7 +35,9 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
   const next = payrollDue
     ? { title: "La paie attend ton règlement", description: `${formatKqCash(snapshot.outstandingCents)} de salaires échus. ${snapshot.cashCents < snapshot.outstandingCents ? `Il manque ${formatKqCash(snapshot.outstandingCents - snapshot.cashCents)}. ${hours(player.remainingHours)} de travail personnel disponibles. ` : "Trésorerie suffisante pour régler le total. "}${payrollAdministrator ? `Tu peux confier une mission Administration à ${payrollAdministrator.name} pour appliquer les règles de paiement autorisées.` : "Règle-les pour confier de nouveaux travaux aux salariés. Tu peux travailler toi-même."}`, label: "Voir la paie", run: onPayroll }
     : !team.length
-      ? { title: "Tu peux commencer seul", description: "Recruter est facultatif. Un salarié peut partager le travail quand tes cultures se développent.", label: "Voir les candidats", run: onRecruit }
+      ? player.remainingHours > 0
+        ? { title: "Tu travailles seul", description: `Il te reste ${hours(player.remainingHours)} aujourd’hui. Choisis un poste. Recruter reste facultatif.`, label: "Organiser ma journée", run: onOpenTeam }
+        : { title: "Tu n’as plus d’heures aujourd’hui", description: "Tu peux attendre la prochaine journée de travail ou comparer les candidatures.", label: "Voir les candidats", run: onRecruit }
       : snapshot.calendar.weekend || (remaining === 0 && player.remainingHours === 0)
         ? { title: snapshot.calendar.weekend ? "L’équipe est au repos ce week-end" : "Toutes les heures sont réservées", description: weeklySupported ? "Prépare la semaine type : elle organisera les prochains jours travaillés." : "Consulte les contrats et les travaux déjà réservés avant la prochaine journée.", label: weeklySupported ? "Organiser la semaine" : "Voir l’équipe", run: () => weeklySupported ? onOpenWeekly(weeklyEmployee.id) : onOpenTeam() }
         : { title: available ? `${available} salarié${available > 1 ? "s" : ""} disponible${available > 1 ? "s" : ""}` : "Ta journée peut continuer", description: "Choisis une personne, puis son poste. Les heures sont réservées après confirmation.", label: "Répartir le travail", run: onOpenTeam };
@@ -76,6 +78,8 @@ export function KqStaffDashboard({ snapshot, disabled, stale, onOpenTeam, onRecr
         <small>{payrollDue ? "Salaires échus · règlement à vérifier" : "À jour · aucune échéance impayée"}</small></dd>
       </div>
     </dl>
+    {!snapshot.state.employees.length && !snapshot.state.payroll.length && !payrollDue &&
+      <button type="button" data-staff-show-payroll disabled={disabled || stale} onClick={onPayroll}>Consulter la paie</button>}
     <div className={styles.footer}>
       <span><CalendarDays size={16} aria-hidden="true" />{!team.length ? "Semaine type après recrutement" : weeklySupported ? `${weekly} / ${team.length} semaines types actives` : "Semaines types à vérifier"}</span>
       <span>Trésorerie disponible <strong>{formatKqCash(snapshot.cashCents)}</strong></span>

@@ -28,8 +28,8 @@ describe("Kanab Quest hub next action", () => {
   });
 
   it("pluralizes pending lots and flowers", () => {
-    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 1, availableFlowerCount: 0, equipmentGoalAffordable: false }).title).toBe("1 lot à valoriser");
-    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 3, availableFlowerCount: 0, equipmentGoalAffordable: false }).title).toBe("3 lots à valoriser");
+    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 1, availableFlowerCount: 0, equipmentGoalAffordable: false }).title).toBe("1 lot prêt à vendre");
+    expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 3, availableFlowerCount: 0, equipmentGoalAffordable: false }).title).toBe("3 lots prêts à vendre");
     expect(getKqPlacardNextAction({ activeRun: false, readyLotCount: 0, availableFlowerCount: 2, equipmentGoalAffordable: false }).description).toContain("2 lots sont prêts");
   });
 });
@@ -57,7 +57,7 @@ describe("Quartier shared working hours", () => {
   });
   it("allows free preparation at half an hour while explaining the launch cost", () => {
     const result = getKqPlacardResume(idle, storage(), undefined, allowance(0.5));
-    expect(result).toMatchObject({ kind: "new-culture", tone: "waiting", primary: { destination: "game", buttonLabel: "Préparer la culture" } });
+    expect(result).toMatchObject({ kind: "new-culture", tone: "waiting", primary: { destination: "game", buttonLabel: "Ouvrir mon bac" } });
     expect(result.primary!.description).toContain("1 h");
     expect(result.workNotice).toContain("0,5 h");
   });
@@ -97,7 +97,7 @@ describe("Quartier resume priorities", () => {
     expect(summary.primary!.description).toContain("équivalent fleurs");
     expect(summary.primary!.description).toContain("14:00");
     expect(summary.facts).toHaveLength(2);
-    expect(summary.facts[0]).toContain("culture est sauvegardée");
+    expect(summary.facts[0]).toContain("culture sauvegardée");
     expect(summary.facts[1]).toContain("3 lots prêts à vendre");
     expect(summary.additionalFacts).toEqual([expect.stringContaining("2 lots prêts"), expect.stringContaining("affinage")]);
     expect(summary.factActions.find(action => action.id === "jury")).toMatchObject({ destination: "harvests", options: {harvestSection:"storage"} });
@@ -180,3 +180,25 @@ it("opens the exposed lot directly only when one lot is flagged", () => {
  expect(r.primary).toMatchObject({destination:"storage",options:{flowerId:"pending"},buttonLabel:"Présenter au jury"});
  expect(getKqPlacardResume({...idle,readyLotCount:1},storage(observed)).primary).toMatchObject({destination:"market"});
  });
+
+describe("a crop still in the dryer after the bed has been released", () => {
+  const dried = {flowerId: "first", varietyName:"Essai", units:700, readyAt:"2026-10-29T11:00:00Z"};
+  const later = {...dried,flowerId:"later",readyAt:"2026-10-29T13:00:00Z"};
+  const data = {...storage(), dryingTransfers:[later,dried], capacity:{freeUnits:500}};
+  it("names the shortage and only opens storage for that specific lot", () => {
+    expect(getKqPlacardResume(idle,data)).toMatchObject({kind:"drying",tone:"attention",primary:{
+      title:"Il manque 20 g de place",options:{warehouseSection:"storage",capacityForDryingLot:"first"}}});
+    expect(getKqPlacardResume(idle,{...data,capacity:{freeUnits:700}})).toMatchObject({kind:"drying",tone:"ready",
+      primary:{title:"70 g à transférer", options:{warehouseSection:"drying",flowerId:"first"}}});
+  });
+  it("keeps a wait or unknown capacity distinct from a confirmed shortage", () => {
+    expect(getKqPlacardResume(idle,{...data,dryingTransfers:[later]})).toMatchObject({tone:"waiting",primary:{title:"Ta récolte sèche"}});
+    expect(getKqPlacardResume(idle,{...data,capacity:undefined})).toMatchObject({tone:"unknown",primary:{buttonLabel:"Voir le séchoir"}});
+    expect(getKqPlacardResume(idle,{...data,dryingTransfers:[{...dried,readyAt:"?"}]}).kind).toBe("new-culture");
+  });
+  it("retains priorities and ignores stale transfers",()=>{
+    expect(getKqPlacardResume(idle,{...data,lots:[stored(70)]}).kind).toBe("storage");
+    expect(getKqPlacardResume({...idle,activeRun:true},data).kind).toBe("culture");
+    expect(getKqPlacardResume(idle,{...data,dryingTransfers:[dried],lots:[{...stored(),flowerId:dried.flowerId}]}).kind).toBe("curing");
+  });
+});

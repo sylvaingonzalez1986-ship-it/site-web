@@ -53,6 +53,7 @@ export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot, embe
 
   return <section className={styles.inventory} aria-label={embeddedInDisclosure ? "Inventaire du stockage" : undefined} aria-labelledby={embeddedInDisclosure ? undefined : `${id}-title`} data-storage-inventory data-storage-lot-count={snapshot?.lots.length}>
     {!embeddedInDisclosure && <h3 id={`${id}-title`}>Mon stock et mes contenants</h3>}
+    {breakdown && <>
     <dl className={styles.metrics}>
       <div data-storage-stock="total"><dt><Package size={17} aria-hidden="true" />Stock total</dt><dd>{totalUnits === null ? "—" : grams(totalUnits)}</dd></div>
       <div data-storage-stock="protected"><dt><ShieldCheck size={17} aria-hidden="true" />En contenants</dt><dd>{protectedUnits === null ? "—" : grams(protectedUnits)}</dd></div>
@@ -60,21 +61,24 @@ export function KqStorageInventory({ snapshot, selectedFlowerId, onOpenLot, embe
       </div>
     </dl>
     <p className={styles.units}>Poids en équivalent fleurs{breakdown?.packedPackets ? ` · ${breakdown.packedPackets.toLocaleString("fr-FR")} paquet${breakdown.packedPackets > 1 ? "s" : ""} dans Commerce` : ""}.</p>
-    {snapshot && !breakdown ? <p className={styles.notice} role="status" data-storage-breakdown-unavailable>La répartition entre vrac et paquets est indisponible. Actualise le stockage pour retrouver les quantités et l’état des annonces.</p> : null}
+    </>}
+    {snapshot && !breakdown ? <p className={styles.notice} role="status" data-storage-breakdown-unavailable>Vrac et paquets à confirmer. Actualise le stockage.</p> : null}
     {!snapshot ? <KqGameLoading className={styles.notice}>Chargement du stock et des contenants…</KqGameLoading> : <>
-      <div className={styles.tableHeading}><h4>Contenants installés</h4><p>{availableCapacity === null ? "Disponibilité à confirmer" : `${grams(availableCapacity)} dans les contenants libres`}</p></div>
-      {!installedKnown ? <p className={styles.notice}>L’inventaire des contenants installés est indisponible. Actualise le stockage avant de déplacer un lot.</p>
-        : rows.length ? <table className={styles.table}>
+      {installedKnown && !inventory ? <p className={styles.notice}>Les réservations par lot sont incomplètes. Les quantités libres restent à confirmer.</p> : null}
+      {uninstalled !== null && uninstalled > 0 ? <p className={styles.notice}>{uninstalled.toLocaleString("fr-FR")} contenant{uninstalled > 1 ? "s achetés restent" : " acheté reste"} à installer dans la zone de stockage.</p> : null}
+      {!installedKnown ? <p className={styles.notice}>L’inventaire des contenants installés est indisponible. Actualise le stockage avant de déplacer un lot.</p> : !rows.length ? <p className={styles.notice}>Aucun contenant installé. Aménage la zone de stockage pour pouvoir ranger tes lots.</p> : null}
+      {installedKnown && rows.length > 0 && <details className={styles.inventoryDetails} data-storage-inventory-details>
+        <summary>Contenants installés <span>{availableCapacity === null ? "Disponibilité à confirmer" : grams(availableCapacity) + " libres"}</span></summary>
+        <table className={styles.table}>
           <caption className="sr-only">Quantités installées, occupées et libres pour chaque modèle de contenant</caption>
           <thead><tr><th scope="col">Modèle</th><th scope="col">Installés</th><th scope="col">Occupés</th><th scope="col">Libres</th></tr></thead>
           <tbody>{rows.map(container => {
             const row = inventory?.find(item => item.code === container.code);
             return <tr key={container.code} data-storage-container={container.code}><th scope="row">{container.name}<small>{grams(container.capacityUnits)} par contenant</small></th><td data-label="Installés">{installed[container.code]}</td><td data-label="Occupés">{row?.occupiedQuantity ?? "—"}</td><td data-label="Libres"><strong>{row?.freeQuantity ?? "—"}</strong></td></tr>;
           })}</tbody>
-        </table> : <p className={styles.notice}>Aucun contenant installé. Aménage la zone de stockage pour pouvoir ranger tes lots.</p>}
-      {installedKnown && !inventory ? <p className={styles.notice}>Les réservations par lot sont incomplètes. Les quantités libres restent à confirmer.</p> : null}
-      {uninstalled !== null && uninstalled > 0 ? <p className={styles.notice}>{uninstalled.toLocaleString("fr-FR")} contenant{uninstalled > 1 ? "s achetés restent" : " acheté reste"} à installer dans la zone de stockage.</p> : null}
-      {rows.length > 0 && <p className={styles.help}>Un lot par contenant, même à moitié plein.</p>}
+        </table>
+        <p className={styles.help}>Un lot par contenant, même à moitié plein.</p>
+      </details>}
     </>}
     {(overflowUnits !== null && overflowUnits > 0) || nextLotToStore ? <div className={styles.overflow} data-storage-stock="overflow"><p><TriangleAlert size={18} aria-hidden="true" /><span><strong>{overflowUnits !== null && overflowUnits > 0 ? `${grams(overflowUnits)} de vrac sans contenant` : "Des lots sont sans contenant · total à confirmer"}</strong> · {overflowAdvice}</span></p>
       {onOpenLot && nextLotToStore ? <div className={styles.quickActions}><button type="button" data-storage-jump={nextLotToStore.flowerId} onClick={() => onOpenLot(nextLotToStore.flowerId)}>{lotsToStore.length === 1 ? "Ranger ce lot" : `Ranger mes ${lotsToStore.length} lots`}<ArrowRight size={17} aria-hidden="true" /></button></div> : null}

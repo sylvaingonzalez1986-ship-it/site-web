@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { KqOfficialFlower, KqStorageSnapshot } from "./kanab-quest-api";
-import { getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestJourney, getKqHarvestRows, getKqStorageHarvestOverview, isKqHarvestAtJury } from "./kanab-quest-harvests";
+import { getKqJuryBlocker, getKqHarvestActions, getKqHarvestJuryCue, getKqHarvestJourney, getKqHarvestRows, getKqStorageHarvestOverview, isKqHarvestAtJury } from "./kanab-quest-harvests";
 import { createKqOperationsLesson, getKqOperationsStorage } from "./kanab-quest-operations-lesson";
 import { createKqStorageLot, planKqStorageAllocation, projectKqStorageLot } from "./kanab-quest-storage";
 
@@ -291,5 +291,22 @@ describe("une étape et une action par lot", () => {
   it("fait vérifier le stockage manquant avant de suggérer le trim comme action principale", () => {
     const [row] = getKqHarvestRows([{ ...flower("missing", "available"), trim: undefined, storage: undefined }], null);
     expect(getKqHarvestJourney(row)).toMatchObject({ primary: { destination: "storage" }, alternatives: [{ destination: "trim" }] });
+  });
+});
+
+describe("an empty jury list", () => {
+  it("explains the next step for an ungraded lot, never suggesting one with a verdict", () => {
+    const data = snapshot();
+    expect(getKqJuryBlocker(getKqHarvestRows([], data), data.serverNow)).toBeUndefined();
+    data.lots[0].flowerStatus = "available";
+    expect(getKqJuryBlocker(getKqHarvestRows([], data), data.serverNow)?.id).toBe("curing");
+    data.lots[2].flowerStatus = "available";
+    expect(getKqJuryBlocker(getKqHarvestRows([], data), data.serverNow)?.id).toBe("overflow");
+  });
+  it("offers a transfer before a lot that is still drying", () => {
+    const data = snapshot();
+    data.dryingTransfers = [1,-1].map(delay => ({ flowerId: "lot" + delay, units: 270, readyAt: new Date(now + delay * 60000).toISOString(), varietyName:"Essai" }));
+    expect(getKqJuryBlocker(getKqHarvestRows([], data), data.serverNow)?.id).toBe("lot-1");
+    expect(getKqJuryBlocker([], data.serverNow)).toBeUndefined();
   });
 });

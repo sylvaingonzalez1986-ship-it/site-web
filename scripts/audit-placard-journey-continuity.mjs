@@ -7,9 +7,10 @@ import tailwindcss from '@tailwindcss/postcss';
 import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
+const collectionNavigation = process.argv.includes('--collection-navigation');
 const capitainerieNavigation = process.argv.includes('--capitainerie-navigation');
 const juryNavigation = process.argv.includes('--jury-navigation');
-const releaseEntry = process.argv.includes('--release-entry') || capitainerieNavigation || juryNavigation;
+const releaseEntry = process.argv.includes('--release-entry') || capitainerieNavigation || juryNavigation || collectionNavigation;
 const dailyTour = process.argv.includes('--daily-tour');
 const checkoutSql = process.argv.includes('--checkout-sql');
 const postharvestChain = process.argv.includes('--postharvest-chain');
@@ -516,6 +517,15 @@ const request=async(input,init={})=>{
   if(staffMode==='error')return response({error:'Personnel temporairement indisponible.'},503);
   return response(projectKqStaffSnapshot(staffRaw));
  }
+ if(${juryNavigation} && method==='GET' && scenario.startsWith('next-')){
+  if(path.endsWith('/equipment'))return response({...getKqOperationsEquipment(lesson),activeRun:false,readyLotCount:0,availableFlowerCount:0,trimFlowerCount:0,curingFlowerCount:0});
+  if(path.endsWith('/flowers'))return response({flowers:[]});
+  if(path.endsWith('/storage')){
+   const blocked=scenario==='next-dryer';
+   return response({...storageSnapshot(),serverNow:postNow,capacity:{...baseStorage.capacity,freeUnits:blocked?500:1000},
+    lots:[],dryingTransfers:blocked?[{...postDrying,units:700}]:[]});
+  }
+ }
  if(path.endsWith('/storage')){
   if(storageDelay==='pending')await new Promise(done=>deferred.push(done));else if(storageDelay)await new Promise(done=>setTimeout(done,storageDelay));
   if(storageMode==='error')return response({error:'Stockage temporairement indisponible.'},503);
@@ -612,6 +622,12 @@ const request=async(input,init={})=>{
    const support=scenario==='zone-settings-old-bed'?"SIM-SUBSTRATE-02":"SIM-SUBSTRATE-01";
    for(const [i,zone] of (payload.state?.zones??[]).entries())zone.optionCodes=[...(zone.optionCodes??[]).filter(code=>!code.startsWith("SIM-SUBSTRATE-")),(bedCareLinkScenario&&i===1||carePotScenario)?"SIM-SUBSTRATE-03":support];
   }
+  if(${juryNavigation} && scenario==='next-bed' && method==='GET'){
+   const zone=payload.state.zones[0];
+   zone.optionCodes=[...(zone.optionCodes??[]).filter(code=>!code.startsWith('SIM-SUBSTRATE-')),'SIM-SUBSTRATE-01'];
+   window.__expectedBed=zone.id;
+   payload.activeRuns=[];payload.activeRun=false;
+  }
   return response(storageScenario?{...payload,stockGrams:lots.reduce((sum,lot)=>sum+lot.harvestGrams,0),storageReservedGrams:0}:payload,received.status);
  }
  if(reserveOrderScenario&&method==='GET'&&path==='/api/arena/placard/warehouse/preparations'){
@@ -647,8 +663,9 @@ const request=async(input,init={})=>{
   return response(payload,read.status);
  }
  if(path.endsWith('/flowers')&&storageScenario)return response({flowers:${trimJourneyOnly}?journeyFlowers():[]});
+ if(${collectionNavigation}&&path==='/api/arena/placard/collection')return response({collection:{cards:[{code:'BOTTE-032',ownedCopies:1},{code:'BOTTE-003',ownedCopies:2},{code:'BOTTE-005',ownedCopies:1}]}});
  if(path==='/api/account/collection')return response({pages:[{slots:[]}]});
- if(path.endsWith('/boosters'))return response({collectionActive:true,costPerPack:100,spendablePoints:0,availableEntitlements:[],welcomeClaimed:${capitainerieNavigation}});
+ if(path.endsWith('/boosters'))return response({collectionActive:true,costPerPack:100,spendablePoints:0,availableEntitlements:[],welcomeClaimed:${capitainerieNavigation || collectionNavigation}});
  if(path.endsWith('/missions'))return (${guideCompletionOnly} || ${sectionSignsOnly})?response({collectionActive:true,missions:[]}):response({error:'Aucune mission utilisée par cette recette.'},503);
  const workKey=production.game?production.game.campaign.leaderRunId+':'+production.game.stageIndex:null;
  const rollWork=permittedPlay&&body?.action==='roll'&&${cultureRelayOnly}?workQuote(body.workChoice??'auto'):null;
@@ -755,6 +772,7 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
     browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage', ...(['local', 'manual'].includes(process.env.KQ_FIRST_SALE_HANDOFF) ? ['--disable-webgl'] : ['--enable-unsafe-swiftshader'])] });
     if (dailyTour && process.env.KQ_ARENA_HOME_ONLY==='1') await (await import('./audit-kq-arena-home.mjs')).auditArenaHome({ origin, output, browser, root });
     else if (dailyTour) await (await import('./audit-kq-daily-tour.mjs')).auditDailyTour({ origin, output, browser, root });
+    else if (collectionNavigation) await (await import('./audit-kq-collection-navigation.mjs')).auditCollectionNavigation({ origin, browser, root });
     else if (capitainerieNavigation) await (await import('./audit-kq-capitainerie-navigation.mjs')).auditCapitainerieNavigation({ origin, output, browser, root });
     else if (juryNavigation) await (await import('./audit-kq-jury-navigation.mjs')).auditJuryNavigation({ origin, output, browser, targetId });
     else if (releaseEntry) await (await import('./audit-kq-mobile-release-entry.mjs')).auditMobileReleaseEntry({ origin, output, browser, root });
@@ -845,7 +863,7 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
       { view:'harvests', title:'Mes récoltes', nav:'nav[aria-label="Parcours des récoltes"]', buttons:'button', active:'[aria-current=page]', target:'button:nth-child(2)' },
       { view:'market', query:'&section=sales', title:'Mon commerce', nav:'nav[aria-label="Commerce"]', buttons:'button[data-market-section]:not([data-market-section=management])', active:'[aria-current=page]', target:'button[data-market-section=dashboard]' },
       { view:'missions', title:'Mes missions', nav:'nav[aria-label="Parcours des missions"]', buttons:'button', active:'[aria-pressed=true]', target:'button:nth-child(2)' },
-      { view:'staff', title:'Personnel', nav:'nav[aria-label="Rubriques du personnel"]', buttons:'button', active:'[aria-pressed=true]', target:'button[data-staff-department=accounting]' },
+      { view:'staff', title:'Équipe', nav:'nav[aria-label="Rubriques du personnel"]', buttons:'button', active:'[aria-pressed=true]', target:'button[data-staff-department=accounting]' },
     ];
     for (const width of [320, 390, 844, 1280]) {
       for (const {view, query='', title, nav, buttons, active, target} of pages) {
@@ -1065,7 +1083,7 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
       const press=async sel=>{
         const el=await page.waitForSelector(sel,{visible:true});
         await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
-        if(width<1000)await el.tap();else {await el.focus();await page.keyboard.press('Enter');}
+        if(width<1000)await el.tap();else {await el.focus();await page.keyboard.press(await el.evaluate(node=>node.matches('input[type=radio]'))?'Space':'Enter');}
       };
       const [bed,other]=(await fixture()).production.warehouse.zones;
       const enter=async()=>{
@@ -1090,15 +1108,25 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
       assert.equal(await page.$(dialog+' [data-care-order-preview]'),null);
       assert.equal((await mutations()).length,0);
       assert.equal(await page.$$eval(planPanel+' [data-water-plan-confirm]',els=>els.length),1);
-      const fields=await page.$$(planPanel+' select');
-      assert.equal(await fields[0].evaluate(el=>el.value),'player');
-      if(solo) assert.deepEqual(await fields[0].evaluate(el=>Array.from(el.options,op=>op.text)),['Mon personnage']);
-      else await fields[0].select('employee:lou');
-      await fields[1].select('2');await fields[2].select('2');
+      const actor=planPanel+' [data-water-actors] input';
+      const frequency=planPanel+' [data-water-frequency] input';
+      const count=()=>page.$eval(planPanel+' [data-water-count]',el=>el.value);
+      assert.equal(await page.$(planPanel+' select'),null);
+      assert.equal(await count(),'3');
+      if(solo) assert.match(await page.$eval(planPanel+' [data-water-solo]',el=>el.textContent),/Mon personnage/);
+      else {
+        assert.equal(await page.$eval(actor+':checked',el=>el.value),'player');
+        await press(actor+'[value="employee:lou"]');
+      }
+      await press(planPanel+' [data-water-minus]');await press(frequency+'[value="2"]');
+      await page.$eval(planPanel,n=>n.scrollIntoView({block:'start',behavior:'instant'}));
+      await screenshot('water-settings-'+width);
       if(width===390){
         await page.setViewport({width:844,height:390,isMobile:true,hasTouch:true,isLandscape:true});
         await page.waitForSelector(planPanel,{visible:true});
-        assert.deepEqual(await page.$$eval(planPanel+' select',els=>els.map(el=>el.value)),['employee:lou','2','2']);
+        assert.equal(await page.$eval(actor+':checked',el=>el.value),'employee:lou');
+        assert.equal(await page.$eval(frequency+':checked',el=>el.value),'2');
+        assert.equal(await count(),'2');
         assert.equal((await mutations()).length,0);
         await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,isLandscape:false});
       }
@@ -1124,8 +1152,8 @@ if ((dailyTour || releaseEntry || checkoutSql || postharvestChain || loic || pri
       await button('Garder les dates actuelles',planPanel);
       assert.equal((await mutations()).length,0);
       await button('Modifier les passages à venir',planPanel);
-      await page.select(planPanel+' label:nth-of-type(1) select','player');
-      await page.select(planPanel+' label:nth-of-type(3) select','3');
+      if(!solo) await press(actor+'[value="player"]');
+      await press(frequency+'[value="3"]');
       await button('Enregistrer les nouvelles dates',planPanel);
       await page.waitForFunction((sel,old)=>[...document.querySelectorAll(sel+' time')].some(el=>!old.includes(el.dateTime)),{},planPanel,times);
       const replacement=(await mutations())[0].body;

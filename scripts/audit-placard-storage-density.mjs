@@ -8,15 +8,16 @@ import { Launcher } from 'chrome-launcher';
 import puppeteer from 'puppeteer-core';
 
 const root = process.cwd();
-const output = resolve(root, 'output/storage-density');
+const lotCards = process.argv.includes('--lot-cards');
+const output = resolve(root, lotCards ? 'output/storage-cards' : 'output/storage-density');
 const port = Number(process.env.KQ_STORAGE_DENSITY_AUDIT_PORT ?? 3396);
 const origin = `http://127.0.0.1:${port}`;
 const baseline = process.argv.includes('--baseline');
-const capturesOnly = process.argv.includes('--captures-only');
+const capturesOnly = lotCards || process.argv.includes('--captures-only');
 const protectionOnly = process.argv.includes('--protection-only');
 assert(!protectionOnly || (!baseline && !capturesOnly), '--protection-only is a separate focused audit');
 const reportSuffix = protectionOnly ? 'protection-' : capturesOnly ? 'captures-' : '';
-const baselineNames = ['KqWarehouseHarvests.tsx','KqWarehouseHarvests.module.css','KqWarehouse.tsx','KqWarehouse.module.css'];
+const baselineNames = lotCards ? ['KqStorageInventory.tsx','KqStorageInventory.module.css','KqWarehouseHarvests.tsx', 'KqWarehouseHarvests.module.css', 'KqHarvestStorage.tsx', 'KqHarvestStorage.module.css', 'KqStoragePlacement.tsx', 'KqStoragePlacement.module.css', 'KqLotSummary.tsx', 'KqLotSummary.module.css'] : ['KqWarehouseHarvests.tsx','KqWarehouseHarvests.module.css','KqWarehouse.tsx','KqWarehouse.module.css'];
 const originals = baseline ? new Map(await Promise.all(baselineNames.map(async name => [resolve(root,'src/components/placard',name).replaceAll('\\','/'), await readFile(resolve(output,'baseline',name),'utf8')]))) : new Map();
 const readyId = 'd98e8471-1111-4111-8111-111111111111';
 const curingId = 'a18f0172-2222-4222-8222-222222222222';
@@ -30,7 +31,7 @@ const modules = {
   'commerce-witness': `import React from 'react';export function KqCommerceDesk({initialFlowerId}){return <output data-selected-workshop-lot={initialFlowerId}>Lot sélectionné : {initialFlowerId}</output>;}export function KqCommerceComputer(){return null;}`,
   'workshop-witness': `import React from 'react';export function KqWarehouseEntry(){return <div data-workshop-witness>Atelier</div>;}`,
   'conservation-entry': `
-    import React from 'react';import {createRoot} from 'react-dom/client';import '/src/app/globals.css';
+    import React from 'react';import {createRoot} from 'react-dom/client';import '/src/app/globals.css';import '/src/components/placard/kq-estran.css';
     import {KqWarehouseHarvests} from '/src/components/placard/KqWarehouseHarvests';
     import {KqHarvestStorage} from '/src/components/placard/KqHarvestStorage';
     import {KqWarehouse} from '/src/components/placard/KqWarehouse';
@@ -52,6 +53,10 @@ const modules = {
     const secondOverflow=makeLot('${secondOverflowId}','Carmagnola',9250,12,730);
     const dense=[ready,curing,overflow,...[3250,4020,2180,1500,1950].map((units,index)=>makeLot('d98e8471-4444-4444-8444-'+String(index+4).padStart(12,'0'),['Super Skunk CBD','Lemon Haze CBD','Amnesia CBD','Northern Lights CBD','OG Kush CBD'][index],units,index%2?2:12))];
     const lots=scenario==='empty'?[]:scenario==='dense'?dense:scenario==='multi-overflow'?[ready,curing,overflow,secondOverflow]:['mixed','overflow','partial-offer','stale-overflow-error'].includes(scenario)?[ready,curing,overflow]:[ready];
+    if (${lotCards}) {
+      for (const lot of lots) lot.flowerStatus = 'burned';
+      dense[3].individualJury={scoreTenths:85,judgedAt:new Date(now-60000).toISOString(),units:dense[3].projection.capacity.totalUnits};
+    }
     const inventoryUnits=scenario==='empty'?0:['dense','multi-overflow'].includes(scenario)?lots.reduce((sum,lot)=>sum+lot.projection.capacity.totalUnits,0):9530;
     if(scenario==='long')ready.varietyName='Une variété au nom particulièrement long pour vérifier la lisibilité des cartes';
     if(scenario==='ready-by-clock'){ready.projection.stage='curing';ready.projection.progressPercent=99.9;}
@@ -124,7 +129,7 @@ const verify = (actual, expected, label) => { assert.deepEqual(actual, expected,
 const phase = baseline ? 'before' : 'after';
 try {
   await mkdir(output, { recursive: true }); await server.listen();
-  browser = await puppeteer.launch({ executablePath: Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+  browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || Launcher.getInstallations()[0], headless: true, args: ['--no-sandbox', '--disable-gpu'] });
   page = await browser.newPage(); page.setDefaultTimeout(20000); page.setDefaultNavigationTimeout(60000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', dialog => { if (changingFixture && dialog.type() === 'beforeunload') void dialog.accept(); else { errors.push('Unexpected native dialog: ' + dialog.type()); void dialog.dismiss(); } });
@@ -146,7 +151,7 @@ try {
   }
   async function shot(name, fullPage = true) { const file = `${phase}-${name}.png`; await page.screenshot({ path: resolve(output, file), fullPage }); screenshots.push(file); }
   async function press(selector) { await page.focus(selector); await page.keyboard.press('Enter'); }
-  for (const width of protectionOnly ? [] : [320, 390, 1440, 1644]) {
+  for (const width of protectionOnly ? [] : lotCards ? [320, 390, 844, 1440] : [320, 390, 1440, 1644]) {
     await page.setViewport({ width, height: 1000, isMobile: width < 700, hasTouch: width < 700 }); await visit();
     verify(await page.$$eval('[data-conservation-lot]', nodes => nodes.length), 8, `${width}: eight independent lots in the real parent`);
     await layout(String(width));
@@ -159,6 +164,30 @@ try {
     });
     measures.push(measured); await shot(`parent-${width}`); await shot(`top-${width}`, false);
     await page.$eval('[data-conservation-lot]', element => element.scrollIntoView({ block: 'start', behavior: 'instant' })); await shot(`first-lots-${width}`, false);
+    if (lotCards) {
+      if (!baseline) {
+        const ready = '[data-conservation-lot="'+readyId+'"]';
+        const editor = ready + ' [data-storage-placement]';
+        verify(await page.$$eval(ready+' button', nodes => nodes.filter(n=>n.checkVisibility()).map(n=>n.dataset.openCommerce)), [readyId], width+' single primary action for ready lot');
+        verify(await page.$eval(editor, n=>!n.open && n.dataset.compact==="true"), true, width+' secondary container choice');
+        verify(await page.$eval('[data-overflow-deadline]', n=>n.checkVisibility()), true, width+' automatic sale deadline stays visible');
+        verify(await page.$eval('[data-storage-placement="'+overflowId+'"]', n=>!n.dataset.compact), true, width+' urgent placement stays prominent');
+        verify(await page.$$eval(ready+' summary', nodes=>nodes.filter(n=>n.checkVisibility()).every(n=>n.getBoundingClientRect().height>=44)), true, width+' touch targets');
+        await press(editor+' > summary');
+        verify(await page.$$eval('[data-storage-placement][open]', ns=>ns.map(n=>n.dataset.storagePlacement)), [readyId], width+' opens only the intended lot');
+        await layout(width+' open editor');
+        await press(editor+' > summary');
+        await press(ready+' [data-lot-details] > summary');
+        verify(await page.$eval(ready+' [data-lot-details]',n=>n.open),true,width+' lot details open with keyboard');
+        await press(ready+' [data-lot-details] > summary');
+        await press('[data-storage-inventory-details] > summary');
+        verify(await page.$eval('[data-storage-container]', n=>n.checkVisibility()), true, width+' container inventory accessible');
+        await press(ready+' [data-open-commerce]');
+        verify(await page.evaluate(()=>window.__workshopCalls),[readyId],width+' commerce receives correct lot');
+        verify(await page.evaluate(()=>window.__apiCalls.filter(c=>c.method==="POST").length),0,width+' no unintended mutation');
+      }
+      continue;
+    }
     if (!baseline) {
       verify(measured.equipmentOutsideHarvests, true, `${width}: conservation contains no equipment manager or warehouse navigation`);
       verify(await page.$$eval('[data-lot-details]', nodes => nodes.every(node => !node.open)), true, `${width}: lot details start closed`);

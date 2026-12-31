@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getKqSoldLotBed, getKqWarehouseBedDestination } from "./kq-warehouse-bed-destination";
+import { getSingleFreeBed, getKqSoldLotBed, getKqWarehouseBedDestination } from "./kq-warehouse-bed-destination";
 import { KQ_WOOD_BED_CODE } from "./kq-wood-bed";
 
 describe("unique warehouse bed entry", () => {
@@ -33,4 +33,15 @@ describe("return from the sold lot to its original bed", () => {
   it("does not guess if the matching harvest is ambiguous", () => {
     expect(getKqSoldLotBed("a", { state, completedRuns: [{ zoneId: "est", flowerId: "a" }, { zoneId: "ouest", flowerId: "a" }] })).toBeNull();
   });
+});
+
+it("opens a named free bed only when there is no other valid choice", () => {
+  const bed = { id: "A", active: true, optionCodes: [KQ_WOOD_BED_CODE] };
+  const b = { ...bed, id: "B" };
+  const enabled = (z: typeof bed) => z.active;
+  expect(getSingleFreeBed([bed], [], enabled)).toBe(bed);
+  expect(getSingleFreeBed([bed, b], [], enabled)).toBeUndefined();
+  expect(getSingleFreeBed([bed, b], ["A"], enabled)).toBe(b);
+  expect(getSingleFreeBed([bed, { ...b, active: false }], ["A"], enabled)).toBeUndefined();
+  expect(getSingleFreeBed([{ ...bed, optionCodes: [] }], [], enabled)).toBeUndefined();
 });

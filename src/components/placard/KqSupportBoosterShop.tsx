@@ -59,7 +59,7 @@ function KqSupportBoosterCounter({
   onSectionChange, onExit, onOpenCollection, autoClaimWelcome = true, userId,
 }: KqSupportBoosterShopProps & { userId: string | null }) {
   const night = useContext(VillageNightContext);
-  const shopArt = night ? "/placard/booster-shop-front-v2.webp" : "/placard/card-shop-buddies-v2.webp";
+  const shopArt = night ? "/placard/booster-shop-front-v2.webp" : "/placard/card-shop-buddies-v3.webp";
   const api = useKqTutorialApi();
   const dialogRef = useRef<HTMLElement>(null);
   const actionLock = useRef(false);
@@ -239,16 +239,16 @@ function KqSupportBoosterCounter({
           else if (!event.shiftKey && (document.activeElement === last || document.activeElement === event.currentTarget)) { event.preventDefault(); first?.focus(); }
         }}>
         <header className={styles.header}>
-          <h2 id="kq-shop-title">Packs de cartes</h2>
+          <h2 id="kq-shop-title" data-cards-tab={embedded && !api.isTutorial ? "packs" : undefined} aria-current={embedded && !api.isTutorial ? "page" : undefined}>Packs de cartes</h2>
           <div className={styles.headerActions}>
-            {onOpenCollection && !embedded ? <button type="button" disabled={busy} onClick={() => onOpenCollection(section)} aria-haspopup={embedded ? undefined : "dialog"}><BookOpen size={18} aria-hidden="true" /><span>Collection</span></button> : null}
+            {onOpenCollection && (!embedded || !api.isTutorial) ? <button type="button" data-cards-tab={embedded ? "collection" : undefined} disabled={busy} onClick={() => onOpenCollection(section)} aria-haspopup={embedded ? undefined : "dialog"}><BookOpen size={18} aria-hidden="true" /><span>Collection</span></button> : null}
             <button type="button" className={styles.exit} disabled={busy} aria-label="Quitter la boutique" onClick={closeShop}><X aria-hidden="true" /></button>
           </div>
         </header>
         {!embedded ? interior : null}
         <div className={styles.shelves}>
           <nav className={styles.tabs} data-kq-palette="choices" aria-label="Rayons de la boutique">
-            <button type="button" data-shop-section="botte" aria-pressed={section === "botte"} disabled={busy} onClick={() => selectSection("botte")}>Botte du Chanvrier</button>
+            <button type="button" data-shop-section="botte" aria-pressed={section === "botte"} disabled={busy} onClick={() => selectSection("botte")}>{api.isTutorial ? "Botte du Chanvrier" : "Cartes de l’Arène"}</button>
             {!api.isTutorial ? <button type="button" data-shop-section="buddies" aria-pressed={section === "buddies"} disabled={busy} onClick={() => selectSection("buddies")}>Buddies</button> : null}
           </nav>
           <div hidden={section !== "botte"} data-shop-panel="botte">
@@ -269,7 +269,7 @@ function KqSupportBoosterCounter({
                   <div className={styles.ready} data-cards-next={availableCount ? "open" : "album"}>
                     <span aria-live="polite"><PackageOpen size={20} aria-hidden="true" /><strong>{shop ? availableCount : "…"}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
                     <button type="button" data-support-pack-open disabled={busy} onClick={() => window.location.assign(arenaPacks)}>
-                      {availableCount ? "Ouvrir un pack de Bottes" : "Voir mes packs de Bottes"}
+                      {availableCount ? "Ouvrir un pack" : "Voir mes packs"}
                     </button>
                   </div>
                   {arena && arena.compensation > 0 ? <p className={styles.notice}>
@@ -280,7 +280,7 @@ function KqSupportBoosterCounter({
                     {arena.weekPacks < 2 ? ` Prochain pack à ${arena.weekPacks === 0 ? 2 : 4} journées (${arena.days} terminée${arena.days > 1 ? "s" : ""}).` : ""}
                   </p> : null}
                   {welcomeAvailable ? <button type="button" className={styles.welcome} disabled={!canAct} onClick={() => void claimWelcome()}><Gift size={17} aria-hidden="true" />Pack de bienvenue · 5 cartes offertes</button> : null}
-                  <button type="button" className={styles.welcome} disabled={busy} onClick={() => window.location.assign(arenaPacks + "&vue=album")}><BookOpen size={17} aria-hidden="true" />Album de Bottes · Arène</button>
+                  <button type="button" className={styles.welcome} disabled={busy} onClick={() => window.location.assign(arenaPacks + "&vue=album")}><BookOpen size={17} aria-hidden="true" />Voir mon album de l’Arène</button>
                 </> : openingRetry ? <button type="button" className={styles.primary} disabled={pending !== null} onClick={() => void openEntitlement(openingRetry)}>Retrouver mon pack</button>
                   : primaryPack ? <div className={styles.ready} data-cards-next="open">
                     <span><PackageOpen size={20} aria-hidden="true" /><strong>{availableCount}</strong> pack{availableCount === 1 ? "" : "s"} à ouvrir</span>
@@ -318,7 +318,7 @@ function KqSupportBoosterCounter({
                     <KqHelpNote>Les packs de la boutique remplissent aussi ton stock de culture. Les repioches et les packs de championnat vont uniquement dans ton album de l’Arène.</KqHelpNote>
                   </>}
                 </KqHelpDashboard></details>
-                {onOpenCollection && (!api.isTutorial || !shop || primaryPack || welcomeAvailable) ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}><BookOpen size={17} aria-hidden="true" />{api.isTutorial ? "Mon album" : "Stock de culture"}</button> : null}
+                {onOpenCollection && (!embedded || api.isTutorial) && (!api.isTutorial || !shop || primaryPack || welcomeAvailable) ? <button type="button" disabled={busy} onClick={() => onOpenCollection("botte")}><BookOpen size={17} aria-hidden="true" />{api.isTutorial ? "Mon album" : "Stock de culture"}</button> : null}
               </footer>
             </div>
             {api.isTutorial && !shop?.collectionActive && localPreview ? <button type="button" className={styles.preview} onClick={() => {

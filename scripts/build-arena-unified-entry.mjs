@@ -94,15 +94,44 @@ replace("  case 'refresh9':if(screen==='connection')openEntry91();else load9('',
 replace("  case 'packs10':location.assign('/kanab-quest/bottes-v10/index.html');break;", "  case 'packs10':location.assign('/kanab-quest/bottes-v10/index.html');break;\n  case 'album10':location.assign('/kanab-quest/bottes-v10/index.html?vue=album');break;");
 // Card editor retains the existing deck interactions and collection indicators.
 replace(" screen='setup';\n const list=current(),marks=priorities9(list,edit),name=", " screen='setup';\n if(cardsOnly91)return renderCards91(reset);\n const list=current(),marks=priorities9(list,edit),name=");
+// The album is not a stock ledger. Keep an unknown album unlabelled.
+replace("data.album.has(n)?'Obtenue':'Prêtée'", "data.album.has(n)?'En album':'Hors album'");
+replace("state==='Obtenue'?'✓'", "state==='En album'?'✓'");
+replace("✓ Obtenue · ○ Prêtée · ✦ Dorée", "✓ En album · ○ Hors album · ✦ Dorée");
+replace("Toutes les Bottes sont jouables, même celles qui te sont prêtées.", "Les 24 Bottes sont jouables, même hors album. Le stock du Quartier est séparé.");
+// Keep the art archive, without displaying the illustrators’ production notes.
+block(",REVIEW={",",OLDART=","");
+replace('<div class="eyebrow">KANAB QUEST · ALBUM</div><h1 tabindex="-1">Les 42 Bottes</h1>', '<h1 tabindex="-1">Les 42 Bottes</h1>');
+replace("Les 42 Bottes</h1></div>${btn('toDeck','Mon deck','mini')}", "Les 42 Bottes</h1></div>${btn('toDeck','Mon jeu de duel','mini')}");
+block(" const prior=OLDART[n], a=REVIEW[n]", "const signs6=", ` const prior=OLDART[n],fixed=cardsOnly91&&KQ.deckOK(recordedDeck91());
+ const action=i<0?'':fixed?'<p class="small">Les six Bottes de ta partie du jour sont fixes.</p>':
+  current()[i]===n?btn('toDeck','Déjà équipée · Voir mon jeu','wide'):
+  btn('equip-'+i+'-'+n,'Remplacer '+escape9(C[current()[i]][0]),'wide');
+ sheet('Botte nº '+strid(n),\`<h3>\${CATALOG[n][0]}</h3>\${markB10(n,true)}
+ <div class="beforeAfter"><div>\${img(n)}</div></div>
+ <div class="ruleB">\${i<0?'Cette Botte ne se joue pas en duel.':'<b>'+title(i)+' · 1 jeton</b> · '+explanation(n)}</div>
+ \${i<0?'<details><summary>Ancien effet</summary><p>'+CATALOG[n][1]+'</p></details>':'<p class="small">Jouable même hors album. Le stock du Quartier est séparé.</p>'}
+ \${action}
+ \${prior?'<details><summary>Ancienne illustration</summary><div class="beforeAfter"><div><img src="'+prior+'" alt=""></div></div></details>':''}
+ \${btn('close','Retour aux cartes','wide paperbtn')}\`)
+}
+
+`);
 // Insert an explicit separate collection view, not another championship home.
-replace("function nextCard9(i,t){", `function renderCards91(reset=true){
- const recorded=ligue.game?.decks?.[0]??ligue.entries?.[0]?.deck;
- const fixed=KQ.deckOK(recorded),list=fixed?recorded:current();
+replace("function nextCard9(i,t){", `const recordedDeck91=()=>ligue.game?.decks?.[0]??ligue.entries?.[0]?.deck;
+function renderCards91(reset=true){
+ const recorded=recordedDeck91(),fixed=KQ.deckOK(recorded),list=fixed?recorded:current();
  const cards=list.map((id,i)=>btn((fixed?'zoom-'+id:'pick-'+i),'<div class="ribbon">'+escape9(title(i))+'</div><div class="face">'+img(id)+markB10(id)+'</div><strong>'+escape9(C[id][0])+'</strong>','tile')).join('');
- paint('<section class="home v16-setup"><header class="row"><h1 tabindex="-1">Mes cartes</h1>'+btn('exit9','Retour à l’Arène','mini paperbtn')+'</header><p>'+(fixed?'Les six cartes enregistrées pour ta partie du jour.':'Tes six Bottes équipées. Touche une carte pour la modifier.')+'</p><div class="deckhalf"><div class="rack">'+cards+'</div><div class="b10Legend" data-legend10 '+(inventoryB10()?'':'hidden')+'>✓ Obtenue · ○ Prêtée · ✦ Dorée</div></div><div class="actions kq15start">'+packBtn10('wide')+btn('album10','Mon album','paperbtn')+'</div><details class="v16-setup-tools"><summary>Outils et collection</summary><div class="base b10Base">'+btn('book','Les 42 Bottes','mini green')+(fixed?'':btn('models','Modèles de deck','mini green')+btn('dkPriorities','Priorités','mini'))+'</div></details></section>',reset);
+ paint(\`<section class="home v16-setup duelDeck91"><header class="row"><h1 tabindex="-1">Mon jeu de duel</h1>\${btn('exit9','Retour à l’Arène','mini paperbtn')}</header>
+ <p>\${fixed?'Tes 6 Bottes sont fixées pour cette partie. Touche une carte pour voir son effet.':'Une Botte par étape. Touche une carte pour la remplacer.'}</p>
+ <div class="deckhalf"><div class="rack">\${cards}</div><div class="b10Legend" data-legend10 \${inventoryB10()?'':'hidden'}>✓ En album · ○ Hors album · ✦ Dorée</div></div>
+ <div class="actions kq15start">\${packBtn10('wide')}\${btn('album10','Mon album','paperbtn')}</div>
+ <details class="v16-setup-tools"><summary>\${fixed?'Catalogue des Bottes':'Catalogue et outils'}</summary>
+ <div class="base b10Base">\${btn('book','Les 42 Bottes','mini green')}\${fixed?'':btn('models','Modèles de jeu','mini green')+btn('dkPriorities','Priorités','mini')}</div></details></section>\`,reset);
  readB10()
 }
 function nextCard9(i,t){`);
+replace("btn('close','Retour au duel','wide green')", "btn('close',cardsOnly91?'Retour à mon jeu':'Retour au duel','wide green')");
 // Back from an explicit entry goes to the unique registered home, not setup.
 replace(" const solo=prep9.mode==='solo';prep9=null;\n setup();", " const solo=prep9.mode==='solo';prep9=null;\n if(['preparation','reprise','entrainement','duel-local'].includes(opening91()))return location.assign(home9);\n setup();");
 // Keep the full set of advanced controls; do not repeat the fixed power on each tile.
@@ -179,9 +208,14 @@ window.addEventListener('pageshow',checkOwner91);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)maskOwner91();else checkOwner91()});`);
 // Ranking puts the two primary periods first. History, division, games and rules remain available on demand.
 replace("return `<nav class=\"tabs8 nav91\" aria-label=\"Navigation du championnat\">${items.map(", "return `<nav class=\"tabs8 nav91\" data-primary-ranking aria-label=\"Navigation du championnat\">${items.slice(0,2).map(");
-replace("<h1 tabindex=\"-1\">${heading}</h1></div>${btn('leagueMenu','Menu','mini paperbtn')}</header>", "<h1 tabindex=\"-1\">${heading}</h1></div>${btn('exit9','Retour à l’Arène','mini paperbtn')}</header>");
+replace("<h1 tabindex=\"-1\">${heading}</h1></div>${btn('leagueMenu','Menu','mini paperbtn')}</header>", "<h1 tabindex=\"-1\">${heading}</h1></div>${hasDuelResult91()?btn('quarter91','Retour au Quartier','mini paperbtn'):btn('exit9','Retour à l’Arène','mini paperbtn')}</header>");
 replace("${soiree121.archive()}${content}</div>", "${screen==='hub'?soiree121.archive():''}${content}</div>");
 replace("<summary>Autres options</summary><div class=\"v16moreActions\">${club115.button()}", "<summary>Autres options</summary><div class=\"v16moreActions\">${btn('hub','Mes duels','mini green')}${btn('divisionInfo','Ma division','mini paperbtn')}${btn('leagueMenu','Menu de l’Arène','mini green')}${club115.button()}");
+// Only a confirmed deposit on the duel board changes the main return route.
+replace("function board8(reset=true){", "const hasDuelResult91=()=>screen==='hub'&&ligue.entries.length>0&&ligue.entries[0].id===ligue.me.id;\nfunction board8(reset=true){");
+replace("  case 'exit9':location.assign(home9);break;", "  case 'quarter91':if(hasDuelResult91())location.assign('/arene/placard?view=hub');break;\n  case 'exit9':location.assign(home9);break;");
+replace("Retour à l’arène','mini paperbtn'", "Retour à l’Arène','mini paperbtn'");
+replace("Vos parties sont enregistrées séparément. Nul besoin de jouer à la même heure.", "Chacun joue à son rythme.");
 // Accessible groups, explicit dates, no invented result styling. Keep central materials.
 code+='\n;{const s=document.createElement("style");s.id="kq-v17-entry";s.textContent='+JSON.stringify(`
  html[data-kq-owner-check] body>:not(#kqOwnerCheck91),html[data-kq-owner-check] body>:not(#kqOwnerCheck91) *{visibility:hidden!important;pointer-events:none!important}
@@ -190,7 +224,11 @@ code+='\n;{const s=document.createElement("style");s.id="kq-v17-entry";s.textCon
  #kqOwnerCheck91 button{min-height:44px;min-width:44px}
  .prep9.v16-prep .prep9-bottes .prep9-rail .prep9-choice{grid-template-columns:clamp(80px,25vw,100px) minmax(0,1fr)}
  .v16league .nav91[data-primary-ranking]{grid-template-columns:repeat(2,minmax(0,1fr))}
- .v16leagueHead>button[data-act="exit9"]{max-width:45%;white-space:normal;line-height:1.15;min-height:44px}
+ .home.duelDeck91>.v16-setup-tools>summary{color:#fff5da;gap:.45rem}
+ .home.duelDeck91>.v16-setup-tools>summary:before{content:'+'}
+ .home.duelDeck91>.v16-setup-tools[open]>summary:before{content:'−'}
+ .duelDeck91 h1{text-wrap:balance}
+ .duelDeck91 header>button,.v16leagueHead>button:is([data-act="exit9"],[data-act="quarter91"]){max-width:45%;white-space:normal;line-height:1.15;min-height:44px}
  .v17suspenseDay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:12px 0;border-top:1px solid #acd9bb56}
  .v17suspenseDay>:is(b,p),.v17suspenseDay>button:first-of-type{grid-column:1/-1}
  .v17suspenseDay button{margin:0;min-width:44px;min-height:44px;white-space:normal;line-height:1.18;overflow-wrap:anywhere;width:100%}

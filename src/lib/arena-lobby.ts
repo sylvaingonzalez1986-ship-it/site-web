@@ -3,7 +3,7 @@ export const ARENA_LOBBY_MODES = {
     number: "01", name: "Le Carnet", label: "Déguste. Note. Collectionne.",
     description: "Tes dégustations ont du pouvoir.",
     href: "/arene/carnet/regular", action: "Ouvrir mon Carnet", frequency: 330,
-    image: "/contest/map/arena-roman-sylvain-v7.webp",
+    image: "/contest/map/arena-roman-sylvain-v8.webp",
     imageAlt: "Au premier plan, Loïc vu de dos se tient en hauteur dans les gradins de l’arène romaine. Son smartphone à droite affiche son carnet de dégustation et le panneau des classements se trouve à sa gauche. En contrebas, au centre de la piste, une estrade porte une table sur laquelle le village du jeu est disposé à plat sous une bulle de verre.",
   },
   jouer: {
@@ -17,8 +17,8 @@ export const ARENA_LOBBY_MODES = {
     number: "03", name: "Le Classement", label: "Fais-toi un nom.",
     description: "Dégustations, duels et entreprise font ta place au village.",
     href: "/arene?vue=classement", action: "Voir les classements", frequency: 550,
-    image: "/contest/mascot/arena-scene-classement-sylvain-v3.webp",
-    imageAlt: "Loïc présente son trophée sur le podium en bois de la halle du village.",
+    image: "/contest/mascot/arena-scene-classement-v2.png",
+    imageAlt: "Loïc présente une coupe ornée d’une feuille de chanvre sur le podium.",
   },
 } as const;
 

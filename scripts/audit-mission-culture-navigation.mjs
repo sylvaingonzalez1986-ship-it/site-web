@@ -41,7 +41,7 @@ try{
    await visit('view=missions');
    for(const [track,dest,selector] of [['staff','staff','[data-staff-fixture]'],['social','social','[data-social-fixture]'],['online','market','[data-market-fixture]']]){
     await page.waitForSelector('[data-mission-track]');
-    await page.select('select[aria-label="Filtrer les parcours"]',track);
+    await enter('[data-mission-choose]');await enter('[data-mission-filter="'+track+'"]');
     await enter(`[data-mission-track="${track}"] button:not([data-pin-mission])`);
     await page.waitForSelector(selector,{visible:true});
     assert.equal(params().get('view'),dest);assert.equal(params().get('missionTrack'),track);assert.equal(params().get('from'),'missions');

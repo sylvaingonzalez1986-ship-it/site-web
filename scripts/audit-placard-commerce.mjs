@@ -47,6 +47,10 @@ const modules={
     const recovery=new URLSearchParams(location.search).get('recovery');
     const pricing=recovery==='pricing';
     if(processingChoice){snapshot.rawLots[0].flowerId=processingFlower;const product=options.find(option=>option.route==='dry-sift');Object.assign(product,{available:true,blockedReason:undefined,processingWork:{...workPlan,quote:workQuote()}});}
+    if(new URLSearchParams(location.search).has('workshop')) {
+      // A structurally unavailable route has a plan but no work quote yet on the live API.
+      options.forEach(item=>{item.processingWork={...workPlan};});
+    }
     if(recovery){snapshot.demand={serverNow:new Date().toISOString(),updatedAt:new Date().toISOString(),onlineDebt:0,shopDebt:0,growthResetsAt:new Date(Date.now()+86400000).toISOString()};snapshot.rawLots=[];snapshot.stocks=[{id:'stock',flowerId:'flower-test',name:'Récolte des embruns',route:'raw',batchRoute:'raw',juryScore,initialUnits:1200,remainingUnits:1200,equivalentUnits:1200,originalUnits:1200,baseUnitCents:180,repExact:0,repRounded:0,professionalUnits:0,counted:false}];}
     if(pricing){
       snapshot.online={version:1,confidence:50,followers:0,listingCount:0,loyalCustomers:0,site:{feePercent:2.5}};snapshot.shopPricingVersion=1;snapshot.prospectedShops=getKqProspectedShops({rennes:3},[]);
@@ -105,12 +109,12 @@ const modules={
           stock.remainingUnits-=offer.units;stock.repExact=offer.repExactAfter;stock.repRounded=offer.repRoundedAfter;stock.payoutExact=offer.payoutExactAfter;stock.payoutRounded=offer.payoutRoundedAfter;
           snapshot.campaign.directUsed+=offer.directCost;snapshot.campaign.shopUsed+=offer.shopCost;snapshot.campaign.goodUnits=offer.goodUnitsAfter;snapshot.campaign.disappointmentUnits=offer.disappointmentAfter;
           snapshot.shopPartners=offer.shopPartnersAfter;snapshot.shopRecruitment=offer.shopRecruitmentAfter;snapshot.shopChurn=offer.shopChurnAfter;snapshot.campaign.shopGoodUnits=offer.shopGoodUnitsAfter;snapshot.campaign.shopBadUnits=offer.shopBadUnitsAfter;
-          snapshot.cashCents+=offer.payoutCents;snapshot.clients=offer.clientsAfter;snapshot.reputation+=offer.reputationDelta;
-          result={...result,satisfaction:offer.satisfaction,clientsBefore:offer.clientsBefore,shopPartnersBefore:offer.shopPartnersBefore,shopPartnersAfter:offer.shopPartnersAfter,shopPartnersDelta:offer.shopPartnersAfter-offer.shopPartnersBefore,shopPricePercent:offer.shopPricePercent,stockId:stock.id,channel:offer.channel,units:offer.units,payoutCents:offer.payoutCents,netPayoutCents:offer.payoutCents,reputationGain:offer.reputationDelta,clientsAfter:offer.clientsAfter,remainingUnits:stock.remainingUnits};
+          snapshot.cashCents+=offer.netPayoutCents??offer.payoutCents;snapshot.clients=offer.clientsAfter;snapshot.reputation+=offer.reputationDelta;
+          result={...result,satisfaction:offer.satisfaction,clientsBefore:offer.clientsBefore,shopPartnersBefore:offer.shopPartnersBefore,shopPartnersAfter:offer.shopPartnersAfter,shopPartnersDelta:offer.shopPartnersAfter-offer.shopPartnersBefore,shopPricePercent:offer.shopPricePercent,stockId:stock.id,channel:offer.channel,units:offer.units,payoutCents:offer.payoutCents,netPayoutCents:offer.netPayoutCents??offer.payoutCents,reputationGain:offer.reputationDelta,clientsAfter:offer.clientsAfter,remainingUnits:stock.remainingUnits};
           if(pricing&&offer.prospectedShopId){
             snapshot.demand.shopDebt=Math.min(1,snapshot.demand.shopDebt+offer.shopCost/4000);snapshot.demand.updatedAt=new Date().toISOString();
             snapshot.prospectedShops.find(s=>s.id===offer.prospectedShopId).served=true;
-            result={...result,netPayoutCents:offer.netPayoutCents,prospectedShopId:offer.prospectedShopId};
+            result={...result,prospectedShopId:offer.prospectedShopId};
           }
           snapshot.stocks=snapshot.stocks.filter(s=>s.remainingUnits>0);
         }
@@ -122,7 +126,7 @@ const modules={
       if(String(url).startsWith('/api/'))return new Response('{}');
       return originalFetch(url,init);
     };
-    function App(){const [shop,setShop]=React.useState(false);return React.createElement('div',{className:processingChoice?arena.gameSurface:undefined},React.createElement(KqMarketDesk,{mode:'sales',onOpenShop:()=>setShop(true)}),shop?React.createElement('div',{style:{position:'fixed',inset:0,zIndex:100}},React.createElement(KqEquipmentCatalogModal,{onClose:()=>setShop(false)})):null);}
+    function App(){const [shop,setShop]=React.useState(false);return React.createElement('div',{className:processingChoice?arena.gameSurface:undefined},React.createElement(KqMarketDesk,{workshop:new URLSearchParams(location.search).has('workshop'),mode:'sales',onOpenShop:code=>{window.__machineCode=code;setShop(true)}}),shop?React.createElement('div',{style:{position:'fixed',inset:0,zIndex:100}},React.createElement(KqEquipmentCatalogModal,{onClose:()=>setShop(false)})):null);}
     createRoot(document.getElementById('root')).render(React.createElement(KqStaffRecoveryProvider,{ownerId:new URLSearchParams(location.search).get("other")?"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"},React.createElement(App)));`,
   'next/dynamic': `import React from 'react';export default function dynamic(loader,{loading:Loading}){const Component=React.lazy(async()=>({default:await loader()}));return props=>React.createElement(React.Suspense,{fallback:React.createElement(Loading)},React.createElement(Component,props));}`,
   'next/image': `import React from 'react'; export default function Image({src,fill,priority,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return React.createElement('img',{...props,src,style:{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}});}`,
@@ -161,34 +165,138 @@ try {
   for(const width of [320,390,1440]){
    const mobile=width<700;
    await page.setViewport({width,height:mobile?844:1050,isMobile:mobile,hasTouch:mobile});
+   const press=async selector=>{await page.waitForSelector(selector,{visible:true});return mobile?page.tap(selector):page.click(selector);};
+   for (const quality of [6.1,6.2]) {
+    await page.goto(origin+'/?workshop&quality='+quality,{waitUntil:'networkidle0'});
+    await press('[data-workshop-ready] button');
+    await page.waitForSelector('[data-route-block]');
+    assert.equal(await page.$('[data-commerce-preparation] select, [data-prepare-lot]:enabled'),null);
+    assert.doesNotMatch(await page.$eval('[data-commerce-preparation]',el=>el.innerText),/Actualiser les heures|Devis de travail indisponible/i);
+    await noOverflow();await shot('atelier-'+quality+'-'+width);
+    if(quality===6.1){
+     assert.match(await page.$eval('[data-route-block]',el=>el.innerText),/6,2/);
+     assert.equal(await page.$('[data-workshop-equipment]'),null);
+     await click('Changer de produit');await press('[data-product-route="rosin-trial"]');
+     await page.waitForFunction(()=>document.querySelector('[data-route-block]')?.innerText.includes('6,5'));
+     assert.equal(await page.$('[data-workshop-equipment]'),null);
+    }else{
+     await press('[data-workshop-equipment="SIFT-TRAY"]');
+     assert.equal(await page.evaluate(()=>window.__machineCode),'SIFT-TRAY');
+    }
+    assert.equal(await page.evaluate(()=>window.__mutations),0);
+   }
+   results.push({width,qualityBeforeMachine:true,equipmentTarget:true,noPurchase:true});
+  }
+  for(const width of [320,390,1440]){
+   const mobile=width<700;
+   await page.setViewport({width,height:width===320?640:mobile?844:1050,isMobile:mobile,hasTouch:mobile});
    await page.goto(origin+'/?recovery=pricing',{waitUntil:'networkidle0'});
    await page.waitForSelector('[aria-label="Tes lots"] button');
    const press=async selector=>{await page.waitForSelector(selector,{visible:true});return mobile?page.tap(selector):page.click(selector);};
    await press('[aria-label="Tes lots"] button');
-   await press('[aria-label="Voir l’offre CBD shops"]');
-   await page.waitForSelector('#kq-shop-price-slider');
-   assert.match(await page.$eval('[data-shop-price]',element=>element.innerText),/3 boutiques intéressées.*60 g maximum au total/s);
+   await page.waitForSelector('[data-buyer-choices]');
+   assert.equal(await page.$('[data-lot-offers] select, #kq-shop-price-slider'),null);
+   const contacts = '[data-buyer-id]:not([data-buyer-id=""])';
+   assert.equal(await page.$$eval(contacts,nodes=>nodes.length),1);
+   assert.equal(await page.$$eval('[data-lot-offers] [data-sale-review]',els=>els.length),2);
+   assert.match(await page.$eval('[data-more-buyers]',node=>node.textContent),/3 autres offres/);
+   const verifyFront = async (container, id) => {
+     const selector = container + ' img[data-shop-front="' + id + '"]';
+     await page.waitForSelector(selector,{visible:true});
+     const art = await page.$eval(selector, async img => {
+       await img.decode();
+       const rect=img.getBoundingClientRect();
+       return { path:new URL(img.src).pathname, width:rect.width, height:rect.height, alt:img.alt };
+     });
+     assert.equal(art.path,'/placard/enseignes-v1/'+id.replace(':','-')+'.webp');
+     assert.equal(art.alt,'');
+     assert(art.width>=44 && art.height>=44);
+   };
+   await verifyFront('[data-buyer-id="rennes:2"]','rennes:2');
+   assert.match(await page.$eval('[data-buyer-choices]',n=>n.textContent),/Maximum partagé.*60\s*g/);
+   assert.match(await page.$eval('[data-best-rate]',n=>n.textContent),/3\s*€ TTC\/g.*4 offres à égalité/);
+   assert.match(await page.$eval('[data-best-total]',n=>n.textContent),/252\s*€ TTC.*Grossiste.*120\s*g/);
+   const labelFor=selector=>page.$eval(selector+' [data-offer-highlight]',n=>n.innerText);
+   assert.match(await labelFor('[data-buyer-id="rennes:2"]'),/meilleur prix au gramme/i);
+   assert.match(await labelFor('[data-sales-channel="wholesale"]'),/meilleur total/i);
+   assert.equal(await page.$('[data-buyer-adjust]'),null);
    await noOverflow();await shot('prix-base-'+width);
-   await page.focus('#kq-shop-price-slider');await page.keyboard.press('End');
-   await page.waitForFunction(()=>document.querySelector('[data-shop-price]')?.innerText.includes('0 boutiques intéressées'));
-   assert.equal(await page.$('[data-sale-review]'),null);
+   const wholesaleBottom=await page.$eval('[data-sales-channel="wholesale"]',el=>Math.round(el.getBoundingClientRect().bottom+scrollY));
+   assert(wholesaleBottom<=(width===320 ? 640 : 844), 'Grossiste entièrement visible');
+   await press('[data-more-buyers]');
+   assert.equal(await page.$$eval(contacts,nodes=>nodes.length),3);
+   assert.ok(await page.$('[data-buyer-id=""]'));
+   for (const id of ['rennes:1','rennes:2','rennes:3']) await verifyFront('[data-buyer-id="'+id+'"]',id);
+   await noOverflow();await shot('autres-offres-'+width);
+   await press('[data-more-buyers]');
+   assert.equal(await page.$$eval(contacts,nodes=>nodes.length),1);
+   await page.type('#kq-sale-quantity','75');
+   assert.equal(await page.$(contacts),null,'No shop can take 75 g');
+   const reduce='[data-buyer-adjust="quantity"]';
+   assert.match(await page.$eval(reduce,n=>n.textContent),/60\s*g/);
+   await noOverflow();await shot('quantite-limite-'+width);
+   await page.focus(reduce);await page.keyboard.press('Enter');
+   await page.waitForFunction(()=>document.activeElement?.dataset.buyerId==='rennes:2');
+   assert.equal(await page.$eval('#kq-sale-quantity',n=>n.value),'60');
+   assert.equal(await page.$eval('#kq-shop-price',n=>n.value),'3,00');
+   assert.equal(await page.evaluate(()=>window.__quotes.length),0);
+   await click('Utiliser le maximum');
+   await page.waitForFunction(()=>document.activeElement?.id==='kq-sale-quantity');
+   await page.type('#kq-sale-quantity','25');
+   assert.match(await page.$eval('[data-best-total]',n=>n.textContent),/75\s*€ TTC.*4 offres à égalité/);
+   await click('Utiliser le maximum');
    const enter=async value=>{await page.focus('#kq-shop-price');await page.keyboard.down('Control');await page.keyboard.press('A');await page.keyboard.up('Control');await page.keyboard.press('Backspace');await page.type('#kq-shop-price',value);};
+   await enter('5');
+   assert.equal(await page.$(contacts),null,'No named contact at 5 euros');
+   const correctPrice='[data-buyer-adjust="price"]';
+   assert.match(await page.$eval(correctPrice,n=>n.textContent),/3\s*€ TTC\/g/);
+   await noOverflow();await shot('prix-refuse-'+width);
+   await press(correctPrice);
+   await page.waitForSelector(contacts,{visible:true});
+   assert.equal(await page.$eval('#kq-shop-price',n=>n.value),'3,00');
+   assert.equal(await page.$eval('#kq-sale-quantity',n=>n.value),'');
+   assert.equal(await page.evaluate(()=>window.__quotes.length),0);
    await enter('3,80');
-   assert.match(await page.$eval('[data-shop-price]',element=>element.innerText),/1 boutique intéressée.*40 g maximum au total/s);
-   await shot('prix-ambitieux-'+width);
+   assert.equal(await page.$$eval(contacts,nodes=>nodes.length),1);
+   assert.match(await page.$eval(contacts,n=>n.textContent),/40\s*g/);
+   assert.match(await page.$eval('[data-best-rate]',n=>n.textContent),/3,80\s*€ TTC\/g.*40\s*g/);
+   await noOverflow();await shot('prix-ambitieux-'+width);
    await enter('3,50');
-   await page.select('#kq-prospected-shop','rennes:2');
-   assert.match(await page.$eval('[data-sale-estimate]',element=>element.innerText),/210.*3,50/s);
-   assert.equal(await page.evaluate(()=>window.__quotes.length),0,'Moving the slider and changing selections never writes a quote');
-   await press('[data-sale-review]');await page.waitForSelector('dialog[open]');
+   const chosen = '[data-buyer-id="rennes:2"]';
+   assert.match(await page.$eval(chosen,n=>n.textContent),/60\s*g à 3,50/);
+   assert.equal(await page.evaluate(()=>window.__quotes.length),0,'Comparing offers never requests a quote');
+   await press(chosen);await page.waitForSelector('dialog[open]');
    assert.match(await page.$eval('dialog[open]',element=>element.innerText),/210.*175/s);
+   assert.equal(await page.evaluate(()=>window.__quotes[0].prospectedShopId),'rennes:2');
+   await verifyFront('dialog[open] [data-action-destination]','rennes:2');
    assert.equal(await page.evaluate(()=>window.__quotes[0].shopAskCentsPerGram),350);
    assert.equal(await page.evaluate(()=>window.__sales.length),0);
+   assert.match(await page.$eval('dialog[open] h2',n=>n.textContent),/Devis.*La Halle des Fleurs/);
+   assert.match(await page.$eval('dialog[open] footer',n=>n.innerText),/Net prévu.*175/is);
+   assert.match(await page.$eval('[data-sale-quote-breakdown] summary',n=>n.textContent),/35\s*€/);
+   assert.equal(await page.$$eval('dialog[open] button',nodes=>nodes.length),2);
    await noOverflow();await shot('confirmation-'+width);
-   await click('Confirmer');await page.waitForSelector('[data-commerce-receipt-shop]');
+   await page.$eval('dialog[open] footer button:last-child', button=>{button.click();button.click()});
+   await page.waitForSelector('[data-commerce-receipt-shop]');
+   assert.equal(await page.evaluate(()=>window.__mutations),1,'Double click, single sale');
+   assert.equal(await page.evaluate(()=>window.__snapshot().stocks[0].remainingUnits),600);
+   assert.equal(await page.evaluate(()=>window.__snapshot().cashCents),117500,'Only the net amount reaches the wallet');
+   const reopen = '[data-commerce-sale-receipt] [data-reopen-stock="stock"]';
+   await page.waitForSelector(reopen+':enabled');
+   await verifyFront('[data-commerce-sale-receipt] [data-action-destination]','rennes:2');
+   assert.match(await page.$eval(reopen,node=>node.textContent),/Voir les offres.*60\s*g/);
+   await noOverflow();await shot('recu-'+width);
+   const actionBottom=await page.$eval(reopen,node=>Math.round(node.getBoundingClientRect().bottom+scrollY));
+   assert(actionBottom<=(width===320 ? 640 : 844),'Return to the same lot without scrolling past customer feedback');
+   await press(reopen);
+   await page.waitForSelector('[data-lot-offers]');
+   assert.match(await page.$eval('[data-lot-offers]',node=>node.textContent),/60\s*g en stock/);
+   assert.equal(await page.$(chosen),null,'A delivered contact is no longer available');
+   assert.equal(await page.evaluate(()=>window.__quotes.length),1,'No new quote on return');
+   await shot('reste-'+width);
    assert.equal(await page.evaluate(()=>window.__sales.length),1);
    await noOverflow();
-   results.push({width,touch:mobile,keyboardSlider:true,buyersAtThree:3,buyersAtThreeEighty:1,sharedMaxGrams:60,quotedTTC:210,net:175,namedReceipt:true});
+   results.push({width,touch:mobile,keyboardPrice:true,buyersAtThree:3,directQuotes:2,shopFront:'rennes:2',sameFrontThroughReceipt:true,wholesaleBottom,buyersAtThreeEighty:1,sharedMaxGrams:60,quotedTTC:210,net:175,namedReceipt:true,actionBottom,totalVsRate:true,quantityRecalculated:true});
   }
  }else if(processingChoiceOnly){
   const openProcessing=async width=>{
@@ -253,7 +361,7 @@ try {
   const assertRequote=()=>page.waitForFunction(()=>[...document.querySelectorAll('dialog[open] button')].some(button=>button.textContent.trim()==='Recalculer l’offre'));
   for(const [scenario,width] of [['offer',1440],['offer',320],['storage',390]]){
     const oldTotals=await openQuote(scenario,width);
-    await dialogButton('Confirmer');await assertRequote();
+    await dialogButton('Confirmer · 20 g');await assertRequote();
     assert.equal(await page.evaluate(()=>window.__mutations),0,'Rejected quote never removes stock or credits money');
     assert.equal(await page.evaluate(()=>window.__snapshot().stocks[0].remainingUnits),1200);
     assert.equal(await page.evaluate(()=>window.__snapshot().cashCents),100000);
@@ -267,7 +375,7 @@ try {
       assert.equal(await page.$eval('dialog[open] dl',element=>element.innerText),oldTotals,'Failure keeps the rejected totals visible for context');
     }
     await dialogButton('Recalculer l’offre');
-    await page.waitForFunction(()=>[...document.querySelectorAll('dialog[open] button')].some(button=>button.textContent.trim()==='Confirmer'));
+    await page.waitForFunction(()=>[...document.querySelectorAll('dialog[open] button')].some(button=>button.textContent.trim()==='Confirmer · 20 g'));
     const newTotals=await page.$eval('dialog[open] dl',element=>element.innerText);
     assert.notEqual(newTotals,oldTotals,'The new authoritative amount is presented before another confirmation');
     assert.equal(await page.evaluate(()=>window.__sales.length),1,'Recalculating never sells automatically');
@@ -286,7 +394,7 @@ try {
     results.push({scenario,width,explicitRecalculation:true,preservedRequest:true,newAmountConfirmed:true,recalculationFailure:width===320});
   }
   await openQuote('network',390);
-  await dialogButton('Confirmer');
+  await dialogButton('Confirmer · 20 g');
   await page.waitForFunction(()=>document.querySelector('dialog[open] [role="alert"]')?.textContent.includes('Connexion interrompue'));
   assert.equal(await page.evaluate(()=>window.__mutations),1,'Fixture applied the sale before the response was lost');
   assert.equal(await page.evaluate(()=>window.__quotes.length),1,'Ambiguous network failure must not create a new quote');
@@ -302,14 +410,14 @@ try {
   await click('Voir le montant net');await page.waitForSelector('dialog[open]');
   assert.equal(await page.evaluate(()=>window.__quotes.length),1,'The normal sale action also resumes the pending request');
   assert.equal(await page.evaluate(()=>window.__sales.length),1,'Closing and reopening never submits a sale');
-  await dialogButton('Confirmer');await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+  await dialogButton('Vérifier la vente');await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   const replay=await page.evaluate(()=>({sales:window.__sales,mutations:window.__mutations,quotes:window.__quotes.length,stock:window.__snapshot().stocks[0].remainingUnits}));
   assert.equal(replay.sales.length,2);assert.deepEqual(replay.sales[1],replay.sales[0],'Lost response reuses the complete original idempotent request');
   assert.equal(replay.mutations,1);assert.equal(replay.quotes,1);assert.equal(replay.stock,1000);
   assert.equal(await page.$('[data-pending-commerce-sale]'),null,'A verified receipt clears the pending sale');
   results.push({scenario:'network-response-lost',width:390,expiredBeforeRetry:true,errorSurvivesRefresh:true,closeAndReopenPreserved:true,identicalRequestKey:true,singleSale:true});
   await openQuote('reload',390);
-  await dialogButton('Confirmer');
+  await dialogButton('Confirmer · 20 g');
   await page.waitForFunction(()=>document.querySelector('dialog[open] [role="alert"]')?.textContent.includes('Connexion interrompue'));
   const original=await page.evaluate(()=>window.__sales[0]);
   await page.reload({waitUntil:'networkidle0'});
@@ -324,7 +432,7 @@ try {
   await second.waitForSelector('[data-pending-commerce-sale]');
   await page.click('[data-pending-commerce-sale] button');
   await page.waitForSelector('dialog[open]');
-  await dialogButton('Confirmer');
+  await dialogButton('Vérifier la vente');
   await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
   await second.waitForFunction(()=>!document.querySelector('[data-pending-commerce-sale]'));
   assert.deepEqual(await page.evaluate(()=>window.__sales),[original]);

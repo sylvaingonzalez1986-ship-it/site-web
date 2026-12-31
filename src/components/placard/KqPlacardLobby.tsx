@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { ArrowRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseKqVillageCultureActivity, type KqVillageCultureActivity } from "@/lib/kanab-quest-village-activity";
 import { getKqPlacardResume } from "@/lib/kanab-quest-hub";
 import type { KqPlacardResumeAttention } from "@/lib/kanab-quest-hub";
@@ -22,6 +22,8 @@ import { dailyTourActions, dailyTourDate, dailyCultureCopy, markDailyTourSeen, m
 import type { ArenaDaily, ArenaClosedResult } from "@/lib/kq-arena-daily";
 import { useKqLanguage } from "./KqLanguage";
 import type { KqMissionTrack } from "@/lib/kanab-quest-missions";
+import { KqGestureArt } from "./KqGestureArt";
+import { resumeGesture } from "./kq-next-gesture";
 import { KqDailyTour } from "./KqDailyTour";
 import { KqPersonalObjectives } from "./KqPersonalObjectives";
 import { useKqPinnedMissionCode } from "./KqPinnedMission";
@@ -106,6 +108,17 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const resumeHeading = useRef<HTMLHeadingElement>(null);
+  const recoveryOrigin = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (refreshing) return;
+    const origin = recoveryOrigin.current;
+    recoveryOrigin.current = null;
+    // Wait for React to swap the retry button for the confirmed summary.
+    if (origin && (document.activeElement === origin || document.activeElement === document.body)) {
+      resumeHeading.current?.focus({ preventScroll: true });
+      resumeHeading.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [refreshing]);
   const lastPlayerInput = useRef(-Infinity);
   const pressedPointers = useRef(new Set<number>());
   useEffect(() => {
@@ -285,6 +298,9 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     };
     if (visitOwnerId) { mark(); return; }
     if (!dailyAutoHost || !onAutoOpenTour || !reminderReady || !reminders) return;
+    // The Arena already has a permanent shortcut. An open match alone must
+    // not interrupt a return to the village. Keep notifications for results.
+    if (tourActions.every(action => action.kind === "arena" && !action.result)) return;
     let opening = false;
     let timer: number | undefined;
     let deferredAttempts = 0;
@@ -321,6 +337,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const resumeDaily = resume.kind === "culture" && resume.primary
     ? tourCultures?.find(item => !resume.primary?.options?.runId || item.runId === resume.primary.options.runId)
     : undefined;
+  const gesture = resumeGesture(resume.kind, resumeDaily);
   const resumeCopy = resumeDaily ? dailyCultureCopy(resumeDaily, lang) : undefined;
   const nextAction = resume.primary && resumeDaily && resumeCopy ? {
     ...resume.primary, eyebrow: en ? "Action required" : "Action requise",
@@ -339,6 +356,7 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   const openPrimary = () => {
     if (!nextAction) return;
     if (resume.kind === "storage" || resume.kind === "jury") { onOpen("harvests", { harvestSection: "storage", flowerId: nextAction.options?.flowerId }); return; }
+    if (resume.kind === "new-culture" && !api.isTutorial) { onOpen("game", { focusBed: true }); return; }
     const { destination, options } = nextAction;
     openResumeView(destination === "shop" || destination === "storage" ? "workshop" : destination,
       options ?? (destination === "storage" ? { warehouseSection: "storage" } : destination === "shop" ? { catalog: true }
@@ -346,11 +364,9 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
   };
   const retrySummary = async () => {
     if (refreshing) return;
-    const origin = document.activeElement instanceof HTMLElement && document.activeElement.hasAttribute("data-resume-retry") ? document.activeElement : null;
+    recoveryOrigin.current = document.activeElement instanceof HTMLElement && document.activeElement.hasAttribute("data-resume-retry") ? document.activeElement : null;
     setRefreshing(true);
     await Promise.all([activityPolling.current?.refresh(), storagePolling.current?.refresh(), attentionPolling.current?.refresh()]);
-    // Recovery controls may disappear after success. Keep keyboard users in the summary.
-    if (origin && (document.activeElement === origin || (!origin.isConnected && document.activeElement === document.body))) resumeHeading.current?.focus({ preventScroll: true });
     setRefreshing(false);
   };
   const renderFact = (fact: string) => {
@@ -358,17 +374,51 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     return <li key={fact}>{action?.href ? <a className={styles.factAction} data-resume-notice={action.id} href={action.href}>{fact}<ArrowRight size={15} aria-hidden="true" /></a> : action ? <button className={styles.factAction} type="button" data-resume-notice={action.id} onClick={() => openResumeView(action.destination, action.options)}>{fact}<ArrowRight size={15} aria-hidden="true" /></button> : <>{fact}{fact === resume.attentionStatus && resume.canRefreshAttention ? <button className={styles.factAction} type="button" data-resume-refresh onClick={() => void attentionPolling.current?.refresh()}>Actualiser le suivi<ArrowRight size={15} aria-hidden="true" /></button> : null}</>}</li>;
   };
 
+  // The trip and the resume card are driven by separate reads. Only merge
+  // a button when both actually lead to the same decision on the same target.
+  const tourActive = dailyOwnerId && !api.isTutorial && onDailyAction && onCloseTour && onPlayArena && visitOwnerId;
+  const matchingTask = tourActive && !loading && nextAction && tourActions.find(task => {
+    if (task.kind === "culture") return resume.kind === "culture" && task.culture.runId === resumeDaily?.runId;
+    if (task.kind !== "lot") return false;
+    if (task.exposed) return resume.kind === "storage" && task.flowerId === nextAction.options?.flowerId;
+    if (task.matured) return resume.kind === "jury" && task.flowerId === nextAction.options?.flowerId && task.count === snapshot?.availableFlowerCount;
+    return resume.kind === "market";
+  });
+  const tourPrimary = matchingTask && nextAction ? {
+    kind: resume.kind, key: matchingTask.key, title: nextAction.title,
+    label: nextAction.buttonLabel, detail: nextAction.description,
+  } : undefined;
+  const dailyPanel = tourActive && <KqDailyTour actions={tourActions} priority={tourPrimary} headingRef={tourPrimary ? resumeHeading : undefined}
+      partial={dailyPartial} onAction={onDailyAction} onLater={onCloseTour} onPlayArena={onPlayArena} reminders={reminders} onReminders={changeReminders} resultsStatus={dailyResultsStatus} onRetryResults={onRetryResults} />;
+  const dailyLot = dailyPanel ? tourActions.find(task => task.kind === "lot") : undefined;
+  const keepFact = (fact: string) => {
+    if (!dailyPanel) return true;
+    const notice = resume.factActions.find(item => item.summary === fact);
+    if (notice?.id === "jury" && dailyLot?.matured && dailyLot.flowerId && notice.options?.flowerId === dailyLot.flowerId) return false;
+    if (notice?.id === "ready-lots") return !tourActions.some(task => task.kind === "lot" && task.key === "ready");
+    if (notice?.id === "culture" && !notice.options?.focusCare && notice.options?.runId) {
+      return !tourCultures?.some(item => item.runId === notice.options?.runId);
+    }
+    return true;
+  };
+  const facts = resume.facts.filter(keepFact);
+  const additionalFacts = resume.additionalFacts.filter(keepFact);
+  // A collapsed detail is not a visible shortcut. Keep the direct link in that case.
+  const visibleJuryLot = resume.factActions.find(notice => notice.id === "jury" && facts.includes(notice.summary))?.options?.flowerId;
+
   // A confirmed wait is useful when it has a clear next time; do not surface incomplete data.
-  const tourCompact = dailyAutoHost && tourActions.length > 0 && !dailyLoading && onOpenTour && createPortal(
+  const showResume = !!(objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || (culture?.kind === "waiting" && resume.kind === "culture-waiting") || resume.kind === "drying" || resume.kind === "curing"));
+  const tourCompact = !showResume && dailyAutoHost && tourActions.length > 0 && !dailyLoading && onOpenTour && createPortal(
     <section className={styles.worldObjective} aria-label={en?"Daily round":"Tour du jour"} data-kq-daily-shortcut>
       <div><h2>{en?"To do":"À faire"} · {tourActions.length}</h2><span>{tourActions.map(action => action.kind === "culture" ? (action.count === 1 ? dailyCultureCopy(action.culture, lang).title : en ? `${action.count} crops to check` : `${action.count} cultures à traiter`) : action.kind === "lot" ? en?"Harvests":"Récoltes" : (action.result?.rank!=null||action.result?.protected===true) ? en?"Arena result":"Résultat Arène" : en?"Arena":"Arène").join(" · ")}</span></div>
       <button type="button" onClick={onOpenTour}>{en?"My daily round":"Mon tour du jour"} <ArrowRight size={15} aria-hidden="true" /></button>
     </section>, dailyAutoHost);
-  const compact = !tourCompact && objectiveHost && !loading && nextAction && (resume.tone !== "waiting" || culture?.kind === "waiting" && resume.kind === "culture-waiting") && createPortal(
+  const compact = showResume && objectiveHost && nextAction && createPortal(
     <section className={styles.worldObjective} aria-label="Objectif du Quartier" data-world-objective data-tone={resume.tone}>
       <div aria-live="polite">
         <span>{nextAction.eyebrow}</span>
         <h2>{nextAction.title}</h2>
+        {(resume.kind === "storage" || resume.kind === "drying" || resume.kind === "curing") && <small>{nextAction.description}</small>}
         {resume.kind === "culture-waiting" && culture?.kind === "waiting" && <small>{new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",dateStyle:"short",timeStyle:"short"}).format(Date.parse(culture.until))} · Paris</small>}
       </div>
       {nextAction.href ? <a href={nextAction.href} onClick={onFollowObjective}>{nextAction.buttonLabel}</a>
@@ -376,26 +426,31 @@ export function KqPlacardLobby({ onOpen, workAvailability, children, teamPanel, 
     </section>, objectiveHost);
   return <>{tourCompact}{compact}<section className={styles.lobby} data-placard-lobby aria-label="Mon quartier" tabIndex={-1}>
     <div className={styles.dayBrief}>
-    {dailyOwnerId && !api.isTutorial && onDailyAction && onCloseTour && onPlayArena && visitOwnerId && <KqDailyTour actions={tourActions}
-      partial={dailyPartial} onAction={onDailyAction} onLater={onCloseTour} onPlayArena={onPlayArena} reminders={reminders} onReminders={changeReminders} resultsStatus={dailyResultsStatus} onRetryResults={onRetryResults} />}
-    {teamPanel}
-    {loading ? <div className={styles.loading} role="status">Vérification de tes activités et de ton stockage…</div> : <section className={styles.nextAction} aria-label={resume.tone === "attention" ? "À faire maintenant" : resume.tone === "waiting" ? "Attente automatique" : "Reprendre ma partie"} data-placard-next-action data-priority={resume.kind} data-tone={resume.tone}>
-      <span className={styles.guidePortrait} aria-hidden="true"><Image src="/sylvain.png" alt="" width={88} height={88} /></span>
+    {tourPrimary && dailyPanel}
+    {loading ? <div className={styles.loading} role="status">Vérification de tes activités et de ton stockage…</div> : <section className={tourPrimary ? styles.followUp : styles.nextAction} aria-label={tourPrimary ? "Suivi de la partie" : resume.tone === "attention" ? "À faire maintenant" : resume.tone === "waiting" ? "Attente automatique" : "Reprendre ma partie"} data-placard-next-action={tourPrimary ? undefined : true} data-priority={tourPrimary ? undefined : resume.kind} data-tone={resume.tone}>
+      {!tourPrimary && <>
+      <span className={styles.guidePortrait} aria-hidden="true">{gesture ? <KqGestureArt kind={gesture} size={52} /> : <Image src="/sylvain.png" alt="" width={88} height={88} />}</span>
       <div className={styles.actionCopy}><span>{nextAction?.eyebrow ?? "Informations à vérifier"}</span><h2 ref={resumeHeading} tabIndex={-1}>{nextAction?.title ?? "Ton résumé est indisponible"}</h2></div>
       {nextAction?.href ? <a href={nextAction.href} data-resume-trim>{nextAction.buttonLabel}<ArrowRight size={17} aria-hidden="true" /></a> : nextAction ? <button type="button" onClick={openPrimary}>{nextAction.buttonLabel}<ArrowRight size={17} aria-hidden="true" /></button> : <button type="button" data-resume-retry disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Réessayer"}<ArrowRight size={17} aria-hidden="true" /></button>}
       <p className={styles.actionDescription} data-village-reply>{nextAction?.description ?? "Les activités restent accessibles. Réessaie pour confirmer ce qui est prêt et ce qui demande une intervention."}</p>
+      </>}
       {resume.workNotice ? <p className={styles.actionDescription} data-resume-work-notice>{resume.workNotice}</p> : null}
       {nextAction && (error || !storage || refreshing) ? <div className={styles.recovery}><p>Résumé partiel : {error ? "les activités" : "le stockage"} {error ? "restent" : "reste"} à vérifier.</p><button type="button" data-resume-retry disabled={refreshing} onClick={() => void retrySummary()}>{refreshing ? "Vérification…" : "Actualiser le résumé"}</button></div> : null}
       {visitOwnerId && !api.isTutorial && snapshot && storage && !error && (!snapshot.activeRun || cultureState?.api === api && cultureState.tent === tentNumber) ?
         <KqVisitChanges key={`${visitOwnerId}:${tentNumber}`} storageKey={`kq:visit:v1:${visitOwnerId}:${tentNumber}`}
           cashCents={snapshot.cashCents} readyLotCount={snapshot.readyLotCount} storage={storage} culture={snapshot.activeRun ? culture : null}
           primaryRunId={nextAction?.destination === "game" ? nextAction.options?.runId : undefined}
-          primaryFlowerId={resume.kind === "storage" ? nextAction?.options?.flowerId : undefined}
+          visibleFlowerIds={[
+            resume.kind === "storage" || resume.kind === "jury" ? nextAction?.options?.flowerId : undefined,
+            visibleJuryLot, dailyLot?.flowerId,
+          ]}
           onCulture={runId => onOpen("game", { runId })}
           onLot={flowerId => onOpen("harvests", { harvestSection: "storage", flowerId })} /> : null}
-      {resume.facts.length ? <ul className={styles.resumeFacts} aria-label="Autres informations utiles">{resume.facts.map(renderFact)}</ul> : null}
-      {resume.additionalFacts.length ? <details className={styles.moreActivities} data-resume-details><summary>Autres activités ({resume.additionalFacts.length})</summary><ul className={styles.resumeFacts}>{resume.additionalFacts.map(renderFact)}</ul></details> : null}
+      {facts.length ? <ul className={styles.resumeFacts} aria-label="Autres informations utiles">{facts.map(renderFact)}</ul> : null}
+      {additionalFacts.length ? <details className={styles.moreActivities} data-resume-details><summary>Autres activités ({additionalFacts.length})</summary><ul className={styles.resumeFacts}>{additionalFacts.map(renderFact)}</ul></details> : null}
     </section>}
+    {!tourPrimary && dailyPanel}
+    {teamPanel}
     {visitOwnerId && visitOwnerId===dailyOwnerId && !api.isTutorial && <KqWorldLifePanel snapshot={worldSnapshot} omitKeys={worldOmitKeys} />}
     {visitOwnerId && visitOwnerId===dailyOwnerId && !api.isTutorial && onPersonalMission && onPersonalArena && <KqPersonalObjectives key={visitOwnerId} owner={visitOwnerId} onMissionReading={acceptMissionRead} onMission={onPersonalMission} onArena={onPersonalArena} />}
     {children}

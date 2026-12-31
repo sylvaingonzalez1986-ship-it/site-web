@@ -18,7 +18,7 @@ const capacity = { totalUnits: 500, allocations: [{ containerCode: 'GLASS-1L', q
 const care = { terpenes: 80, cannabinoidExpression: 80, cannabinoidConversion: 0, cannabinoidOxidation: 0 };
 const varietyCode = 'HH2026-001';
 const harvestedAt = new Date(start).toISOString();
-const juryLot = createKqStorageLot({ flowerId: 'curing-lot', harvestedAt, preJury: true, capacity,
+const juryLot = createKqStorageLot({ flowerId: 'dabcde01-2100-4000-8022-100000000091', harvestedAt, preJury: true, capacity,
   baseline: { varietyCode, juryScore: 7, aroma: 80, care } });
 const marketLot = createKqStorageLot({ flowerId: 'listed-lot', harvestedAt, capacity,
   baseline: { varietyCode, juryScore: 5.84, aroma: 80, care } });
@@ -32,7 +32,7 @@ const remainingCents = 2200 - paidCents;
 const supplier = { id: 'invoice-due', remainingCents, dueAt: new Date(due).toISOString() };
 const listing = { id: 'listing-lot-retour', name: 'Lot du retour', remainingPackets: 3,
   status: sale.conditionScore < 5.8 ? 'quality-blocked' : 'active', qualityScore: sale.conditionScore };
-const storage = { serverNow, lots: [{ flowerId: juryLot.flowerId, flowerStatus: 'available', projection },
+const storage = { serverNow, lots: [{ flowerId: juryLot.flowerId, varietyName: 'Fleur de test', flowerStatus: 'available', projection },
   { flowerId: marketLot.flowerId, flowerStatus: 'burned', projection: sale }] };
 const equipment = { activeRun: true, readyLotCount: 0, availableFlowerCount: projection.stage === 'ready' ? 1 : 0,
   curingFlowerCount: projection.stage === 'curing' ? 1 : 0, trimFlowerCount: 0, ownedCodes: [], cashCents: 2000 - paidCents };
@@ -45,7 +45,7 @@ window.navigation = [];
 window.visitEvidence = { serverNow, protectedLot: { stage: projection.stage, readyAt: projection.readyAt }, supplier,
   paidCents, cashCents: equipment.cashCents, listing };
 
-const responses = { equipment, storage, commerce };
+const responses = { equipment, storage, commerce, runs: { serverNow, dailyCulture: [], cultureActivity: null } };
 const api = { ...createKqTutorialApi(async (input, init = {}) => {
   const path = new URL(String(input), location.origin).pathname;
   const method = init.method ?? 'GET';

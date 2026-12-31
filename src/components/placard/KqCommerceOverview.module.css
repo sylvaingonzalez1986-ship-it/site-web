@@ -54,7 +54,7 @@
 .history { padding-top: 28px; }
 .history > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
 .history h3 { margin: 5px 0 0; font: 900 1.6rem/1.1 var(--font-display),Impact,sans-serif; text-transform: uppercase; }
-.overview .shopLink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 0; color: #172923; font-size: .78rem; font-weight: 800; border: var(--game-control-border-width, 2px) solid #172923; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+.overview .shopLink { min-width: 0; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 0; color: #172923; font-size: .78rem; font-weight: 800; border: var(--game-control-border-width, 2px) solid #172923; box-shadow: none; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .sales { padding: 0; margin: 0; list-style: none; }
 .saleRow { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 2px solid #172923; }
 .saleRow > img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; }

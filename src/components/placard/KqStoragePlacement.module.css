@@ -41,3 +41,9 @@
 .horizons legend { font-weight: 750; margin-bottom: 5px; }
 .horizons button { padding: 9px 5px; }
 .horizons button[aria-pressed="true"], .horizons button[aria-pressed="true"]:hover { --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); text-decoration: underline; text-underline-offset: 3px; }
+.placement[data-compact] { margin: 0; }
+.placement[data-compact] > summary { border: 0; border-image: none; padding: 4px 10px; min-height: 44px; font-size: .875rem; color: #075e53; font-weight: 750; gap: 5px; }
+.placement[data-compact] > summary:hover { text-decoration: underline; }
+.placement[data-compact] .editor { padding: 0 12px 12px; }
+
+.placement[data-compact] > summary > svg:last-child { margin-left: 0; }

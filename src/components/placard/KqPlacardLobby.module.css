@@ -1,7 +1,7 @@
 .lobby { position: relative; padding: 18px clamp(12px, 2vw, 28px) 30px; color: #172923; background: #fff1d6; font-family: var(--font-body), Arial, sans-serif; }
 .lobby > * { max-width: 1400px; margin-inline: auto; }
 .dayBrief { display: grid; min-width: 0; align-content: start; gap: 16px; }
-.nextAction { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: start; gap: 12px; min-height: 88px; margin: 0; padding: 18px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
+.followUp, .nextAction { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: start; gap: 12px; min-height: 88px; margin: 0; padding: 18px; --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
 .guidePortrait { position: relative; display: block; flex-shrink: 0; width: 48px; height: 52px; }
 .guidePortrait > img { width: 100%; height: 100%; object-fit: contain; }
 .actionCopy { min-width: 0; }
@@ -12,7 +12,7 @@
 .resumeFacts li::before { content: "· "; font-weight: 800; }
 .nextAction[data-tone="waiting"] :is(button, a) { --game-control-art: var(--game-control-paper, url("/placard/ui/estran-control-paper.svg")); }
 .nextAction[data-priority="storage"] { --game-panel-art: var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg")); border: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; border-image: var(--game-panel-art, var(--game-panel-paper, url("/placard/ui/estran-panel-paper.svg"))) var(--game-panel-slice, 48) fill / var(--game-panel-edge, 15px) / 0 stretch; }
-.nextAction :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 11px 16px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; box-shadow: none; font: 800 12px var(--font-body), sans-serif; cursor: pointer; transition: background 120ms ease, box-shadow 120ms ease; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
+:is(.followUp, .nextAction) :is(button, a) { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 11px 16px; border: var(--game-control-border-width, 2px) solid #172923; border-radius: 0; color: #172923; box-shadow: none; font: 800 12px var(--font-body), sans-serif; cursor: pointer; transition: background 120ms ease, box-shadow 120ms ease; --game-control-art: var(--game-control-gold, url("/placard/ui/estran-control-gold.svg")); background: transparent; border-color: transparent; border-image: var(--game-control-art, url("/placard/ui/estran-control-paper.svg")) var(--game-control-slice, 40) fill / var(--game-control-edge, 14px) / 0 stretch; }
 .nextAction a { text-decoration: none; }
 .nextAction :is(button, a) > svg { flex-shrink: 0; }
 .nextAction > :is(button, a) { grid-column: 1 / -1; width: 100%; font-size: 14px; min-height: 48px; }
@@ -89,3 +89,9 @@
 @media (min-width:700px) and (max-height:500px) {
   .lobby:has([data-kq-daily-tour]) { padding-top:6px; padding-inline:12px; }
 }
+
+.followUp { grid-template-columns:minmax(0,1fr); padding:10px 12px; }
+.followUp:empty { display:none; }
+.followUp .resumeFacts { border-top:0; padding-top:0; }
+.followUp .factAction { --game-control-art:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); }
+.followUp button:focus-visible { outline:3px solid #07594f; outline-offset:2px; }

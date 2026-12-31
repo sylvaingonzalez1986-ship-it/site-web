@@ -1,10 +1,11 @@
 "use client";
 
 import { KqGameLoading } from "./KqGameLoading";
+import { KqGestureArt } from "./KqGestureArt";
 import { KqCounterArt } from "./KqCounterArt";
 import Link from "next/link";
 import { useId, type ReactNode, type RefObject } from "react";
-import { ArrowRight, ChevronRight, Leaf, Package, RefreshCw, ShoppingBag, Store, TrendingUp, Wallet, Clock3, MapPin } from "lucide-react";
+import { ArrowRight, ChevronRight, RefreshCw, ShoppingBag, Store, TrendingUp, Clock3 } from "lucide-react";
 import type { KqCommerceSnapshot } from "@/lib/kanab-quest-commerce";
 import { formatKqFarmDate } from "@/lib/kanab-quest-farm-calendar";
 import { kqGameElapsedMs, KQ_LEGACY_GAME_DAY_MS, KQ_FAST_GAME_DAY_MS } from "@/lib/kanab-quest-game-clock";
@@ -121,7 +122,7 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
         <div className={styles.heroCopy}>
           <span className={styles.status} data-active={online?.site.active || undefined}><span aria-hidden="true" />{!online ? "Suivi en ligne indisponible" : professionalFirst ? "Lots à préparer ou vendre" : !online.site.createdAt ? "Boutique à ouvrir" : online.site.active ? "Boutique ouverte" : "Boutique en pause"}{data.business?.shop.name ? ` · ${data.business.shop.name}` : ""}</span>
           <h2>{priority.title}</h2>
-          {professionalFirst ? <p>Sans site ni ordinateur pour les circuits professionnels.</p> : null}
+          {professionalFirst ? <p>Vente aux pros sans site ni ordinateur.</p> : null}
           <Destination href={priority.href} onNavigate={priority.navigate} className={styles.primary}>{priority.action}<ArrowRight size={18} aria-hidden="true" /></Destination>
           <details className={styles.heroDetails}><summary>Pourquoi cette étape ?</summary><KqHelpNote art="help-plan">{priority.description}</KqHelpNote></details>
         </div>
@@ -129,9 +130,9 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
       </section>
 
       <div className={styles.metrics} aria-label="Les chiffres de ma boutique">
-        <Destination href="/arene/placard?view=staff&section=accounting" onNavigate={onOpenTreasury} className={styles.metric}><span className={styles.metricLabel}><Wallet size={18} aria-hidden="true" />Trésorerie</span><strong>{formatKqCash(data.cashCents)}</strong><small>Entrées, sorties et comptes<ChevronRight size={14} aria-hidden="true" /></small></Destination>
-        <button type="button" className={styles.metric} onClick={onPrepareStock}><span className={styles.metricLabel}><Leaf size={18} aria-hidden="true" />Lots à vendre</span><strong>{number(rawLots.length + stocks.length)}</strong><small>Récoltes et produits préparés<ChevronRight size={14} aria-hidden="true" /></small></button>
-        {merchOnly ? <button type="button" className={styles.metric} data-open-merch onClick={onOpenMerch ?? onOpenBusiness ?? (() => onViewSales())}><span className={styles.metricLabel}><ShoppingBag size={18} aria-hidden="true" />Produits dérivés</span><strong>{activity?.merch.activeUnits == null ? "—" : number(activity.merch.activeUnits)}</strong><small>{activity?.merch.activeUnits == null ? "Stock indisponible" : !online?.site.active ? "Ventes en ligne à l’arrêt" : "En rayon"}<ChevronRight size={14} aria-hidden="true" /></small></button> : <button type="button" className={styles.metric} onClick={() => onViewSales()}><span className={styles.metricLabel}><Package size={18} aria-hidden="true" />Paquets en rayon</span><strong>{activity?.flowers.activePackets == null ? "—" : number(activity.flowers.activePackets)}</strong><small>{!online ? "Suivi indisponible" : !online.site.active ? "Ventes en ligne à l’arrêt" : `${listings.length} annonce${listings.length > 1 ? "s" : ""} active${listings.length > 1 ? "s" : ""}`}<ChevronRight size={14} aria-hidden="true" /></small></button>}
+        <Destination href="/arene/placard?view=staff&section=accounting" onNavigate={onOpenTreasury} className={styles.metric}><span className={styles.metricLabel}><KqGestureArt kind="finances" size={34} />Trésorerie</span><strong>{formatKqCash(data.cashCents)}</strong><small>Voir les comptes<ChevronRight size={14} aria-hidden="true" /></small></Destination>
+        <button type="button" className={styles.metric} onClick={onPrepareStock}><span className={styles.metricLabel}><KqGestureArt kind="recolte" size={34} />{api.isTutorial ? "Lots à vendre" : "Mes lots"}</span><strong>{number(rawLots.length + stocks.length)}</strong><small>Voir le stock<ChevronRight size={14} aria-hidden="true" /></small></button>
+        {merchOnly ? <button type="button" className={styles.metric} data-open-merch onClick={onOpenMerch ?? onOpenBusiness ?? (() => onViewSales())}><span className={styles.metricLabel}><KqGestureArt kind="textile" size={34} />Produits dérivés</span><strong>{activity?.merch.activeUnits == null ? "—" : number(activity.merch.activeUnits)}</strong><small>{activity?.merch.activeUnits == null ? "Stock indisponible" : !online?.site.active ? "Ventes en ligne à l’arrêt" : "En rayon"}<ChevronRight size={14} aria-hidden="true" /></small></button> : <button type="button" className={styles.metric} onClick={() => onViewSales()}><span className={styles.metricLabel}><KqGestureArt kind="vendre" size={34} />Paquets en rayon</span><strong>{activity?.flowers.activePackets == null ? "—" : number(activity.flowers.activePackets)}</strong><small>{!online ? "Suivi indisponible" : !online.site.active ? "Ventes en ligne à l’arrêt" : `${listings.length} annonce${listings.length > 1 ? "s" : ""} active${listings.length > 1 ? "s" : ""}`}<ChevronRight size={14} aria-hidden="true" /></small></button>}
       </div>
 
       {online ? <KqLivingShop data={data} onSelect={onViewSales} onMerch={onOpenMerch ?? onOpenBusiness ?? (()=>onViewSales())} onSales={()=>onViewSales()}/> : null}
@@ -150,7 +151,7 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
       </section> : null}
 
       <div className={styles.shortcuts} data-kq-palette="choices" role="group" aria-label="Raccourcis du comptoir">
-      {onOpenProspecting ? <button type="button" className={styles.demandShortcut} onClick={onOpenProspecting} data-commerce-prospect-shortcut><MapPin size={22} aria-hidden="true"/><span><strong>Prospection</strong><small>Organiser une sortie et retrouver tes contacts</small></span><ArrowRight size={18} aria-hidden="true"/></button> : null}
+      {onOpenProspecting ? <button type="button" className={styles.demandShortcut} onClick={onOpenProspecting} data-commerce-prospect-shortcut><KqGestureArt kind="prospection" size={40} /><span><strong>Prospection</strong><small>Tournées et contacts</small></span><ArrowRight size={18} aria-hidden="true"/></button> : null}
       <button type="button" className={styles.demandShortcut} onClick={onViewDemands}>
         <TrendingUp size={22} aria-hidden="true" /><span><strong>Demandes clients</strong><small>{!demand ? "Suivi indisponible · réessayer" : activeDemands.length ? `${activeDemands.length} demande${activeDemands.length > 1 ? "s" : ""} avec une prime · ${hoursRemaining} h restantes environ` : "Voir les prochains besoins"}</small></span><ArrowRight size={18} aria-hidden="true" />
       </button>
@@ -169,7 +170,7 @@ export function KqShopOverview({ data, loading, refreshing, error, now, headingR
   { art: "help-culture" as const, label: "Terminer une culture" },
   { art: "help-time" as const, label: "Attendre la fin de l’affinage", detail: <>Mes récoltes → Stockage &amp; affinage. {api.isTutorial ? "Utilise l’horloge fictive de l’essai." : "Heures réelles, même hors connexion."}</> },
   { art: "collection" as const, label: "Présenter la Fleur au jury", detail: "Le verdict ouvre la vente ; le stock récolté est conservé." },
-  { art: "commerce" as const, label: "Commerce → Boutique → Stock et prix", detail: "Lot et produit, puis paiement immédiat ou vente en ligne." },
+  { art: "commerce" as const, label: api.isTutorial ? "Commerce → Vendre" : "Commerce → Mes lots", detail: "Lot et produit, puis paiement immédiat ou vente en ligne." },
 ]} /></details>}
 
       {hasActivity ? <details className={styles.analysis} data-shop-analysis>

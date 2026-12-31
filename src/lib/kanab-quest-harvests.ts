@@ -49,6 +49,34 @@ export function isKqHarvestAtJury(row: KqHarvestRow) {
   return step === "jury" || step === "queued" || step === "duel";
 }
 
+/** An empty jury list can still have a next step. Preserve the urgency
+ * order of the harvest list and never suggest resubmitting a graded lot. */
+export function getKqJuryBlocker(rows: readonly KqHarvestRow[], serverNow?: string) {
+  const candidates = rows.filter(row => row.drying
+    ? !row.lot && !row.flower
+    : !row.lot?.individualJury && (row.lot?.flowerStatus ?? row.flower?.status) === "available"
+      && row.lot?.projection.capacity?.totalUnits !== 0 && row.state !== "empty");
+  const { todo } = getKqHarvestFilters(candidates, serverNow, () => false);
+  return todo[0] ?? candidates[0];
+}
+
+export type KqHarvestFilter = "all" | "todo" | "jury";
+
+/** Filters are presentation only. The server still checks the lot at every action. */
+export function getKqHarvestFilters(rows: readonly KqHarvestRow[], serverNow: string | undefined, juryReady: (row: KqHarvestRow) => boolean) {
+  const now = Date.parse(serverNow ?? "");
+  const jury = rows.filter(juryReady);
+  const todo = rows.filter(row => {
+    if (row.drying) return Date.parse(row.drying.readyAt) <= now;
+    if (row.state === "curing") {
+      const { status } = normalizeKqFlowerTrim(row.lot ? row.lot.trim : row.flower?.trim);
+      return (row.lot?.flowerStatus ?? row.flower?.status) === "available" && (status === "required" || status === "in-progress");
+    }
+    return row.state !== "empty" && row.state !== "queued" && row.state !== "duel";
+  });
+  return { all: rows, todo, jury };
+}
+
 type HarvestAction = { destination: "storage"; label: string }
   | { destination: "trim"; label: string }
   | { destination: "arena"; label: string }

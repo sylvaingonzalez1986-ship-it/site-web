@@ -37,9 +37,9 @@ export function getKqCultureScene(state: Pick<KqGameState, "cultureCycle" | "sta
   return { decisionAvailable, harvestReady, dryingReadyTime, drying, open };
 }
 
-function getSimulatedDate(value: string, origin?: string | null) {
-  if (!origin || !Number.isFinite(Date.parse(origin))) return null;
-  const date = getKqFarmDate(origin, Date.parse(value));
+function getSimulatedDate(value: number, origin?: string | null, cutoverMs?: number) {
+  if (!origin || !Number.isFinite(Date.parse(origin)) || !Number.isFinite(value)) return null;
+  const date = getKqFarmDate(origin, value, cutoverMs);
   return `${date.dayOfMonth} ${KQ_MONTH_NAMES[date.month - 1]} ${date.year}`;
 }
 
@@ -69,10 +69,11 @@ export function getKqDiceWaiting(cycle: KqCultureCycle | undefined, serverNowMs?
   };
 }
 
-export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compact = false, waitingSummaryVisible = false, farmObservation = false }: {
+export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, cutoverMs, compact = false, waitingSummaryVisible = false, farmObservation = false }: {
   cycle: KqCultureCycle;
   serverNowMs: number;
   businessStartedAt?: string | null;
+  cutoverMs?: number;
   compact?: boolean;
   waitingSummaryVisible?: boolean;
   farmObservation?: boolean;
@@ -81,10 +82,13 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
   const ageDays = getKqCultureAgeDays(cycle, serverNowMs);
   const dayMs = cycle.spedUpAt ? KQ_FAST_GAME_DAY_MS : KQ_GAME_DAY_MS;
   const expiredCount = cycle.events.filter(event => event.status === "expired").length;
-  const plantedDate = getSimulatedDate(cycle.plantedAt, businessStartedAt);
-  const opening = next ? getKqCultureEventWindow(cycle, cycle.events.indexOf(next)).opensAt : 0;
-  const wait = next ? Math.max(0, opening - serverNowMs) : 0;
-  const closesIn = next ? getKqCultureEventWindow(cycle, cycle.events.indexOf(next)).closesAt - serverNowMs : 0;
+  const plantedDate = getSimulatedDate(Date.parse(cycle.plantedAt), businessStartedAt, cutoverMs);
+  const window = next && getKqCultureEventWindow(cycle, cycle.events.indexOf(next));
+  const wait = window ? Math.max(0, window.opensAt - serverNowMs) : 0;
+  const closesIn = window ? window.closesAt - serverNowMs : 0;
+  // Calendar intervals are half-open, as in the warehouse agenda.
+  const startsOn = next && window && getSimulatedDate(next.openedAt ? Date.parse(next.openedAt) : window.opensAt, businessStartedAt, cutoverMs);
+  const endsOn = window && getSimulatedDate(window.closesAt - 1, businessStartedAt, cutoverMs);
   const nextLabel = next?.status === "available" ? farmObservation ? "à vérifier" : "dés disponibles" : wait === 0 ? "ouverture à confirmer"
     : wait < dayMs ? "dans moins d’un jour de jeu" : `dans ${Math.ceil(wait / dayMs)} j de jeu`;
   // The pending segment shows time elapsed to the next opening, not a crop score
@@ -100,7 +104,7 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
   return <section className={styles.timeline} data-culture-timeline data-compact={compact || undefined} aria-label="Cycle de la culture">
     <div className={styles.status}>
       <strong>{cycle.harvestedAt ? "Récolte effectuée" : getKqCultureEventLabel(cycle.stage)}</strong>
-      <span>{ageDays} j depuis le semis{plantedDate && !compact ? ` · ${plantedDate}` : ""}</span>
+      <span>{ageDays} j de jeu depuis le semis{plantedDate && !compact ? ` · ${plantedDate}` : ""}</span>
     </div>
     <ol className={styles.steps} aria-label="Jalons de la culture">
       {cycle.events.map((event, index) => {
@@ -123,9 +127,9 @@ export function KqCultureTimeline({ cycle, serverNowMs, businessStartedAt, compa
         <strong>{getKqCultureEventLabel(next.kind)} · {nextLabel}</strong>
         {(next.status !== "upcoming" || !waitingSummaryVisible) && <p>{next.status === "upcoming" ? wait ? `${farmObservation ? "Prochaine étape" : "Prochain lancer"} dans ${wait < 60_000 ? "moins d’une minute" : formatKqCultureRealDelay(wait)} (temps réel).` : "Le délai estimé est écoulé. Vérification à la prochaine actualisation."
           : closesIn > 0 ? `Il reste ${formatKqCultureRealDelay(closesIn)} (temps réel).` : "Clôture à confirmer."}</p>}
-        {getSimulatedDate(next.opensAt, businessStartedAt) && <details className={styles.details}>
+        {startsOn && endsOn && <details className={styles.details}>
           <summary>Dates en jeu</summary>
-          <p>Fenêtre du {getSimulatedDate(next.opensAt, businessStartedAt)} au {getSimulatedDate(next.closesAt, businessStartedAt)}.</p>
+          <p>{startsOn === endsOn ? `Le ${startsOn}.` : `Du ${startsOn} au ${endsOn}.`}</p>
         </details>}
       </div>
     </div> : null}

@@ -79,47 +79,103 @@
 .hub[data-embedded] { background: transparent; }
 .hub[data-embedded] .workspace { padding-block-start: 12px; }
 .hub[data-embedded] .tabs { border-top: 0; margin-top: 0; padding-top: 0; }
-@media (max-width: 980px) {
-  .tabs:not([data-lesson]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 440px) {
-  .tabs:not([data-lesson]) button { flex-direction: column; gap: 4px; padding-inline: 5px; font-size: .73rem; line-height: 1.15; }
-}
 
-/* Direct access to the six real workspaces, without a collapsible mobile menu. */
-.subnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
-.subnav button { min-width: 0; justify-content: center; padding-inline: 8px; font-size: .82rem; text-align: center; }
-.subnav button > svg { flex-shrink: 0; }
+/* Only the regular game has these three destinations. The tutorial keeps its own controls. */
+.tabs[data-workspaces] button {
+  min-width: 0;
+  min-height: max(44px, var(--kq-touch-min, 44px));
+  padding: .35rem .5rem;
+  font-size: .94rem;
+  line-height: 1.15;
+  gap: .35rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tabs[data-workspaces] button > svg, .subnav svg, .directory svg { flex: none; }
+
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  min-width: 0;
+  border-bottom: 1px solid #17292338;
+}
+.subnav button, .skip, .directory button {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  min-width: 0;
+  min-height: max(44px, var(--kq-touch-min, 44px));
+  padding: .35rem .25rem;
+  font: 800 .875rem/1.25 var(--font-display), sans-serif;
+  color: #104940;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.subnav button {
+  flex: 1 1 auto;
+  justify-content: center;
+  border-bottom: 3px solid transparent;
+}
+.subnav button[aria-current="page"] { color: #122f2c; border-color: currentColor; }
+.skip { margin-inline-start: auto; text-decoration: underline; text-underline-offset: .2em; }
+.directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0 .75rem;
+  margin-top: 1.25rem;
+  padding-block: .75rem;
+  border-top: 3px double #104940;
+  scroll-margin-block-start: 5rem;
+}
+.directory:focus-visible { outline: 3px solid #104940; outline-offset: 3px; }
+.directory h2 { grid-column: 1 / -1; margin: 0 0 .25rem; font: 800 1.125rem/1.2 var(--font-display), sans-serif; }
+.directory button { text-align: left; border-bottom: 1px solid #17292338; }
+@media (hover: hover) {
+  .subnav button:hover, .skip:hover, .directory button:hover { background-color: #efbb4b35; }
+}
 @media (min-width: 981px) {
   .workspace > .navigation { grid-column: 1; grid-row: 1 / span 2; }
   .workspace > .subnav, .workspace > .content { grid-column: 2; }
 }
 @media (max-width: 980px) {
-  .workspace > .subnav { margin-block: -10px -8px; }
-}
-@media (max-width: 440px) {
-  .subnav { gap: 5px; }
-  .subnav button { flex-direction: column; font-size: .68rem; gap: 4px; padding-inline: 4px; }
-  .tabs[data-workspaces] button > span { overflow-wrap: anywhere; }
-}
-
-/* Mobile: preserve direct access to every workspace. Rem-based columns wrap
-   with enlarged text; the printed plates retain their existing palette. */
-@media (max-width: 980px) {
   .workspace { gap: .75rem; padding-inline: max(.5rem, var(--kq-safe-start, .5rem)) max(.5rem, var(--kq-safe-end, .5rem)); }
   .navigation { padding-bottom: .5rem; }
-  .workspace > .subnav { margin-block: 0; }
-  .tabs[data-workspaces], .subnav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.6rem), 1fr)); gap: .375rem; }
-  .tabs[data-workspaces] button, .subnav button {
-    min-width: 0; min-height: var(--kq-touch-min, 44px); font-size: .875rem; line-height: 1.2;
-    padding: .3rem .2rem; white-space: normal; overflow-wrap: anywhere;
-    flex-direction: column; gap: .2rem;
-  }
-  .tabs[data-workspaces] button > svg, .subnav button > svg { width: 18px; height: 18px; }
-  .tabs[data-workspaces] button[aria-current="page"], .subnav button[aria-current="page"] { text-decoration: underline; text-underline-offset: .15em; }
+  .tabs[data-workspaces] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+  .tabs[data-workspaces] button { justify-content: center; padding-inline: .25rem; font-size: .875rem; }
+  .tabs[data-workspaces] button[aria-current="page"] { text-underline-offset: .15em; }
+  .navigation:has(.tabs[data-workspaces]) { border-bottom: 0; padding-bottom: 0; }
+  .workspace > .subnav { margin-block-start: -.5rem; }
   .back, .menuToggle { font-size: .875rem; }
 }
-@media (max-height: 450px) and (orientation: landscape) and (min-width: 640px) {
-  .tabs[data-workspaces] button, .subnav button { flex-direction: row; }
-  .workspace { padding-block-start: .5rem; }
+@media (max-width: 440px) {
+  .tabs[data-workspaces] button > svg:not([data-return]), .subnav svg { display: none; }
+}
+
+/* A sale owns its return action. Keep the hub reachable for errors and missing lots. */
+.workspace[data-sales]:has(> .content > :is([data-screen="preparation"], [data-screen="distribution"], [data-screen="offer"], [data-screen="online"], [data-screen="receipt"])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspace[data-sales]:has(> .content > :is([data-screen="preparation"], [data-screen="distribution"], [data-screen="offer"], [data-screen="online"], [data-screen="receipt"])) > .navigation {
+  display: none;
+}
+.workspace[data-sales] > .content { grid-column: -2 / -1; }
+
+/* Le conditionnement a son propre retour vers le panneau d’origine. */
+.workspace:has([data-shop-packing]) { grid-template-columns:minmax(0,1fr); }
+.workspace:has([data-shop-packing]) > .navigation { display:none; }
+.workspace:has([data-shop-packing]) > .content { grid-column:1; }
+
+.tabs[data-workspaces] { --kq-menu-art-size: 32px; }
+.tabs[data-workspaces] button > img { width: var(--kq-menu-art-size); height: var(--kq-menu-art-size); }
+@media (max-width: 440px) {
+  .tabs[data-workspaces] { --kq-menu-art-size: 26px; }
+  .tabs[data-workspaces] button { gap: 3px; padding-inline: 3px; }
+  .subnav button img { width: 26px; height: 26px; }
+}
+@media (max-width: 360px) {
+  .tabs[data-workspaces] button { flex-direction: column; gap: 0; }
+  .tabs[data-workspaces] button > svg[data-return] { height: 26px; }
 }

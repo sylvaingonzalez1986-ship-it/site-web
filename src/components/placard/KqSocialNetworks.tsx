@@ -382,6 +382,15 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
             onClick={() => start({ ...baseCommand(), action: "recover" }, "Faire une pause")}>Pause +{Math.min(30, 100 - snapshot.energy)}</button>}
         </div>}
       </div>
+      {filEnabled && <div className={styles.feedAction} data-harbour={!showScenario && !recentFil && !spotlight || undefined}>
+        {!showScenario && !recentFil && !spotlight && <>
+          <KqHarbourPrint className={styles.harbour} />
+          <strong className={styles.dateline}>{filLocked || postWait ? "Le fil de " + networkName(platform) : "Quoi de neuf à la ferme ?"}</strong>
+        </>}
+        {filLocked || postWait ? <span>Post du jour déjà publié.{!recentFil || !lastFilPlatform || lastFilPlatform === platform ? "" : ` Sur ${networkName(lastFilPlatform)}.`}</span>
+          : <button type="button" ref={writeRef} data-social-compose className={showComposer ? styles.secondary : styles.primary} aria-expanded={showComposer} aria-controls={showComposer ? `${id}-composer` : undefined} onClick={openComposer}>{!showComposer && <KqDeskStamp kind="signal" size={23} />}{showComposer ? "Fermer le brouillon" : "Préparer un post"}</button>}
+        {filLocked && !recentFil && lastFilPlatform && lastFilPlatform !== platform && <button type="button" className={styles.secondary} onClick={() => selectPlatform(lastFilPlatform)}>Voir mon post sur {networkName(lastFilPlatform)}</button>}
+      </div>}
       {!api.isTutorial && <dl className={styles.miniMetrics} data-social-mini-stats aria-label={`Repères sur ${networkName(platform)}`}
         aria-describedby={`${id}-metric-period`}>
         <div><dt>Abonnés</dt><dd data-social-metric="followers">{number(state.followers)}</dd></div>
@@ -389,15 +398,6 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
         <div><dt>Réponses récentes</dt><dd data-social-metric="replies">{number(recentReplies)}</dd></div>
       </dl>}
       {!api.isTutorial && <span id={`${id}-metric-period`} className={styles.metricExplanation}>Posts et réponses envoyées parmi les événements récents du journal.</span>}
-      {filEnabled && <div className={styles.feedAction} data-harbour={!showScenario && !recentFil && !spotlight || undefined}>
-        {!showScenario && !recentFil && !spotlight && <>
-          <KqHarbourPrint className={styles.harbour} />
-          <strong className={styles.dateline}>{filLocked || postWait ? "Le fil de " + networkName(platform) : "Quoi de neuf à la ferme ?"}</strong>
-        </>}
-        {filLocked || postWait ? <span>Post du jour déjà publié.{!recentFil || !lastFilPlatform || lastFilPlatform === platform ? "" : ` Sur ${networkName(lastFilPlatform)}.`}</span>
-          : <button type="button" ref={writeRef} className={showComposer ? styles.secondary : styles.primary} aria-expanded={showComposer} aria-controls={showComposer ? `${id}-composer` : undefined} onClick={openComposer}>{!showComposer && <KqDeskStamp kind="signal" size={23} />}{showComposer ? "Replier les sujets" : "Publier"}</button>}
-        {filLocked && !recentFil && lastFilPlatform && lastFilPlatform !== platform && <button type="button" className={styles.secondary} onClick={() => selectPlatform(lastFilPlatform)}>Voir mon post sur {networkName(lastFilPlatform)}</button>}
-      </div>}
       <div className={api.isTutorial ? styles.layout : undefined}><div className={styles.main}><section ref={sceneRef} tabIndex={-1} className={styles.scene} data-network={platform} aria-label={networkName(platform)} data-social-scene={scenario.id}>
         {recentFil ? <KqFilThread key={recentFil.id} root={recentFil} snapshot={snapshot} player={player} busy={disabled} receipt={spotlight}
           retryNow={now} onRetry={retryFilReaction}
@@ -417,7 +417,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
           <form className={styles.filComposer} onSubmit={e=>{e.preventDefault(); const text=kqFilText(filDraft);
             if(!filBlocked&&text&&!needsDraftArt) start({...baseCommand(),action:"fil-publish",platform,topicId:filTopic.id,text},"Publier");}}>
             <label>Ton post<textarea maxLength={420} value={filDraft} onChange={e=>setFilDraft(e.target.value)} disabled={filBlocked} placeholder="Choisis un texte ou écris le tien."/></label>
-            {draftMedia}{missingMedia}<button type="submit" className={styles.primary} disabled={filBlocked || !caption || needsDraftArt}>Publier · {KQ_FIL_POST_ENERGY} pts de mental</button><small>{filPostTime.label}</small>
+            {draftMedia}{missingMedia}<button type="submit" className={styles.primary} disabled={filBlocked || !caption || needsDraftArt}>Publier sur {networkName(platform)} · {KQ_FIL_POST_ENERGY} pts de mental</button><small>{filPostTime.label}</small>
           </form></div>
         </> : <>
         <header className={styles.sceneHeading}><div className={styles.speaker}><span>{scenario.arc}{followup ? " · la suite de tes choix" : ""}</span><h4 id={`${id}-story`}>{scenario.title}</h4></div><div className={styles.episode} aria-label={`Épisode ${scenario.episode} sur 3`}>{[1, 2, 3].map(e => <span key={e} data-current={e === scenario.episode} data-done={e < scenario.episode} aria-hidden="true">{e < scenario.episode ? <Check size={12} /> : e}</span>)}</div></header>
@@ -439,7 +439,7 @@ export function KqSocialNetworks({ busy: parentBusy = false, initialTutorialResu
           return <KqSocialDraft player={player} key={`${scenario.id}-${choice.id}`} platform={platform} text={feed.choicePosts[choice.id]} choice={choice} cost={Math.abs(preview.energy)} disabled={disabled || waitingToPublish || tooTired || !adventure.subject} reason={reason} replyTo={feed.thread?.comments.find(comment => comment.id === feed.thread?.targetCommentId)?.author.handle} onPublish={() => choose(choice)}><Forecast preview={preview} /></KqSocialDraft>;
         })}{showComposer && !feed.thread && scenario.choices[0] ? <form className={styles.filComposer} onSubmit={e=>{e.preventDefault();const text=kqFilText(filDraft); if(text&&!filBlocked&&!needsDraftArt) choose(scenario.choices[0],text);}}>
           <label>Écrire mon propre texte<textarea maxLength={420} value={filDraft} onChange={e=>setFilDraft(e.target.value)} disabled={filBlocked}/></label>
-          {draftMedia}{missingMedia}<button type="submit" className={styles.primary} disabled={filBlocked || !caption || needsDraftArt}>Publier le texte libre</button>
+          {draftMedia}{missingMedia}<button type="submit" className={styles.primary} disabled={filBlocked || !caption || needsDraftArt}>Publier mon texte sur {networkName(platform)} · {Math.abs(getKqSocialChoicePreview(snapshot, platform, scenario.choices[0]).energy)} pts de mental</button>
         </form> : null}</KqSocialFeed></>}
 
         </div>}

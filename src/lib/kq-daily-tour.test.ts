@@ -65,7 +65,7 @@ describe("tour quotidien attesté",()=>{
     const second={...first,runId:"c0a00001-0000-4000-8000-000000000001",zoneId:"culture-2",zoneName:"Zone 2",kind:"enregistrer" as const,deadline:now+2000};
     const [action]=dailyTourActions([first,second],null,0,undefined);
     expect(action).toMatchObject({kind:"culture",count:2,cultures:[first,second]});
-    expect(dailyCultureCopy(first,"fr")).toMatchObject({title:"Étape à vérifier",button:"Vérifier"});
+    expect(dailyCultureCopy(first,"fr")).toMatchObject({title:"Bilan de culture à faire",button:"Voir le bilan"});
     expect(dailyCultureCopy(second,"fr")).toMatchObject({title:"Bilan à enregistrer",button:"Ouvrir le bilan",zone:"Zone 2"});
     expect(dailyCultureCopy(second,"en").deadline).toMatch(/Before.*Paris/);
   });

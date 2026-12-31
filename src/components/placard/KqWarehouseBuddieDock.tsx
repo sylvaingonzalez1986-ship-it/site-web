@@ -11,6 +11,7 @@ import type { KqWarehouseState, KqWarehouseZone } from "@/lib/kanab-quest-wareho
 import { getKqZoneIdentity } from "@/lib/kanab-quest-zone-identity";
 import type { KqWarehouseBuddies, KqWarehouseCultureSummary } from "./KqWarehouseCulture";
 import { KqBuddieVarietyPopover } from "./KqBuddieVarietyPopover";
+import type { KqCultivationClock } from "@/lib/kanab-quest-buddie-cultivation";
 import { getKqBuddieSelectionContext } from "./KqBuddieCultivationStats";
 import styles from "./KqWarehouseBuddieDock.module.css";
 
@@ -25,6 +26,7 @@ type Props = {
   selectedCode?: string | null;
   previewZoneId?: string;
   plantedOn?: string;
+  clock?: KqCultivationClock;
   warehouse?: KqWarehouseState;
   onPick: (code: string | null) => void;
   /** Viewport coordinates, identical to PointerEvent.clientX/clientY. */
@@ -45,7 +47,7 @@ function Artwork({ buddie }: { buddie: KqBuddie }) {
   return <BuddieCard code={buddie.code} name={buddie.name} rarity={buddie.rarity} cardNumber={buddie.cardNumber} sizes="88px" />;
 }
 
-export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, onOpenChange, selectedCode = null, previewZoneId, plantedOn, warehouse, onPick, onDragPoint, onDrop }: Props) {
+export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, onOpenChange, selectedCode = null, previewZoneId, plantedOn, clock, warehouse, onPick, onDragPoint, onDrop }: Props) {
   const id = useId();
   const dock = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -62,7 +64,7 @@ export function KqWarehouseBuddieDock({ buddies, runs, zones, disabled, open, on
   const draggedBuddie = ghost ? KQ_BUDDIES.find(buddie => buddie.code === ghost.code) : undefined;
   const inspectedBuddie = open && inspected ? owned.find(buddie => buddie.code === inspected.code) : undefined;
   const cultivationContext = inspectedBuddie && warehouse && plantedOn && previewZoneId
-    ? getKqBuddieSelectionContext(warehouse, previewZoneId, plantedOn, getKqZoneIdentity(warehouse, previewZoneId)?.label ?? "Zone sélectionnée")
+    ? getKqBuddieSelectionContext(warehouse, previewZoneId, plantedOn, getKqZoneIdentity(warehouse, previewZoneId)?.label ?? "Zone sélectionnée", clock)
     : undefined;
   const inspectedRotation = inspectedBuddie ? getKqBuddieRotationRemaining(inspectedBuddie.code, buddies?.buddieRotation?.recentBuddieCodes ?? []) : 0;
   const inspectedUnavailable = disabled ? "Le placement est indisponible pour le moment."

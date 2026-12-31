@@ -162,7 +162,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   staff: {
     title: "Organiser le travail",
-    body: "Dans Personnel, consulte les heures disponibles et les échéances de paie. Si tu confies une tâche, vérifie la durée, la personne et les coûts, puis retrouve la tâche confirmée au planning.",
+    body: "Dans Équipe, consulte les heures disponibles et les échéances de paie. Si tu confies une tâche, vérifie la durée, la personne et les coûts, puis retrouve la tâche confirmée au planning.",
     action: "Repérer l’équipe et le planning", targets: ["staff"], destination: { view: "staff" },
   },
   air: {
@@ -274,7 +274,7 @@ const LESSONS: Record<SylvainLessonId, Omit<SylvainLesson, "id" | "kind" | "targ
   },
   accounts: {
     title: "Lire tes comptes sans payer",
-    instruction: "Ouvre Comptabilité détaillée puis choisis le journal des opérations.",
+    instruction: "Ouvre Comptes, puis choisis le journal des opérations.",
     body: "Distingue trésorerie, factures et résultat de la période. Une sortie d’argent et une charge n’arrivent pas toujours le même jour. Aucun paiement ni emprunt n’est demandé.",
     action: "Repérer le dossier comptable", targets: ["accounts-read", "accounts-open"], destination: {view:"staff",section:"accounting"},
   },

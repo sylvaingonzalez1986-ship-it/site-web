@@ -76,6 +76,10 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       assert.deepEqual(calls.unexpected,[],'Appels inattendus dans la fixture');
       assert.deepEqual(errors,[]); assert.deepEqual(blockedRequests,[]);
       captures.push(await save('quartier-menu-'+format));
+      const firstChoices = await page.$$eval('dialog[open] [data-placard-nav]', nodes => nodes.filter(el => el.getClientRects().length).map(el => el.dataset.placardNav));
+      assert.deepEqual(firstChoices, ['workshop','harvests','market','staff','missions','shop']);
+      await page.click('dialog[open] [data-more-activities]');
+      await page.waitForSelector('dialog[open] [data-placard-nav="hub"]', { visible: true });
       const contrast = await auditMenuContrast(page);
       // Real user entry into the new daily front door, from menu then stable HUD.
       const tap=async selector=>{const el=await page.waitForSelector(selector,{visible:true});await el.evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));assert.ok(await el.evaluate(node=>{const r=node.getBoundingClientRect();return r.width>=44&&r.height>=44&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),selector+' not reachable');await el.tap();};
@@ -101,8 +105,15 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       const dailyCaptures=[await save('arena-daily-open-'+format)];
       await tap('[data-kq-competition] [data-kq-chapter] button');
       await page.waitForFunction(()=>!document.querySelector('[data-kq-competition]'));
+      // A new daily result may open the summary on returning from a match.
+      await page.waitForFunction(()=>document.querySelector('[data-village-arena-daily]')?.getClientRects().length ||
+        document.querySelector('[data-placard-lobby] [data-kq-daily-tour]')?.getClientRects().length);
+      if (await page.$('[data-village-prototype][data-activity-open] [data-placard-lobby] [data-kq-daily-tour]')) {
+        await tap('[data-village-toolbar-return]');
+        await page.waitForSelector(hud, {visible:true});
+      }
       const hudGeometry=await page.$$eval('[data-village-arena-hud] > header > nav > button',nodes=>nodes.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};}));
-      assert.equal(hudGeometry.length,5);assert.ok(hudGeometry.every(item=>item.w>=44&&item.h>=44&&item.hit&&item.x>=0&&item.x+item.w<=width&&item.y>=0&&item.y+item.h<=height),JSON.stringify(hudGeometry));
+      assert.equal(hudGeometry.length,4);assert.ok(hudGeometry.every(item=>item.w>=44&&item.h>=44&&item.hit&&item.x>=0&&item.x+item.w<=width&&item.y>=0&&item.y+item.h<=height),JSON.stringify(hudGeometry));
       const cameraHit=await page.$$eval('[data-village-arena-hud] [class*=cameraControls] button',nodes=>nodes.filter(el=>el.getBoundingClientRect().width>0).map(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));assert.ok(cameraHit.every(Boolean));
       const badge=await page.$eval(hud+' [data-kq-palette-badge]',el=>({fg:getComputedStyle(el).color,bg:getComputedStyle(el).backgroundColor,text:el.textContent}));const rgb=v=>v.match(/\d+/g).map(Number);assert.equal(badge.text,'!');assert.ok(contrastRatio(rgb(badge.fg),rgb(badge.bg))>=4.5,'Readable badge');
       dailyCaptures.push(await save('arena-daily-hud-'+format));
@@ -111,7 +122,7 @@ export async function auditMobileReleaseEntry({ origin, output, browser, root })
       await page.waitForSelector('[data-arena-week][data-week-state="unranked"]');
       const rankControl='[data-arena-station="competition-board"]';
       assert.match(await page.$eval(rankControl,el=>el.textContent),/Classement/);
-      const cards=await page.$$eval('[data-kq-competition] button',nodes=>nodes.filter(el=>el.textContent.trim()==='Mes cartes').map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height})));
+      const cards=await page.$$eval('[data-kq-competition] button',nodes=>nodes.filter(el=>el.textContent.trim()==='Mon jeu de duel').map(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height})));
       assert.equal(cards.length,1);assert.ok(cards[0].w>=44&&cards[0].h>=44);
       const secondary='[data-kq-competition] details';
       assert.equal(await page.$eval(secondary,el=>el.open),false);

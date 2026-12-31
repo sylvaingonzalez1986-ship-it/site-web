@@ -94,7 +94,7 @@ try{
  const text=()=>page.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
  const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Page has no horizontal overflow');
  const shot=async name=>{await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished));});await page.screenshot({path:resolve(output,name+'.png'),fullPage:true});};
- const selectTab=async id=>{if(id==='invoices'){await click('Factures & disponible');}else{if(!await page.$('#treasury-dossier'))await click('Comptabilité détaillée');await page.select('#treasury-dossier',id);}await page.waitForSelector('#treasury-panel-'+id);if(id==='overview'){await page.waitForSelector('[data-treasury-details], #treasury-panel-overview [role="alert"]',{timeout:24000});if(await page.$('[data-treasury-details]'))await page.$eval('[data-treasury-details]',e=>{if(!e.open)e.open=true;});}};
+ const selectTab=async id=>{if(id==='invoices'){await clickSelector('[data-guide-invoices-tab]');}else{if(!await page.$('#treasury-dossier'))await clickSelector('[data-sylvain-target=accounts-open]');await page.select('#treasury-dossier',id);}await page.waitForSelector('#treasury-panel-'+id);if(id==='overview'){await page.waitForSelector('[data-treasury-details], #treasury-panel-overview [role="alert"]',{timeout:24000});if(await page.$('[data-treasury-details]'))await page.$eval('[data-treasury-details]',e=>{if(!e.open)e.open=true;});}};
  const assertBankSeparated = async () => {
   assert.equal(await page.$('[data-staff-accounting], #treasury-dossier, [data-guide-invoices-tab]'), null);
   await assertBankService(page, 'loans');
@@ -178,7 +178,7 @@ try{
    await page.goto('http://127.0.0.1:3218/?view=treasury&pole=bank',{waitUntil:'networkidle0'});await page.waitForSelector('#bank-panel-loans');
    await assertBankSeparated();assert.deepEqual(await page.evaluate(()=>window.__financeRequests),[],'Opening the bank directly does not request the accounting API');await noOverflow();await shot('bank-separated-'+width);
    await selectFinanceDestination('accounting');await page.waitForSelector('[aria-label="Factures à régler"]');
-   assert.equal(await page.$eval('[data-placard-view="staff"] #placard-content > header h1',title=>title.textContent),'Personnel');assert.equal(await page.$$eval('[id^="treasury-pole-"]',tabs=>tabs.length),0,'Office has no internal shortcut to the bank');assert.equal(await page.$('#bank-panel-loans'),null);await noOverflow();await shot('office-separated-'+width);
+   assert.equal(await page.$eval('[data-placard-view="staff"] #placard-content > header h1',title=>title.textContent),'Équipe');assert.equal(await page.$$eval('[id^="treasury-pole-"]',tabs=>tabs.length),0,'Office has no internal shortcut to the bank');assert.equal(await page.$('#bank-panel-loans'),null);await noOverflow();await shot('office-separated-'+width);
    await selectFinanceDestination('bank');
    await selectFromMenu('market');await page.waitForSelector('[data-placard-view="market"]');await page.waitForSelector('[aria-label="Mon commerce"]');
    assert((await page.$eval('[aria-label="Mon commerce"] [aria-selected="true"]',tab=>tab.textContent)).includes('Demandes du moment'));assert.equal(await page.$('#kq-business-management'),null);
@@ -291,9 +291,9 @@ try{
    const shell = '#placard-content > header';
    const title = await page.$eval(shell + ' h1', node => node.textContent);
    if (pole === 'bank') assert(title.trim());
-   else assert.equal(title, 'Personnel');
+   else assert.equal(title, 'Équipe');
    assert.equal(await page.$(shell + ' img'), null);
-   await page.waitForSelector(pole === 'bank' ? bankReturnLink : shell + ' [data-placard-back]', {visible: true});
+   await page.waitForSelector(pole === 'bank' ? bankReturnLink : '[aria-label="Ouvrir le menu du quartier"]', {visible: true});
    let layout;
    if (pole === 'bank') {
     await assertBankSeparated();
@@ -303,7 +303,8 @@ try{
     const refresh = 'button[aria-label="Actualiser les factures"]';
     await page.waitForSelector(accounts + ' ' + refresh, {visible: true});
     const headings = await page.$$eval(accounts + ' [data-kq-chapter]', nodes => nodes.map(node => node.querySelector('h2')?.textContent));
-    assert.deepEqual(headings, ['Comptabilité', 'Factures & échéances']);
+    assert.deepEqual(headings, ['Factures & échéances']);
+    assert.equal(await page.$$eval(accounts + ' [data-guide-invoices-tab][aria-pressed=true]', tabs => tabs.length), 1);
     assert.equal(await page.$(accounts + ' [data-kq-chapter] img'), null);
     const actionFits = await page.$eval(refresh, button => {
      const chapter = button.closest('[data-kq-chapter]');
@@ -421,7 +422,7 @@ try{
   const cancelY=await openCrypto(firstBuy);await click('Annuler');await assertCryptoClosed(firstBuy,cancelY);
   await clickSelector('[aria-label="Pages des cryptomonnaies"] button:last-child');assert((await text()).includes('2 / 10'));await fill('[aria-label="Rechercher une crypto"]','Bitcoin');assert.equal(await page.$$eval('#crypto-market-list button[aria-label^="Acheter "]',buttons=>buttons.length),1);
   const previewY=await openCrypto(firstBuy);await click('Préparer l’offre');await page.waitForFunction(()=>document.querySelector('#crypto-order-dialog')?.textContent.includes('Cours bloqué'));assert.equal(await page.evaluate(()=>window.__actions.filter(a=>a.action==='confirm').length),0);await assertCryptoModal(previewY);await noOverflow();await viewportShot('crypto-preview-'+width);await click('Modifier l’ordre');await page.waitForSelector('#crypto-order-amount');assert.equal(await page.evaluate(()=>document.activeElement?.id),'crypto-order-amount','Editing an offer returns focus to its amount');await assertCryptoModal(previewY);await page.keyboard.press('Escape');await assertCryptoClosed(firstBuy,previewY);assert.equal(await page.$('#treasury-pole-management'),null,'Management is no longer an office tab');
-await selectFromMenu('market');await page.waitForSelector('[data-placard-view="market"]');assert.equal(await page.$('#kq-business-management'),null);await clickSelector('[role="tab"][id$="-management-tab"]');await page.waitForSelector('#kq-business-management[open]');assert((await text()).includes('Publicité payante'));assert((await page.$eval('#kq-business-management',element=>element.textContent)).includes('Adresse extérieure'));await noOverflow();await shot('management-'+width);await selectFinanceDestination('accounting');assert.equal(await page.$eval('[data-placard-view="staff"] #placard-content > header h1',element=>element.textContent),'Personnel');await selectTab('overview');await page.waitForSelector('[aria-label="Évolution de la trésorerie"]');
+await selectFromMenu('market');await page.waitForSelector('[data-placard-view="market"]');assert.equal(await page.$('#kq-business-management'),null);await clickSelector('[role="tab"][id$="-management-tab"]');await page.waitForSelector('#kq-business-management[open]');assert((await text()).includes('Publicité payante'));assert((await page.$eval('#kq-business-management',element=>element.textContent)).includes('Adresse extérieure'));await noOverflow();await shot('management-'+width);await selectFinanceDestination('accounting');assert.equal(await page.$eval('[data-placard-view="staff"] #placard-content > header h1',element=>element.textContent),'Équipe');await selectTab('overview');await page.waitForSelector('[aria-label="Évolution de la trésorerie"]');
   results.push({width,deepLink:true,graphs:true,balance:true,journalPagination:true,previousPeriod:true,invoices:true,accountPlan:true,bank:true,bankContractPreview:true,savings:true,cryptoPagination:true,cryptoSearch:true,cryptoOrderPreview:true,cryptoLogosVisible:true,cryptoLogoFallback:true,cryptoCenteredDialog:true,cryptoScrollPreserved:true,cryptoFocusTrap:true,cryptoCloseRestoresFocus:true,management:true,marketLink:true,noOverflow:true});
  }
  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});await page.goto('http://127.0.0.1:3218/',{waitUntil:'networkidle0'});await page.waitForSelector('[aria-label="Les bâtiments de Kanab Quest"]');assert.equal(await page.$$eval('[aria-label="Les bâtiments de Kanab Quest"] button',buttons=>buttons.length),8);await noOverflow();await shot('lobby-390');await selectFinanceDestination('accounting');

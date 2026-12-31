@@ -53,7 +53,7 @@ const server=await createServer({root,cacheDir:resolve(out,"cache"),configFile:f
   res.end(JSON.stringify({...saved,serverNow}));
  });},
  resolveId(id){if(id==="next/image")return "\0fixture-image";},
- load(id){if(id==="\0fixture-image")return 'import{createElement}from"react";export default p=>createElement("img",p)';}
+ load(id){if(id==="\0fixture-image")return 'import{createElement}from"react";export default ({unoptimized,...props})=>createElement("img",props)';}
 }]});
 const {prepareKqPlantCommand,getKqPlantView}=await server.ssrLoadModule("/src/lib/kq-plant-care.ts");
 let browser;
@@ -374,7 +374,47 @@ try{
    await p.close();continue;
   }
   if(mobileConduire){
-   hour=8;await open(0);
+   hour=8;
+   await p.goto("http://127.0.0.1:3679/?hour="+hour);
+   await press("[data-bed-ecosystem-open]");
+   await p.waitForSelector('[data-plant-saved="0"]',{visible:true});
+   const capture=async name=>{
+    await p.evaluate(()=>Promise.all(Array.from(document.querySelectorAll("dialog[open] img"))
+      .filter(image=>image.offsetWidth).map(image=>image.decode())));
+    await p.screenshot({path:resolve(out,width+"-"+name+".png")});
+   };
+   await p.waitForSelector('[data-plant-open] [data-kq-gesture="taille"]',{visible:true});
+   await capture("bac");
+   for(const name of ["qualite","enregistrer"]){
+    await press("[data-bed-command-next]");
+    await p.waitForSelector('[data-bed-command-action] [data-kq-gesture="'+name+'"]',{visible:true});
+   }
+   await press("[data-plant-open]");await rev(0);
+   await p.waitForFunction(()=>document.querySelector("[data-plant-revision] canvas").width!==300);
+   await capture("conduire");
+   const gestures=await p.$$eval("[data-plant-tool]",buttons=>buttons.map(button=>{
+    const {width,height}=button.getBoundingClientRect();
+    const label=button.querySelector("span");
+    return {width,height,words:label.textContent,oneLine:label.clientHeight<=Math.ceil(parseFloat(getComputedStyle(label).lineHeight)),
+      fits:button.scrollWidth<=button.clientWidth+1,art:button.querySelector('img[alt=""]')?.naturalWidth};
+   }));
+   assert.equal(gestures.length,4);
+   assert(gestures.every(g=>g.art&&g.words&&g.oneLine&&g.fits&&g.width>=44&&g.height>=44),JSON.stringify(gestures));
+   await select("orient","0");
+   const angle="[data-plant-revision] input[type=range]";
+   await p.focus(angle);
+   await p.keyboard.press("End");
+   assert.equal(await p.$eval(angle,e=>e.value),"60");
+   assert(await p.$eval(angle,e=>{
+    const b=e.getBoundingClientRect();
+    return b.height>=44&&e.matches(":focus-visible")&&document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===e;
+   }));
+   await capture("angle");
+   await p.keyboard.press("Home");
+   await p.keyboard.press("ArrowRight");
+   assert.equal(await p.$eval(angle,e=>e.getAttribute("aria-valuetext")),"-59°");
+   await press("[data-plant-cancel]");
+   assert.equal(commands.length,0);
    const {exposure}=await server.ssrLoadModule("/src/components/placard/kq-four-study.ts");
    const {plantLightSites}=await server.ssrLoadModule("/src/components/placard/kq-plant-markers.ts");
    const sites=plantLightSites(exposure(getKqPlantView(cycle,Date.parse(at(hour))).study));
@@ -425,6 +465,8 @@ try{
    await cdp.send("Emulation.setPageScaleFactor",{pageScaleFactor:1});
   }
   await press('[data-plant-tool="section"]');
+  await p.$eval('dialog[open] dialog',d=>d.scrollTop=0);
+  await capture('tailler');
   const menu='[data-plant-revision] fieldset select';
   const selectedCut=await p.$eval(menu,e=>Array.from(e.options).find(o=>o.value)?.value);
   assert(selectedCut,"eligible target");

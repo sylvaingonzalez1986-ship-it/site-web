@@ -67,3 +67,16 @@
   .backdrop[data-embedded] .tabs button {min-height:44px;padding-block:5px}
   .backdrop[data-embedded] .counter {padding:8px;gap:14px}
 }
+
+/* The collection shortcut is inside the packs header in the village. */
+.backdrop[data-embedded] .header:has([data-cards-tab="collection"]) {gap:6px;padding:8px}
+.backdrop[data-embedded] .header:has([data-cards-tab="collection"]) h2 {font-size:clamp(1.05rem,3vw,1.7rem);overflow-wrap:normal}
+.backdrop[data-embedded] .headerActions:has([data-cards-tab]) { gap:6px }
+@media (max-width:480px) {
+  .headerActions [data-cards-tab="collection"] {padding-inline:7px;min-height:44px}
+  .headerActions [data-cards-tab="collection"] svg {display:none}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .backdrop[data-embedded] .header:has([data-cards-tab="collection"]) {padding:0}
+  .backdrop[data-embedded]:has([data-cards-tab="collection"]) .tabs {padding-right:clamp(218px,31vw,272px);min-height:48px}
+}

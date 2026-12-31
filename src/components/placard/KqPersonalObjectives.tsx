@@ -11,6 +11,8 @@ import { KQ_NOTEBOOK_LEARNING_ROUTE, KQ_NOTEBOOK_LEARNING_CHANGED, readNotebookL
 import { useKqPinnedMissionCode } from "./KqPinnedMission";
 import { useKqTutorialApi } from "./KqTutorialApiContext";
 import type { KqWorldLifeSource } from "@/lib/kq-world-life";
+import { KqGestureArt } from "./KqGestureArt";
+import { missionArt, missionCue } from "./kq-mission-cue";
 import { KqPrintedArt } from "./KqPrintedArt";
 import { ContestNotebookIllustration } from "@/components/contest/ContestNotebookIllustration";
 import { KqProgressMeter } from "./KqVisuals";
@@ -123,27 +125,30 @@ export function KqPersonalObjectives({owner, onMission, onArena, onMissionReadin
   const copy = mission ? KQ_MISSION_COPY[mission.code] : null;
   const pathStatus = { simulation: waiting ? "Lecture…" : simulation.kind === "ready" ? "Récompense" : simulation.kind === "active" ? "Défi actif" : simulation.kind === "complete" ? "Terminé" : "À vérifier", arena: waiting ? "Lecture…" : arena === "complete" ? "Déposée" : arena === "open" ? "À jouer" : "À vérifier", notebook: notebook ? `${notebook.count} / 6` : "À vérifier" };
   return <section className={styles.panel} data-kq-skin="estran" data-kq-signage="current" aria-labelledby="personalObjectiveTitle" data-personal-objectives>
-    <div className={styles.heading}><div><h2 id="personalObjectiveTitle">Mes prochains défis</h2><p>Choisis ton activité. Rien n’est imposé.</p></div><button type="button" className={styles.refresh} onClick={() => setRevision(v=>v+1)} disabled={waiting} aria-label="Actualiser mes défis"><RefreshCw size={18}/></button></div>
+    <div className={styles.heading}><div><h2 id="personalObjectiveTitle">Mes prochains défis</h2></div><button type="button" className={styles.refresh} onClick={() => setRevision(v=>v+1)} disabled={waiting} aria-label="Actualiser mes défis"><RefreshCw size={18}/></button></div>
     <div className={styles.paths} role="group" data-kq-palette="choices" aria-label="Choisir un parcours">
       {objectivePaths.map(item => <button key={item.id} type="button" data-objective-path={item.id} aria-pressed={path===item.id} onClick={()=>setPath(item.id)}>{item.id === "notebook" ? <ContestNotebookIllustration decorative className={styles.notebookArt} sizes="44px"/> : <KqPrintedArt kind={item.art} variant="destination"/>}<strong>{item.name}</strong><small>{pathStatus[item.id]}</small></button>)}
     </div>
     <div className={styles.detail} aria-live="polite">
       {path === "simulation" ? <>{waiting ? <p>Lecture de tes défis…</p> : mission && copy ? <>
-        <span className={styles.status} data-state={simulation.kind}>{simulation.kind==="ready"?"Récompense disponible":simulation.kind==="active"&&simulation.reason==="pinned"?"Ton objectif épinglé":simulation.kind==="active"&&simulation.reason==="started"?"Défi commencé":"À découvrir"}</span>
-        <h3>{copy.title}</h3>
+        <div className={styles.currentTask}>
+          <KqGestureArt kind={missionArt[mission.track]} size={48} />
+          <div><span className={styles.status} data-state={simulation.kind}>{simulation.kind==="ready"?"Récompense disponible":simulation.kind==="active"&&simulation.reason==="pinned"?"Ton objectif épinglé":simulation.kind==="active"&&simulation.reason==="started"?"Défi commencé":"À découvrir"}</span>
+          <h3>{copy.title}</h3></div>
+        </div>
         <KqProgressMeter label={copy.progressLabel} value={mission.progress} max={mission.target} valueLabel={`${mission.progress.toLocaleString("fr-FR")} / ${mission.target.toLocaleString("fr-FR")}`} tone={simulation.kind==="ready"?"gold":"teal"} />
-        <p>{copy.description}</p>
+        {simulation.kind !== "ready" && <p>{missionCue(mission)}</p>}
         <button type="button" className={styles.action} onClick={()=>onMission(mission.track)}>{simulation.kind==="ready"?"Voir ma récompense":"Voir ce défi"}<ArrowRight size={18}/></button>
       </> : <><h3>{simulation.kind==="complete"?"Parcours de simulation terminé":"Défis à vérifier"}</h3><p>{simulation.kind==="complete"?"Retrouve tes étapes et tes récompenses acquises.":"Tes données ne sont pas confirmées. Aucun progrès n’est déduit."}</p><button className={styles.action} type="button" onClick={()=>onMission()}>Voir mes missions<ArrowRight size={18}/></button></>}
         {families && <details className={styles.more}><summary>Les 10 parcours de simulation</summary>
-          <ul className={styles.steps}>{families.map(f=><li key={f.track}><div className={styles.stepHead}><strong>{f.label}</strong><small>{f.claimed} / {f.total} paliers</small></div>
+          <ul className={styles.steps}>{families.map(f=><li key={f.track}><div className={styles.stepHead}><KqGestureArt kind={missionArt[f.track]} size={36} /><strong>{f.label}</strong><small>{f.claimed} / {f.total} paliers</small></div>
           {f.state==="complete"?<p>Parcours terminé.</p>:f.current?<><p>{KQ_MISSION_COPY[f.current.code].title} · {f.state==="locked"?"Verrouillé":f.state==="unavailable"?"Récompense indisponible":f.state==="ready"?"Récompense disponible":`${f.current.progress} / ${f.current.target}`}</p><p>{f.guidance}</p></>:null}
           <button type="button" onClick={()=>onMission(f.track)}>Voir {f.label}</button></li>)}</ul>
         </details>}
       </> : path === "arena" ? waiting ? <p>Lecture de la journée…</p> : <>
         <span className={styles.status} data-state={arena}>{arena==="complete"?"Partie déposée":arena==="open"?"Journée en cours":"État non confirmé"}</span>
         <h3>{arena==="complete"?"Retrouver les duels du jour":arena==="open"?"La partie du jour":"Découvrir l’Arène"}</h3>
-        <p>{arena==="complete"?"Ta partie classée est enregistrée. Les résultats restent gérés par l’Arène.":arena==="open"?"Commence ou reprends ta partie. Tu peux aussi jouer hors classement.":"Ouvre l’Arène pour retrouver les options et ton état."}</p>
+        <p>{arena==="complete"?"Partie classée enregistrée.":arena==="open"?"Partie classée ou entraînement libre.":"Vérifie ta partie dans l’Arène."}</p>
         {nextArena&&<KqProgressMeter label={nextArena.title} value={nextArena.current!} max={nextArena.target} tone="teal"/>}
         <button type="button" className={styles.action} onClick={()=>onArena(arena==="complete")}>{arena==="complete"?"Voir mes duels":"Ouvrir l’Arène"}<ArrowRight size={18}/></button>
         <details className={styles.more}><summary>Parcours duelliste</summary>
@@ -154,12 +159,12 @@ export function KqPersonalObjectives({owner, onMission, onArena, onMissionReadin
           </ul>
         </details>
         <button type="button" className={`${styles.action} ${styles.secondary}`} onClick={()=>onMission("collection")}>Mes défis de collection<ArrowRight size={18}/></button>
-        <button type="button" className={`${styles.action} ${styles.secondary}`} onClick={()=>onMission("jury")}>Mes anciens concours de fleurs<ArrowRight size={18}/></button>
+        <button type="button" className={`${styles.action} ${styles.secondary}`} onClick={()=>onMission("jury")}>Jury des lots<ArrowRight size={18}/></button>
       </> : <>
         <span className={styles.status} data-state={notebook?.count===6?"complete":"practice"}>{notebook?"Exercice gratuit · sur cet appareil":"Historique local indisponible"}</span>
         <h3>{notebook?.count===6?"Parcours de découverte terminé":nextNotebook?.title??"Découvrir le Carnet"}</h3>
         {notebook&&<KqProgressMeter label="Découvertes du Carnet" value={notebook.count} max={6}/>}
-        <p>Découvre les profils fictifs et les familles aromatiques, sans achat ni avis publié. Activités locales, sans gain.</p>
+        <p>Exercices fictifs sur cet appareil, sans achat, avis public ni gain.</p>
         <Link prefetch={false} className={styles.action} href={KQ_NOTEBOOK_LEARNING_ROUTE}>{notebook?.count===6?"Revoir mes exercices":"Ouvrir mes exercices"}<ArrowRight size={18}/></Link>
         {notebook&&<details className={styles.more}><summary>Les 6 étapes du Carnet</summary><ul className={styles.steps}>{notebook.stages.map(stage=><li key={stage.id}><div className={styles.stepHead}><strong>{stage.title}</strong><small data-done={stage.done}>{stage.done?"✓ Accompli":`${stage.current} / ${stage.target}`}</small></div></li>)}</ul></details>}
       </>}

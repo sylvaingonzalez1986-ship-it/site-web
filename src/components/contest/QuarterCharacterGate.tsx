@@ -160,7 +160,7 @@ export function QuarterCharacterGate({ ownerId, gameGeneration = KQ_INITIAL_BETA
   </QuarterCharacterContext.Provider>;
   if (enabled && ["story", "create", "paused"].includes(state)) return <main className={`${styles.entry} ${styles.arrival}`} data-quarter-character-gate data-quarter-arrival="story">
     <picture className={styles.scene}>
-      <source media="(max-width: 850px)" srcSet="/contest/releve/arrival-sylvain-portrait-v1.webp" />
+      <source media="(max-width: 850px)" srcSet="/contest/releve/arrival-sylvain-portrait-v2.webp" />
       <Image src={ARENA_RELEVE_SCENES.arrival} alt="La vieille grange du Quartier, aux portes turquoise." fill sizes="100vw" loading="eager" fetchPriority="high" />
     </picture>
     <div className={styles.content}>

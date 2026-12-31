@@ -71,15 +71,17 @@ export function KqReserveInputAction({ state, zoneId, code, reserve, disabled, o
 type TreatmentTarget = { sector: KqCareSector; target: string; onApply: (code: string, sector: KqCareSector, key: string) => Promise<void>; zoneId?: never }
   | { sector?: never; target?: never; onApply?: never; zoneId: string };
 
-export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder, onPendingChange, onOpenPbi, onApplyReserve }: TreatmentTarget & {
+export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, loading, reserveError, disabled, onLoad, onApply, onOrder, onPendingChange, onOpenPbi, inputShortcut = false, onApplyReserve }: TreatmentTarget & {
   state: KqGameState; reserve: KqCareReserveSnapshot | null;
   loading: boolean; reserveError: string; disabled: boolean; onLoad: () => void;
   onOrder?: (code: string, key: string, price: number) => Promise<void>;
   onPendingChange?: (pending: boolean) => void;
   onOpenPbi?: () => void;
+  inputShortcut?: boolean;
   onApplyReserve?: (code: string, sector: KqCareSector, key: string, coverage?: number) => Promise<void>;
 }) {
   const reserveOnly = !sector;
+  const inputsOnly = reserveOnly && inputShortcut && !!onOpenPbi;
   // The cutaway can point to the front row or the whole zone. Keep the
   // exact observed sector available even when it is hidden behind that row.
   const exactSector = sector && (state.warehouse?.activeAreaM2 ?? 1) > 1;
@@ -129,6 +131,12 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
   const chosenArtwork = choice ? getKqCareProductArtwork(choice.code) : undefined;
   const chosenUse = productUse(KQ_CARE_PRODUCTS.find(product => product.code === choice?.code)?.targets ?? []);
   const pending = sector && state.incidentView?.pendingSectors.some(cell => cell.zoneId === sector.zoneId && cell.x === sector.x && cell.y === sector.y);
+  const categoryLabel = (value: Category, name: string) => {
+    if (value === "pbi") return onOpenPbi ? "Auxiliaires sur cette case" : name;
+    if (sector) return onOpenPbi ? "Intrants sur cette case" : name;
+    if (kind === value) return "Masquer les intrants";
+    return inputsOnly ? "Intrants du bac" : "Choisir un intrant";
+  };
   const apply = async () => {
     const submit = reserveOnly ? onApplyReserve : onApply;
     if (!choice || !chosenSector || !submit || disabled || lock.current || (!error && (!allowedChoice || stockOf(choice.code) < coverage))) return;
@@ -144,16 +152,16 @@ export function KqIncidentTreatment({ state, sector, target, zoneId, reserve, lo
     } finally { lock.current = false; setSending(false); onPendingChange?.(false); }
   };
   return <section ref={panel} className={styles.incidentTreatment} aria-labelledby={id} data-incident-treatment={!reserveOnly || undefined} data-care-stock-only={reserveOnly || undefined}>
-    <h4 id={id} tabIndex={-1} data-incident-treatment-title>{reserveOnly ? "Réserve de soins" : "Choisir un soin"}</h4>
+    <h4 id={id} tabIndex={-1} data-incident-treatment-title className={inputsOnly ? styles.targetForReader : undefined}>{reserveOnly ? "Réserve de soins" : "Choisir un soin"}</h4>
     {reserveOnly && !onOpenPbi && <p>{onApplyReserve ? "Choisis un intrant disponible, puis un carré ou toute la zone. Le nombre de charges est affiché avant confirmation." : "Les commandes rejoignent la réserve commune. Aucun soin n’est appliqué depuis cette liste."}</p>}
     {pending && !choice ? <p role="status">Soin en cours sur cette case. Le bilan indiquera si le problème a ralenti ou s’il est maîtrisé.</p> : <>
-      {!choice && <div className={styles.incidentTreatmentChoices} data-bed-treatment={onOpenPbi ? exactSector ? "multi" : "simple" : undefined}>
-        {onOpenPbi && <button type="button" data-bed-care-pbi className={styles.qualityLink}
+      {!choice && <div className={styles.incidentTreatmentChoices} data-bed-treatment={inputsOnly ? "inputs" : onOpenPbi ? exactSector ? "multi" : "simple" : undefined}>
+        {onOpenPbi && !inputsOnly && <button type="button" data-bed-care-pbi className={styles.qualityLink}
           disabled={disabled || sending || !!order} onClick={onOpenPbi}>Placer des auxiliaires</button>}
         {categories.filter(c => !onOpenPbi || c.kind !== "pbi" || exactSector).map(({ kind: value, name, icon: Icon }) => <button key={value} data-incident-category={value} type="button" className={styles.qualityLink}
           aria-expanded={kind === value} aria-controls={kind === value ? id + "-products" : undefined} disabled={disabled || sending || !!order}
           onClick={() => { setKind(kind === value ? null : value); if (kind !== value && !reserve && !loading) onLoad(); }}>
-          {!onOpenPbi && <Icon size={18} aria-hidden="true" />}<span>{onOpenPbi && value === "pbi" ? "Auxiliaires sur cette case" : value === "input" && reserveOnly ? (kind === value ? "Masquer les intrants" : "Choisir un intrant") : name}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
+          {!onOpenPbi && <Icon size={18} aria-hidden="true" />}<span>{categoryLabel(value, name)}{reserve ? <small>{countLabel(items.filter(p => p.kind === value).length, "produit")} en réserve</small> : null}</span>
         </button>)}
       </div>}
       {kind && !choice && <div id={id + "-products"}>

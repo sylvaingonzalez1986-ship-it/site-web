@@ -203,46 +203,76 @@
 .previousResult p {margin:.2rem 0 0;font-weight:750;}
 .previousResult button {min-width:44px;min-height:44px;}
 
-/* Single entrance: the rank and the useful action precede every secondary mode. */
+/* The daily action comes first. The weekly score itself opens the standings. */
 .singleArena {gap:.4rem;max-width:40rem;}
 .uniqueMenu {display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;min-width:0;}
-.uniqueBanner {display:flex;align-items:flex-end;min-height:clamp(72px,13vw,112px);border:2px solid #254a40;background:#183b34 url("/placard/ui/competition/arene-estran-v1.webp") center 55% / cover no-repeat;}
-.uniqueBanner .matchStamp {width:52px;height:52px;margin:2px;}
-.uniqueRank {display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:.45rem;padding:.45rem .55rem;border-block:1px solid #7d9783;min-width:0;}
-.uniqueRank .matchStamp {width:42px;height:42px;}
-.uniqueRank div {display:grid;min-width:0;gap:.12rem;}
-.uniqueRank small {font-size:.82rem;line-height:1.16;font-weight:650;}
-.uniqueRank strong {font-size:clamp(1.13rem,5vw,1.55rem);line-height:1.12;}
-.uniqueRank b {font-size:clamp(1.25rem,5vw,1.55rem);line-height:1.1;text-align:right;white-space:nowrap;}
-.uniqueRank b small {font-size:.72rem;display:block;}
-.uniqueAction {display:grid;gap:.25rem;padding:.3rem .4rem;min-width:0;}
-.uniqueAction p {margin:0;font-size:.88rem;line-height:1.24;}
-.uniqueAction strong {font-size:1.12rem;line-height:1.15;}
-.uniqueAction .primary {min-height:52px;width:100%;font-size:1.1rem;}
-.uniquePair {display:grid;grid-template-columns:1fr 1fr;gap:.4rem;}
-.arena .uniquePair button,.arena .firstGuide {min-block-size:48px;display:flex;justify-content:center;align-items:center;gap:.3rem;padding-inline:.15rem;line-height:1.15;}
+.uniqueBanner {
+  aspect-ratio:3; max-height:10rem; width:100%;
+  border:2px solid #254a40;
+  background:#183b34 url("/placard/ui/competition/arene-estran-v1.webp") center / cover no-repeat;
+}
+.uniqueBanner[data-arena-scene-state="resume"] {
+  background-image:url("/kanab-quest/arene-v9/table-joueur-estran-v1.webp");
+  background-position:center 95%;
+}
+.uniqueAction {display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem;min-width:0;}
+.arena .uniqueAction .primary {
+  display:flex;align-items:center;justify-content:center;gap:.45rem;
+  min-height:54px;width:100%;padding-inline:.4rem;
+  font-size:clamp(1rem,4.6vw,1.18rem);line-height:1.16;text-wrap:balance;
+}
+.uniqueAction .matchStamp, .firstGuide .matchStamp {width:44px;height:44px;}
+.dayNote {display:grid;gap:.18rem;min-width:0;font-size:.9rem;line-height:1.24;text-align:center;}
+.dayNote strong {font-size:1rem;}
+.uniquePair {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:.4rem;}
+.arena .uniquePair button,.arena .firstGuide {
+  display:flex;justify-content:center;align-items:center;gap:.3rem;
+  min-inline-size:0;min-block-size:48px;padding-inline:.35rem;line-height:1.15;text-wrap:balance;
+}
+.arena .uniquePair button {flex-direction:column;}
 .arena .uniquePair .rankButton {border-image-source:var(--game-control-teal,url("/placard/ui/estran-control-teal.svg"));color:#fff4d8;}
 .arena .uniquePair .cardsButton {border-image-source:var(--game-control-blue,url("/placard/ui/estran-control-blue.svg"));color:#fff4d8;}
+.rankButton .matchStamp {width:48px;height:48px;}
+.cardsButton .matchStamp {width:72px;height:72px;}
+.uniqueRank {display:grid;gap:.16rem;min-width:0;font-size:.85rem;line-height:1.16;}
+.uniqueRank strong {font-size:1.12rem;}
+.arena .previousResultLink {
+  display:flex;align-items:center;gap:.4rem;min-height:44px;
+  font-size:.88rem;line-height:1.15;padding-inline:.45rem;
+}
+.previousResultLink strong {margin-inline-start:auto;}
 .otherModes {border-block-start:1px solid #78948a;}
 .otherModes summary {min-height:44px;display:flex;justify-content:space-between;align-items:center;}
 .otherModes summary::after {content:"+";font-size:1.25rem;}
 .otherModes[open] summary::after {content:"−";}
-@media(max-height:500px) and (min-width:600px){
- .singleArena {max-width:100%;}
- .uniqueMenu {grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr);gap:.25rem .55rem;align-items:start;}
- .uniqueBanner {grid-column:1;grid-row:1 / 3;min-height:116px;}
- .uniqueRank,.uniqueAction {grid-column:2;}
- .uniquePair {grid-column:2;}
- .otherModes,.firstGuide {grid-column:1 / -1;}
+.arena .otherModes .matchSecondary button {
+  grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;
+  gap:.25rem;min-height:5.75rem;
 }
-@media(max-width:350px){.uniqueRank{grid-template-columns:33px minmax(0,1fr) auto;padding:.35rem .2rem;gap:.3rem}.uniqueRank .matchStamp{width:33px;height:33px}.uniqueBanner{min-height:65px}.uniquePair .matchStamp{width:25px;height:25px;}}
-.arena .previousResultLink {display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;font-size:.86rem;gap:.3rem;line-height:1.15;}
-@media(max-height:500px) and (min-width:600px){.arena .previousResultLink{grid-column:1;grid-row:3;}}
-
-@media(max-height:500px) and (min-width:600px){
- .uniqueRank{padding:.1rem .35rem;grid-template-columns:36px minmax(0,1fr) auto}
- .uniqueRank .matchStamp{width:36px;height:36px}
- .uniqueAction{padding:0 .2rem;gap:.12rem}
- .uniqueAction .primary,.arena .uniquePair button{min-height:44px}
- .uniqueMenu{row-gap:.2rem}
+.otherModes .matchStamp {width:48px;height:48px;}
+@media (max-width:350px) {
+  .uniqueMenu {gap:.35rem;}
+  .uniqueBanner {max-height:5rem;}
+  .rankButton .matchStamp,.uniqueAction .matchStamp,.firstGuide .matchStamp {width:36px;height:36px;}
+  .cardsButton .matchStamp {width:62px;height:62px;}
+  .uniqueRank {font-size:.8rem;}
+  .uniqueRank strong {font-size:1rem;}
+  .arena .previousResultLink {font-size:.83rem;}
+}
+@media (max-height:500px) and (min-width:600px) {
+  .singleArena {max-width:100%;}
+  .uniqueMenu {grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:.22rem .55rem;}
+  .uniqueBanner {grid-row:1 / 3;aspect-ratio:auto;max-height:none;}
+  .uniqueMenu:has(.previousResultLink, .firstGuide) .uniqueBanner {grid-row:1;min-height:94px;}
+  .arena .previousResultLink, .arena .firstGuide {grid-column:1;grid-row:2;}
+  .uniqueAction,.uniquePair {grid-column:2;gap:.15rem;}
+  .uniqueAction {align-content:center;}
+  .dayNote:has([role="meter"]) {grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:.5rem;}
+  .arena .uniqueAction .primary {min-height:44px;padding-block:0;}
+  .uniqueAction .matchStamp {width:32px;height:32px;}
+  .arena .uniquePair button {flex-direction:row;}
+  .uniquePair .matchStamp {width:40px;height:40px;}
+  .uniqueRank {gap:0;}
+  .uniqueRank strong {font-size:1rem;}
+  .otherModes {grid-column:1 / -1;}
 }

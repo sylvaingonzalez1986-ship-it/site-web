@@ -505,8 +505,8 @@ else try {
        const teamTarget=w<1000?teamButton:team+' [data-team-person="player"]';
        const press=selector=>w<1000?page.tap(selector):page.click(selector);
        for(const [state,label,destination] of [
-         ['resume-first','Préparer la culture','game'],['resume-inspect','Examiner la culture','game'],
-         ['resume-sale','Vendre mes lots','market'],['resume-wait',null,'game'],
+         ['resume-first','Ouvrir mon bac','game'],['resume-inspect','Examiner la culture','game'],
+         ['resume-sale','Voir mes lots','market'],['resume-wait',null,'game'],
          ['resume-overflow','Ranger mes récoltes','harvests'],
        ]){
          await visit(state,'connection='+w+'-'+state);

@@ -1,3 +1,4 @@
+import { kqGameDeadlineMs } from "./kanab-quest-game-clock";
 import { KQ_GAME_DAY_MS } from "./kanab-quest-business";
 import type { KqCannabinoidTotals } from "./kanab-quest-care";
 import { KQ_WAREHOUSE_SIMULATION } from "./kanab-quest-warehouse";
@@ -200,14 +201,25 @@ export function getKqCultivationWaterLimits(profile: KqBuddieCultivationProfileV
   };
 }
 
-export function getKqCultivationSelection(profile: KqBuddieCultivationProfile, context: KqCultivationContext,
+/** Server time at the proposed sowing. Never infer the world clock from the age of a crop. */
+export type KqCultivationClock = { nowMs: number; cutoverMs?: number };
+export function getKqCultivationClock(nowMs: number, cutoverAt?: string | null): KqCultivationClock | undefined {
+  if (!Number.isFinite(nowMs)) return;
+  if (cutoverAt == null) return { nowMs };
+  const cutoverMs = Date.parse(cutoverAt);
+  return Number.isFinite(cutoverMs) ? { nowMs, cutoverMs } : undefined;
+}
+
+export function getKqCultivationSelection(profile: KqBuddieCultivationProfile, context: KqCultivationContext & { clock?: KqCultivationClock },
   zone?: { areaM2: number; estimatedHarvestGrams: number }) {
   const windows = getKqCultivationSchedule(profile, context);
   const durationDays = windows[windows.length - 1].opensDay;
   const currentProfile = profile.version === 2 ? profile : getKqBuddieCultivationProfile(profile.buddieCode, 2);
   return {
     durationDays,
-    realHours: durationDays * KQ_GAME_DAY_MS / REAL_HOUR_MS,
+    realHours: context.clock
+      ? (kqGameDeadlineMs(context.clock.nowMs, durationDays * KQ_GAME_DAY_MS, context.clock.cutoverMs) - context.clock.nowMs) / REAL_HOUR_MS
+      : durationDays * KQ_GAME_DAY_MS / REAL_HOUR_MS,
     referenceDryGramsPerM2: applyKqBuddieYield(KQ_WAREHOUSE_SIMULATION.estimatedDryGramsPerM2, profile),
     estimatedDryGrams: zone && zone.areaM2 > 0 ? applyKqBuddieYield(zone.estimatedHarvestGrams, profile) : undefined,
     ...getKqCultivationWaterLimits(currentProfile),

@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, type ReactNode, type TouchEvent } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { KqDeskStamp } from "./KqEstranOfficeArt";
 import type { KqPrintedArtKind } from "./KqPrintedArt";
 import { KqActionBadge } from "./KqActionBadge";
@@ -11,7 +10,8 @@ export type KqStaffPanelId = "overview" | "team" | "planning" | "production" | "
 export type KqStaffPanel = { id: KqStaffPanelId; label: string; art: KqPrintedArtKind; actionCount?: number; content: ReactNode };
 
 /** Keep drafts mounted; only the current sheet participates in layout and focus. */
-export function KqStaffCarousel({ panels, activeId, onChange, disabled }: {
+export function KqStaffCarousel({ panels: allPanels, solo = false, activeId, onChange, disabled }: {
+  solo?: boolean;
   panels: KqStaffPanel[]; activeId: KqStaffPanelId; onChange: (id: KqStaffPanelId) => void; disabled: boolean;
 }) {
   const id = useId();
@@ -19,6 +19,10 @@ export function KqStaffCarousel({ panels, activeId, onChange, disabled }: {
   const controls = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const previous = useRef(activeId);
+  // Weekly employee planning and payroll only apply once someone has been hired.
+  // A direct link still opens its destination, even with no employees.
+  const panels = solo ? allPanels.filter(panel => panel.id === activeId ||
+    panel.id !== "planning" && panel.id !== "payroll") : allPanels;
   const currentIndex = Math.max(0, panels.findIndex(panel => panel.id === activeId));
   const current = panels[currentIndex];
 
@@ -87,9 +91,9 @@ export function KqStaffCarousel({ panels, activeId, onChange, disabled }: {
     select(currentIndex + (dx < 0 ? 1 : -1), !!root.current?.querySelector(`[data-staff-panel="${current.id}"]`)?.contains(document.activeElement));
   }
 
-  return <section ref={root} className={styles.carousel} data-staff-carousel aria-label="Parcourir le personnel" aria-roledescription="carrousel"
+  return <section ref={root} className={styles.carousel} data-staff-carousel aria-label="Outils de l’équipe"
     onTouchStart={startTouch} onTouchEnd={endTouch} onTouchCancel={() => { touch.current = null; }}>
-    <div ref={controls} className={styles.controls} data-staff-carousel-controls>
+    <div ref={controls} className={styles.controls} data-staff-carousel-controls data-solo={solo || undefined}>
       <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Panneaux du personnel">
         {panels.map((panel, index) => <button key={panel.id} type="button" role="tab" id={`${id}-tab-${panel.id}`} aria-controls={`${id}-panel-${panel.id}`}
           data-staff-tab={panel.id} aria-selected={index === currentIndex} tabIndex={index === currentIndex ? 0 : -1} disabled={disabled}
@@ -101,11 +105,7 @@ export function KqStaffCarousel({ panels, activeId, onChange, disabled }: {
           <KqDeskStamp kind={panel.id} /><strong>{panel.label}</strong><KqActionBadge count={panel.actionCount} />
         </button>)}
       </div>
-      <div className={styles.navigation}>
-        <button type="button" data-staff-carousel-prev aria-label="Panneau précédent" disabled={disabled} onClick={() => select(currentIndex - 1)}><ChevronLeft aria-hidden="true" /><span>Précédent</span></button>
-        <span aria-live="polite" aria-atomic="true"><b>{current.label}</b><small>{currentIndex + 1} / {panels.length}</small></span>
-        <button type="button" data-staff-carousel-next aria-label="Panneau suivant" disabled={disabled} onClick={() => select(currentIndex + 1)}><span>Suivant</span><ChevronRight aria-hidden="true" /></button>
-      </div>
+
     </div>
     {panels.map((panel, index) => <div key={panel.id} id={`${id}-panel-${panel.id}`} role="tabpanel" aria-labelledby={`${id}-tab-${panel.id}`}
       className={styles.panel} data-staff-panel={panel.id} hidden={index !== currentIndex} inert={index !== currentIndex} tabIndex={0}>

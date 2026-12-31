@@ -26,8 +26,9 @@ function isStorageSnapshot(value: KqStorageSnapshot | null): value is KqStorageS
 }
 
 /** Shared stock manager, whether entered from a harvest or from the warehouse. */
-export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest, onReturnToStorageCell, lotLocations, onLocateStorageCell, onOpenMarket, onOpenArena, onOpenOverview, onOpenWarehouse, juryReturnView = "harvests", showOverviewLink = true, showWarehouseLink = true, compactInventory = false, disabled = false, onBusyChange, onStorageChange, onErrorChange, onStored }: {
+export function KqHarvestStorage({ initialFlowerId, initialJuryId, runByFlowerId, focusRequest, onReturnToStorageCell, lotLocations, onLocateStorageCell, onOpenMarket, onOpenArena, onOpenOverview, onOpenWarehouse, juryReturnView = "harvests", showOverviewLink = true, showWarehouseLink = true, compactInventory = false, disabled = false, onBusyChange, onStorageChange, onErrorChange, onStored }: {
   initialFlowerId?: string;
+  initialJuryId?: string;
   runByFlowerId?: Readonly<Record<string, string>>;
   focusRequest?: number;
   onReturnToStorageCell?: () => void;
@@ -154,27 +155,28 @@ export function KqHarvestStorage({ initialFlowerId, runByFlowerId, focusRequest,
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start", behavior: "instant" });
   }
+  const directJury = !!initialJuryId && initialJuryId === initialFlowerId && !api.isTutorial;
   const hasOverflow = (storage?.stockBreakdown?.bulkOverflowUnits ?? 0) > 0
     || storage?.lots.some(lot => (lot.projection.capacity?.overflowUnits ?? 0) > 0);
   const inventory = <KqStorageInventory snapshot={storage} selectedFlowerId={initialFlowerId} onOpenLot={openLot} embeddedInDisclosure={compactInventory && !hasOverflow} />;
   return <div ref={root} data-harvest-storage data-sylvain-target="storage"
     data-sylvain-seen={storage && !pending && !error ? "storage" : undefined} tabIndex={-1}>
-    {(!compactInventory || hasOverflow) && inventory}
-    <div className={styles.storageTools}>
+    {!directJury && (!compactInventory || hasOverflow) && inventory}
+    {!directJury && <div className={styles.storageTools}>
       <div>
         {showWarehouseLink && (onOpenWarehouse ? <button type="button" data-harvest-open-warehouse disabled={pending || disabled} onClick={() => onOpenWarehouse(initialFlowerId)}><Warehouse size={16} aria-hidden="true" />Augmenter la capacité<ArrowRight size={16} aria-hidden="true" /></button>
           : <Link data-harvest-open-warehouse aria-disabled={pending || disabled || undefined} onClick={event => { if (pending || disabled) event.preventDefault(); }} href={warehouseHref(initialFlowerId)}><Warehouse size={16} aria-hidden="true" />Augmenter la capacité<ArrowRight size={16} aria-hidden="true" /></Link>)}
         <button type="button" aria-label="Actualiser le stockage" disabled={pending} onClick={() => void poll.current?.refresh()}><RefreshCw size={16} aria-hidden="true" /></button>
       </div>
-    </div>
+    </div>}
     {notice ? <p className={styles.storageNotice} role="status">{notice}</p> : null}
     {sale.dialog}
-    <KqWarehouseHarvests freshJury={freshJury} storage={storage} initialFlowerId={initialFlowerId} runByFlowerId={runByFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory}
+    <KqWarehouseHarvests initialJuryId={directJury ? initialJuryId : undefined} freshJury={freshJury} storage={storage} initialFlowerId={initialFlowerId} runByFlowerId={runByFlowerId} focusRequest={focusRequest} onReturnToStorageCell={onReturnToStorageCell} lotLocations={lotLocations} onLocateStorageCell={onLocateStorageCell} disabled={pending || disabled} error={error} showOverviewLink={showOverviewLink} showCapacityDetails={!compactInventory && !directJury}
       onRetry={() => void poll.current?.refresh()} onOpenHarvests={onOpenOverview}
       onOpenWorkshop={onOpenMarket} onOpenArena={onOpenArena} onIndividualJury={flowerId => act({ action: "individual-jury", flowerId })} juryReturnView={juryReturnView} onSellOverflow={sale.review}
       onPlace={(flowerId, containerCode) => act({ action: "place", flowerId, containerCode })}
       onProtectOverflow={onOpenWarehouse} warehouseHref={warehouseHref} />
-    {compactInventory && !hasOverflow && <details className={`${postHarvestStyles.dryerDetails} ${postHarvestStyles.dryerUtility}`} data-storage-inventory-fold>
+    {!directJury && compactInventory && !hasOverflow && <details className={`${postHarvestStyles.dryerDetails} ${postHarvestStyles.dryerUtility}`} data-storage-inventory-fold>
       <KqDryerDisclosureHeading kind="equipment" title="Stock et contenants" />
       {inventory}
     </details>}

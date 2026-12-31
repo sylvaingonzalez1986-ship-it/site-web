@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getKqCommerceDestination, getKqCommerceSpace, resolveKqMarketSection, tutorialKqMarketSection, type KqCommerceSpace } from "./kq-commerce-workspace";
+import { hasWorkPending, getKqCommerceDestination, getKqCommerceSpace, resolveKqMarketSection, tutorialKqMarketSection, type KqCommerceSpace } from "./kq-commerce-workspace";
 
 const sections: KqCommerceSpace[] = ["home", "prospecting", "boutique", "studio", "collections", "communication"];
 describe("six espaces du commerce", () => {
@@ -35,4 +35,13 @@ describe("six espaces du commerce", () => {
     expect(tutorialKqMarketSection("sales", true)).toBe("sales");
     expect(tutorialKqMarketSection("networks", false)).toBe("networks");
   });
+});
+
+it("attend la fin du travail avant de proposer les paquets en ligne", () => {
+  const stock = { processingReadyAt: "2026-12-31T12:15:00Z" };
+  const end = Date.parse(stock.processingReadyAt);
+  expect(hasWorkPending(stock)).toBe(true);
+  expect(hasWorkPending(stock, end - 1)).toBe(true);
+  expect(hasWorkPending(stock, end)).toBe(false);
+  expect(hasWorkPending({}, end)).toBe(false);
 });

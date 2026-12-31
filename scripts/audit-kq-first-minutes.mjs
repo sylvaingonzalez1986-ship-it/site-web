@@ -57,7 +57,10 @@ export async function auditFirstMinutes({ origin, browser, root }) {
         await page.waitForFunction(()=>document.querySelector('[data-village-unavailable=true]')||[...document.querySelectorAll('[data-village-prototype] [role=status]')].some(n=>n.textContent.startsWith('Village 3D prêt')),{timeout:60000});
         phase='first-actions geometry';
         const geometry=await page.$$eval(quick+' button',nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();const a=node.closest('[data-sylvain-guide]').getBoundingClientRect();return {name:node.textContent.trim(),w:r.width,h:r.height,full:r.left>=0&&r.right<=innerWidth+1&&r.top>=Math.max(0,a.top)-1&&r.bottom<=Math.min(a.bottom,innerHeight)+1,hit:node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};}));
-        assert.equal(geometry.length,5);
+        assert.equal(geometry.length,3);
+        assert.equal(geometry[0].name,"Préparer mon bac");
+        assert.equal(geometry[1].name,"Plus tard");
+        assert.equal(await page.$(quick+' [data-first-minute=arena], '+quick+' [data-first-minute=cards]'),null);
         assert(geometry.every(x=>x.w>=44&&x.h>=44&&x.hit&&x.full),JSON.stringify(geometry));
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
         assert.equal(await guideState(),null);
@@ -66,9 +69,27 @@ export async function auditFirstMinutes({ origin, browser, root }) {
         assert.deepEqual(before.farm.ownedBuddies,[]);
         assert.equal(before.pack.points,0);
         assert.deepEqual(before.calls.filter(c=>c.method!=='GET'),[]);
+        if(width===320) {
+          phase='incomplete history, direct retry';
+          await page.goto(origin+'/arene/placard?view=hub&history-test=error',{waitUntil:'domcontentloaded'});
+          const retry=guide+' [data-sylvain-control=start]';
+          await wait(retry);
+          assert.equal(await page.$(quick),null);
+          assert.match(await page.$eval(retry,n=>n.textContent),/Vérifier ma progression/);
+          await take('historique');
+          await page.evaluate(()=>{window.loicFixture.historyRepaired=true;});
+          await tap(retry);
+          await wait(quick);
+          assert.equal(await page.$('[data-sylvain-library]'),null);
+          assert.equal(await guideState(),null);
+          assert.deepEqual((await fixture()).calls.filter(c=>c.method!=='GET'),[]);
+          report.historyRetry={direct:true,writeFree:true};
+        }
         if(width===390) {
           phase='pack welcome';
-          await tap(quick+' [data-first-minute=cards]', false);
+          // The previous direct invitation link remains valid. In a regular game
+          // this choice is reached while looking for a variety at sowing time.
+          await page.goto(origin+'/arene/placard?view=shop&section=buddies&guide=first-packs',{waitUntil:'domcontentloaded'});
           await wait('[data-buddie-pack-shop]');
           assert.equal(new URL(page.url()).searchParams.get('section'),'buddies');
           assert.equal(new URL(page.url()).searchParams.get('guide'),'first-packs');
@@ -99,7 +120,9 @@ export async function auditFirstMinutes({ origin, browser, root }) {
           await wait(quick);
           assert.equal(new URL(page.url()).searchParams.get('guide'),null);
           phase='Arena real training';
-          await tap(quick+' [data-first-minute=arena]',false);
+          await tap(quick+' [data-sylvain-control=book]',false);
+          await tap('[data-loic-point-path=arena]');
+          await tap('[data-loic-path-detail=arena] button');
           await wait('[data-loic-v9-launch]');
           assert.equal(new URL(page.url()).searchParams.get('guide'),'loic-dice');
           assert.equal(await page.evaluate(k=>localStorage.getItem(k),proofKey),null);
@@ -147,6 +170,7 @@ export async function auditFirstMinutes({ origin, browser, root }) {
           await page.evaluate(()=>localStorage.setItem('kanab-quest.language.v1','en'));
           await page.reload({waitUntil:'domcontentloaded'});await wait(quick);
           await page.waitForFunction(()=>document.querySelector('[data-kq-first-minutes] h2')?.textContent==='Your first steps');
+          assert.equal(await page.$eval(quick+' [data-first-minute=farm]',n=>n.textContent.trim()),'Prepare my bed');
           await take('anglais');
           await page.evaluate(()=>localStorage.setItem('kanab-quest.language.v1','fr'));
           await page.reload({waitUntil:'domcontentloaded'});await wait(quick);

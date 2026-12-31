@@ -853,8 +853,11 @@ try {
       await page.keyboard.press('ArrowRight'); assert.equal(await current(), 'team');
       await page.keyboard.press('End'); assert.equal(await current(), 'payroll');
       await page.keyboard.press('ArrowRight'); assert.equal(await current(), 'overview');
-      await keyActivate('[data-staff-carousel-next]'); assert.equal(await current(), 'team');
-      await keyActivate('[data-staff-carousel-prev]'); assert.equal(await current(), 'overview');
+      assert.equal(await page.$('[data-staff-carousel-next], [data-staff-carousel-prev]'), null);
+      assert(await page.$$eval('[data-staff-tab]', tabs => tabs.every(tab => {
+        const r = tab.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.height >= 44 && tab.scrollWidth <= tab.clientWidth + 1;
+      })), 'Every destination is readable without a horizontal gesture');
       await swipe('[data-staff-panel=overview]', -100); assert.equal(await current(), 'team');
       await swipe('[data-staff-panel=team]', 0, 180); assert.equal(await current(), 'team', 'Vertical gestures keep the current sheet');
       await swipe('[data-staff-work-plan]', -100); assert.equal(await current(), 'team', 'Work plan gestures do not turn the page');
@@ -887,7 +890,7 @@ try {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       assert(await page.$eval('[data-staff-carousel-controls]', node => { const r = node.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }), 'Navigation remains available at the end of a long sheet');
       // Click the pinned control at its actual on-screen position.
-      await page.click('[data-staff-carousel-next]'); assert.equal(await current(), 'payroll');
+      await page.click('[data-staff-tab=payroll]'); assert.equal(await current(), 'payroll');
       assert(await page.$eval('[data-staff-panel=payroll]', node => node.getBoundingClientRect().top > 0), 'A new short page opens at its start');
       assert.equal((await calls()).length, 0, 'Navigation and drafts never mutate the server');
       await go('production');
@@ -907,7 +910,7 @@ try {
       assert.equal(await page.$eval('[data-staff-planning-employee]', node => node.value), 'work-plan-mael');
       await page.$eval('[data-staff-carousel]', node => node.scrollIntoView({ block: 'start' })); await shot(`staff-carousel-planning-${width}`);
       await go('team'); await page.$eval('[data-staff-carousel]', node => node.scrollIntoView({ block: 'start' })); await shot(`staff-carousel-day-${width}`);
-      results.push({ width, passed: 'Six paper panels, one visible, keyboard/wrapping/arrows/swipe, no gesture conflict, sticky navigation, drafts per employee and mode, confirmation lock/focus, production and employee shortcuts, no server mutation or overflow' });
+      results.push({ width, passed: 'Six paper panels, one visible, direct access/keyboard/wrapping/swipe, no gesture conflict, sticky navigation, drafts per employee and mode, confirmation lock/focus, production and employee shortcuts, no server mutation or overflow' });
     }
     await page.goto(origin + '?no-production', { waitUntil: 'networkidle0' }); await page.waitForSelector('[data-guide-staff-ready=true]');
     assert.equal(await page.$('[data-staff-tab=production]'), null);
@@ -974,6 +977,7 @@ try {
       assert.equal(Date.parse(shift.completesAt)-Date.parse(shift.startedAt),20*60000,'Two reserved game hours last twenty real minutes');
       assert.equal((await raw()).state.production.stats.workedHours,1,'One-hour culture gesture completes; waiting creates no fictitious work');
       await button('Organiser la semaine',panel); await page.waitForSelector(planner);
+      await disclosure(planner+' [data-weekly-preset-options]', true);
       await keyActivate(planner+' [data-weekly-production-preset]');
       assert.equal(await page.$eval(planner+' [data-weekly-production-step]',node=>node.value),'auto');
       await keyActivate(planner+' [data-weekly-activate]');
@@ -1418,7 +1422,10 @@ try {
       await open(width, 'empty'); const empty = await verify(), emptyBefore = await raw();
       assert.equal(empty.snapshot.state.employees.length, 0); assert.equal(empty.snapshot.monthlyEmployerCostCents, 0);
       await fullShot(`dashboard-empty-${width}`);
-      await keyActivate('[data-staff-next-action] button'); await page.waitForSelector('[data-staff-panel="candidates"]', { visible: true });
+      await keyActivate('[data-staff-next-action] button');
+      await page.waitForSelector(empty.playerRemaining ? '[data-staff-panel="team"]' : '[data-staff-panel="candidates"]', {visible:true});
+      await keyActivate('[data-staff-tab="candidates"]');
+      await page.waitForSelector('[data-staff-panel="candidates"]', {visible:true});
       assert.equal((await calls()).length, 0); assert.deepEqual(await raw(), emptyBefore);
       results.push({ width, scope: 'dashboard no employees', checks: ['confirmed empty team distinguished from unavailable data', 'zero actual monthly and payroll amounts', 'personal work retained', 'recruitment next action is read only', 'no horizontal overflow'], mutations: 0 });
     }

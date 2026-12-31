@@ -25,7 +25,10 @@ const send=(res,status,x)=>res.writeHead(status,{'content-type':'application/jso
 const server=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://127.0.0.1'),player=players.get(req.headers['x-fixture-arena']);
-  if(u.pathname==='/api/arena/placard/bottes-v10')return send(res,player?200:401,{album:[3,18],foil:[],available:2});
+  if(u.pathname==='/api/arena/placard/bottes-v10'){
+   assert.equal(req.method,'GET');
+   return send(res,player?200:401,{album:[3,18],foil:[],available:2});
+  }
   if(u.pathname==='/api/arena/placard/competition-v8'){
    if(!player)return send(res,401,{error:'Connecte-toi.'});
    let cmd={action:u.searchParams.get('action')||'board',...(u.searchParams.get('day')?{day:u.searchParams.get('day')}:{})};
@@ -91,7 +94,23 @@ try{
  const r=await boot('reprise','resume');await r.p.locator('.table.play7').waitFor();assert.equal(await r.p.evaluate(()=>g.at),3);await r.p.reload();await r.p.locator('.table.play7').waitFor();assert.equal(await r.p.evaluate(()=>g.at),3);await close(r);
  const alone=await boot('duels','alone');await text(alone,'En attente du premier adversaire');await close(alone);
  await finish('done',live);
- const done=await boot('duels','done');await text(done,'Rang provisoire');await close(done);
+ for(const [w,h] of [[320,640],[390,844],[844,390],[1440,900]]){
+  const done=await boot('duels','done',w,h);await text(done,'Rang provisoire');
+  const back=done.p.getByRole('button',{name:'Retour au Quartier',exact:true});
+  assert.equal(await done.p.locator('.v16leagueHead button').count(),1);
+  assert.equal(await done.p.locator('.v16moreActions '+sel('exit9')).count(),1);
+  assert.equal(await done.p.locator('[data-act^="watch-"]').count(),1);
+  // The initial board refresh can replace the header while assets load.
+  await done.p.waitForFunction(selector=>{
+   const b=document.querySelector(selector);if(!b)return false;
+   const r=b.getBoundingClientRect();
+   return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+  },sel('quarter91'));
+  if(w<1000)await back.tap();else await back.press('Enter');
+  await done.p.waitForURL('**/arene/placard?view=hub');await close(done);
+ }
+ const pending=await boot('duels','resume');await pending.p.locator('.v16leagueHead '+sel('exit9')).waitFor();
+ assert.equal(await pending.p.locator(sel('quarter91')).count(),0);await close(pending);
  for(const [route,t] of [['entrainement','Préparer l’entraînement'],['duel-local','Préparer le joueur 1']]){
   const mode=await boot(route,'new');await mode.p.locator('.prep9').waitFor();await text(mode,t);
   if(route==='entrainement'){
@@ -149,6 +168,41 @@ try{
  assert.deepEqual(rejected,[{owner:'rival',expected:'101',header:'102',action:'start'},{owner:'resume2',expected:'106',header:'103',action:'step'}]);
  const challenge=await boot('defi','new');await challenge.p.locator('#solo120 iframe').waitFor({state:'visible'});await challenge.p.frameLocator('#solo120 iframe').locator('.dailyMaterials130').waitFor({state:'visible'});
  await challenge.p.locator('#solo120 button').click();await challenge.p.waitForURL('**/arene/placard?view=competition');await close(challenge);
- const cards=await boot('cartes','me');await text(cards,'Mes cartes');assert.equal(await cards.p.locator('.rack .tile').count(),6);await text(cards,'Mes packs');await text(cards,'Mon album');await cards.p.locator(sel('exit9')).click();await cards.p.waitForURL('**/arene/placard?view=competition');await close(cards);
+ for(const [tag,w,h] of [['me',320,640],['resume',390,844],['done',390,844]]){
+  const before=await db.get(tag,live),fixed=tag!=='me';
+  const cards=await boot('cartes',tag,w,h),p=cards.p;
+  await text(cards,'Mon jeu de duel');await text(cards,'Mes packs');await text(cards,'Mon album');
+  await p.locator('[data-legend10]').waitFor({state:'visible'});
+  assert.equal(await p.locator('.rack .tile').count(),6);
+  assert.equal(await p.locator('.rack [data-act^="zoom-"]').count(),fixed?6:0);
+  assert.equal(await p.locator('.rack [data-act^="pick-"]').count(),fixed?0:6);
+  if(fixed){
+   await p.locator('.rack .tile').first().tap();
+   await p.getByRole('button',{name:'Retour à mon jeu'}).tap();
+  }
+  await p.locator('.v16-setup-tools summary').press('Enter');await p.locator(sel('book')).tap();
+  assert.equal(await p.locator('.artCard').count(),24);
+  for(const n of [16,32]){
+   await p.locator(sel('art-'+n)).tap();
+   const sheet=p.locator('dialog[open]');
+   await sheet.waitFor();const copy=await sheet.innerText();
+   assert.match(copy,/Hors album/);assert.match(copy,/stock du Quartier est séparé/);
+   assert.doesNotMatch(copy,/cadran|Illustration conservée|Ancien effet|Prêtée/);
+   assert.match(copy,n===32?/\+0,6 pt de cannabinoïdes/:/\+0,3 pt de terpènes/);
+   assert.equal(await sheet.locator('[data-act^="equip-"]').count(),fixed?0:1);
+   if(!fixed&&n===32)assert.match(copy,/Remplacer Gros molosse/);
+   await sheet.locator(sel('close')).first().press('Enter');
+  }
+  await p.locator(sel('toDeck')).click();
+  await p.locator(sel('exit9')).tap();await p.waitForURL('**/arene/placard?view=competition');
+  assert.deepEqual(await db.get(tag,live),before);await close(cards);
+ }
+ const unknown=await boot('cartes','me');
+ await unknown.ctx.route('**/api/arena/placard/bottes-v10',r=>r.fulfill({status:503,body:'{}'}));
+ await Promise.all([unknown.p.waitForResponse(r=>r.status()===503),unknown.p.reload()]);
+ await unknown.p.locator('.rack').waitFor();
+ assert.ok(await unknown.p.locator('[data-legend10]').isHidden());
+ assert.doesNotMatch(await unknown.p.locator('.rack').innerText(),/Hors album|En album|Dorée/);
+ await close(unknown);
  assert.deepEqual(posts,[]);console.log('PASS: suspense explicite, deux jours protégés, révélation ciblée, rechargement, routes directes, reprise et attente. Aucune écriture de consultation; deux écritures intercomptes refusées; retour archive/préparation même compte et changement de compte contrôlés.');
 } finally {await browser.close();server.close()}

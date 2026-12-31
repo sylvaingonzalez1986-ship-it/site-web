@@ -1,5 +1,13 @@
 import { KQ_WOOD_BED_CODE } from "./kq-wood-bed";
 
+/** Only a confirmed, unique free bed can be opened on behalf of the player. */
+export function getSingleFreeBed<T extends { id: string; optionCodes?: readonly string[] }>(
+  zones: readonly T[], occupied: readonly string[], operational: (zone: T) => boolean,
+) {
+  const free = zones.filter(zone => !occupied.includes(zone.id) && operational(zone));
+  return free.length === 1 && free[0].optionCodes?.includes(KQ_WOOD_BED_CODE) ? free[0] : undefined;
+}
+
 type BedRun = { stageIndex: number; bedReleasedForDrying?: boolean };
 type BedDestination = "care" | "soil" | "zone";
 

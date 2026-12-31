@@ -155,9 +155,10 @@ function ChartOfAccounts({ data }: { data: KqTreasurySnapshot }) {
   </section>;
 }
 
-export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: {
+export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, onOpenTeam, embedded = false }: {
   onOpenShop: (equipmentCode?: string) => void;
   onOpenPayroll?: () => void;
+  onOpenTeam?: () => void;
   embedded?: boolean;
 }) {
   const api = useKqTutorialApi();
@@ -221,10 +222,11 @@ export function KqTreasuryDesk({ onOpenShop, onOpenPayroll, embedded = false }: 
   }, [tab]);
   function selectTab(next: Tab, focus = false) { focusPanel.current = focus; setTab(next); }
   return <section className={embedded ? `${styles.page} ${styles.embedded}` : styles.page} aria-label="Comptabilité du personnel" data-staff-accounting>
-    <KqChapterHeading title="Comptabilité" />
-    <nav className={styles.financeNav} data-kq-palette="choices" aria-label="Dossiers comptables">
-      <button type="button" data-guide-invoices-tab aria-pressed={tab === "invoices"} onClick={() => selectTab("invoices")}><KqDeskStamp kind="payroll" />Factures & disponible</button>
-      <button type="button" data-sylvain-target={tab === "invoices" ? "accounts-open" : undefined} aria-pressed={tab !== "invoices"} onClick={() => selectTab("overview")}><KqDeskStamp kind="overview" />Comptabilité détaillée</button>
+    {!onOpenTeam && <KqChapterHeading title="Comptabilité" />}
+    <nav className={styles.financeNav} data-kq-palette="choices" aria-label={onOpenTeam ? "Rubriques du personnel" : "Dossiers comptables"} data-team-accounts={!!onOpenTeam || undefined}>
+      {onOpenTeam && <button type="button" data-staff-department="team" aria-pressed="false" onClick={onOpenTeam}>Équipe</button>}
+      <button type="button" data-guide-invoices-tab data-staff-department={onOpenTeam ? "accounting" : undefined} aria-pressed={tab === "invoices"} onClick={() => selectTab("invoices")}>{onOpenTeam ? "Mes factures" : <><KqDeskStamp kind="payroll" />Factures & disponible</>}</button>
+      <button type="button" data-sylvain-target={tab === "invoices" ? "accounts-open" : undefined} aria-pressed={tab !== "invoices"} onClick={() => selectTab("overview")}>{onOpenTeam ? "Comptes" : <><KqDeskStamp kind="overview" />Comptabilité détaillée</>}</button>
     </nav>
     {tab !== "invoices" ? <label className={styles.dossierPicker} htmlFor="treasury-dossier"><span>Dossier comptable</span><select id="treasury-dossier" data-sylvain-target="accounts-read" value={tab} onChange={event => selectTab(event.target.value as Tab)} aria-controls={`treasury-panel-${tab}`}>{TABS.filter(item => item.id !== "invoices").map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : null}
     <section ref={panelRef} tabIndex={-1} id={`treasury-panel-${tab}`} data-loic-accounting-read={data && report && !stale && tab === "journal" ? "journal" : undefined} aria-label={TABS.find(item => item.id === tab)?.label} className={styles.tabPanel}>

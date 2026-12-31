@@ -13,9 +13,9 @@ import { getLoicHistoricalAchievements, readSylvainObservations } from "@/lib/ka
 import { getKqLoicCycleHref, sameKqLoicObject, type KqLoicCycle } from "@/lib/kq-loic-cycle";
 import { warehouseFirstStep } from "@/lib/kq-warehouse-first-step";
 import { coachAction } from "@/lib/kq-tutorial-coaching";
+import { KqGestureArt } from "./KqGestureArt";
 import { KqTutorialLibrary } from "./KqTutorialLibrary";
 import { KqTutorialHand } from "./KqTutorialHand";
-import { KqPrintedArt } from "./KqPrintedArt";
 import { useKqLanguage } from "./KqLanguage";
 import { FIRST_MINUTE_DESTINATIONS, showFirstMinutes, showPracticeWhileWaiting } from "@/lib/kq-first-minutes";
 import styles from "./KqFarmGuide.module.css";
@@ -109,7 +109,7 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
   const [planTip, setPlanTip] = useState<string>();
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [targetNode, setTargetNode] = useState<HTMLElement | null>(null);
-  const [history, setHistory] = useState<"checking" | "ready" | "partial" | "error">(ownerId && !practiceOnly ? "checking" : "ready");
+  const [historyState, setHistory] = useState<"checking" | "retrying" | "ready" | "partial" | "error">(ownerId && !practiceOnly ? "checking" : "ready");
   const [dialogHost, setDialogHost] = useState<HTMLElement | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLElement | null>(null);
@@ -121,9 +121,11 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
   const guide = getSylvainGuide(state, observations);
   const { current, replay, hint } = guide;
   const active = state.mode === "active";
-  const invite = state.mode === "invited" && history !== "checking";
+  const retrying = historyState === "retrying";
+  const history = retrying ? "checking" : historyState;
+  const invite = state.mode === "invited" && historyState !== "checking";
   const hub = destination.view === "hub";
-  const historyIssue = history === "error" || history === "partial";
+  const historyIssue = retrying || history === "error" || history === "partial";
   const quickStart = showFirstMinutes({state,history,hub,authenticated:!!ownerId,practiceOnly});
   const practiceWhileWaiting = !practiceOnly && !!ownerId && showPracticeWhileWaiting(state,current?.id,replay);
   const shown = (active || invite || state.mode === "paused") && destination.section !== "loic-dice" && !(invite && !historyIssue && destination.section === "first-packs");
@@ -255,6 +257,21 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     onActiveChange(active, started, guide.initialComplete, shown);
   }, [active, started, guide.initialComplete, shown, onActiveChange]);
 
+  const moveFocusToGuide = useCallback(() => {
+    cancelAnimationFrame(focusFrame.current);
+    focusFrame.current = requestAnimationFrame(() => {
+      const dialog = activeDialog();
+      const dialogControl = dialog && Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .find(node => visible(node) && !node.matches(':disabled, [aria-disabled="true"]'));
+      const control = anchor.current?.querySelector<HTMLElement>(`[data-first-minute="farm"], .${styles.actions} button`);
+      const menu = Array.from(document.querySelectorAll<HTMLElement>(
+        'button[data-placard-menu-trigger], [data-arena-learning-trigger]',
+      )).find(visible);
+      const destination = dialogControl ?? (control && visible(control) ? control : menu);
+      destination?.focus({ preventScroll: true });
+    });
+  }, []);
+
   const shouldReadHistory = history === "checking" && (state.mode === "invited" || active || bookOpen);
   useEffect(() => {
     if (!shouldReadHistory || !ownerId || practiceOnly) return;
@@ -277,9 +294,12 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
       if (controller.signal.aborted) return;
       apply({ type: "restore", achieved: [...(runs ?? []), ...(flowers ?? [])] });
       setHistory(runs && flowers ? "ready" : runs || flowers ? "partial" : "error");
+      // A successful retry replaces its button. Keep keyboard focus on the
+      // next action unless the player has already moved elsewhere.
+      if (anchor.current?.querySelector('[data-sylvain-control="start"]:focus')) moveFocusToGuide();
     });
     return () => controller.abort();
-  }, [shouldReadHistory, ownerId, practiceOnly, apply]);
+  }, [shouldReadHistory, ownerId, practiceOnly, apply, moveFocusToGuide]);
 
   useEffect(() => {
     const open = () => setBookOpen(true);
@@ -338,21 +358,6 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     };
   }, [active, state.mode, bookOpen, current?.id, destination.view, destination.section, mark, replay]);
 
-  const moveFocusToGuide = () => {
-    cancelAnimationFrame(focusFrame.current);
-    focusFrame.current = requestAnimationFrame(() => {
-      const dialog = activeDialog();
-      const dialogControl = dialog && Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
-        .find(node => visible(node) && !node.matches(':disabled, [aria-disabled="true"]'));
-      const control = anchor.current?.querySelector<HTMLElement>(`.${styles.actions} button`);
-      const menu = Array.from(document.querySelectorAll<HTMLElement>(
-        'button[data-placard-menu-trigger], [data-arena-learning-trigger]',
-      )).find(visible);
-      const destination = dialogControl ?? (control && visible(control) ? control : menu);
-      destination?.focus({ preventScroll: true });
-    });
-  };
-
   const toggleMode = (action: GuideAction) => {
     apply(action);
     moveFocusToGuide();
@@ -380,9 +385,9 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
   };
 
   const step = !replay && !dialogHost ? firstWarehouseStep(current, observations.firstStep) : null;
-  const inviteTitle = historyIssue ? "Retrouver tes gestes" : hub ? SYLVAIN_INVITATION.title
+  const inviteTitle = historyIssue ? "Progression à vérifier" : hub ? SYLVAIN_INVITATION.title
     : destination.view === "workshop" ? "Besoin d’aide dans l’Entrepôt ?" : "Besoin d’un guide ?";
-  const inviteBody = historyIssue ? "Historique incomplet. Vérifie tes acquis dans le guide de Loïc."
+  const inviteBody = historyIssue ? retrying ? "Vérification en cours…" : "Historique incomplet. Tes étapes enregistrées sont conservées."
     : hub ? SYLVAIN_INVITATION.body : "Choisis le parcours qui t’intéresse.";
   const reviewingPlan = active && !replay && current?.id === "install" && !!planTip;
   const title = invite ? inviteTitle : state.mode === "paused" ? "Guide en pause"
@@ -416,22 +421,14 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
     <div ref={anchor} className={styles.anchor} data-farm-guide-anchor data-sylvain-guide
       data-guide-revision="parcours-5" data-mode={state.mode} data-lesson={current?.id} hidden={!shown}>
       {shown && quickStart ? <section className={`${styles.guide} ${styles.firstMinutes}`} data-kq-first-minutes data-invitation aria-labelledby={titleId}>
-        <header className={styles.firstMinuteHeader}>
-          <h2 id={titleId}>{en ? "Your first steps" : "Tes premiers gestes"}</h2>
-          <button type="button" data-sylvain-control="book" aria-label={en ? "Loïc’s guide" : "Guide de Loïc"} onClick={() => setBookOpen(true)}><BookOpen size={18} aria-hidden="true" />Guide</button>
-          <button type="button" data-sylvain-control="close" aria-label={en ? "Close guide" : "Fermer le guide"} onClick={() => toggleMode({type:"off"})}>{en ? "Later" : "Plus tard"}</button>
-        </header>
-        <div className={styles.firstMinutePaths} data-kq-palette="choices" role="group" aria-label={en ? "Choose how to start" : "Choisis ton premier geste"}>
-          <button type="button" className={styles.primary} data-sylvain-control="start" data-first-minute="farm" onClick={beginFarm}>
-            <KqPrintedArt kind="warehouse" variant="destination" className={styles.firstMinuteArt} /><span>{en ? "My farm" : "Mon bac"}</span>
-          </button>
-          <button type="button" data-first-minute="arena" onClick={() => onNavigate(FIRST_MINUTE_DESTINATIONS.arena)}>
-            <KqPrintedArt kind="arena" variant="destination" className={styles.firstMinuteArt} /><span>{en ? "Arena trial" : "Essai Arène"}</span>
-          </button>
-          <button type="button" data-first-minute="cards" onClick={() => onNavigate(FIRST_MINUTE_DESTINATIONS.cards)}>
-            <KqPrintedArt kind="buddies-pack" className={styles.firstMinuteArt} sizes="30px" /><span>{en ? "My packs" : "Mes packs"}</span>
-          </button>
-        </div>
+        <h2 className={styles.srOnly} id={titleId}>{en ? "Your first steps" : "Tes premiers gestes"}</h2>
+        <button type="button" className={styles.primary} data-sylvain-control="start" data-first-minute="farm" onClick={beginFarm}>
+          <KqGestureArt kind="culture" size={32} />{en ? "Prepare my bed" : "Préparer mon bac"}
+        </button>
+        <button type="button" data-sylvain-control="close" onClick={() => toggleMode({type:"off"})}>{en ? "Later" : "Plus tard"}</button>
+        <button type="button" data-sylvain-control="book" aria-label={en ? "Loïc’s guide" : "Guide de Loïc"} aria-haspopup="dialog" onClick={() => setBookOpen(true)}>
+          <BookOpen size={19} aria-hidden="true" />
+        </button>
       </section> : shown && <section className={styles.guide} aria-labelledby={titleId} data-invitation={invite || undefined} data-first-action={reviewingPlan ? "quote" : firstAction ? "bed" : undefined}>
         <div ref={dialogue} className={styles.dialogue}>
           {invite && <Image src={`/placard/tutorial/sylvain-${portrait(current)}-v1.webp`} alt="" width={76} height={76} unoptimized className={styles.portrait} />}
@@ -442,18 +439,19 @@ export function KqFarmGuide({ ownerId, practiceOnly = false, initialOpen = false
             </p>
             {!invite && <span className={styles.speaker}>Loïc{replay ? " · Relecture" : stage ? ` · Étape ${stage} sur ${initialLessons.length}` : ""}</span>}
             <h2 id={titleId}>{title}</h2>
-            {invite ? <p>{inviteBody}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined} data-loic-instruction>{instruction}</p> : null}
+            {invite ? <p role={historyIssue ? "status" : undefined}>{inviteBody}</p> : active && instruction && !dialogHost ? <p className={hint ? styles.hint : undefined} data-loic-instruction>{instruction}</p> : null}
             {active && !current ? <p>{emptyRoom || (guide.initialComplete || guide.pastFirstCulture ? "Reprends une culture ou choisis un autre parcours avec Loïc." : "Retrouve les gestes de ta ferme dans le guide de Loïc.")}</p> : null}
             {active && otherLot && <p>Un autre lot est ouvert. Le lot suivi ne change pas sans ton choix.</p>}
           </div>
         </div>
         <div className={`${styles.actions} ${layout.actionRow}`} data-first-minute-next={practiceWhileWaiting || undefined}>
-          {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" onClick={() => {
-            if (historyIssue) return setBookOpen(true);
+          {invite ? <button type="button" className={styles.primary} data-sylvain-control="start" aria-disabled={retrying || undefined} onClick={() => {
+            if (retrying) return;
+            if (historyIssue) return setHistory("retrying");
             if (!hub) return toggleMode({ type: "start" });
             apply({ type: "start" });
             onNavigate({ view: "workshop", section: "equipment" });
-          }}><ArrowRight size={16} aria-hidden="true" />{historyIssue ? "Voir le guide" : hub ? SYLVAIN_INVITATION.destinationLabel : "Activer Loïc"}</button> : null}
+          }}><ArrowRight size={16} aria-hidden="true" />{historyIssue ? "Vérifier ma progression" : hub ? SYLVAIN_INVITATION.destinationLabel : "Activer Loïc"}</button> : null}
 
           {state.mode === "paused" ? <button type="button" className={styles.primary} data-sylvain-control="resume" onClick={() => toggleMode({ type: "resume" })}>Reprendre</button> : null}
           {canLocate ? <button type="button" className={styles.primary} data-sylvain-control="locate" onClick={locate}><MapPin size={16} aria-hidden="true" />{hasTarget ? "Me montrer" : "Y aller"}</button> : null}

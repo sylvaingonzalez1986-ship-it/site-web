@@ -45,7 +45,12 @@
   .sheet .panel {border-image:none;border-color:CanvasText}
 }
 .sheet.sheet :is(button,select,input,summary):focus-visible{outline:2px solid #fff4bf;outline-offset:1px;box-shadow:0 0 0 5px #0f4238}
-.sheet.sheet select{appearance:none;max-width:100%;text-overflow:ellipsis;text-align:center;text-align-last:center}
+.sheet.sheet select{appearance:none;width:100%;max-width:100%;text-overflow:ellipsis;text-align:center;text-align-last:center;text-transform:none}
+.picker{position:relative}
+.sheet.sheet .picker select{padding-inline:1.75rem}
+.picker svg{pointer-events:none;position:absolute;inset-inline-end:.55rem;top:50%;transform:translateY(-50%);color:var(--kq-paper,#fff1cf)}
+@media (hover:hover){.sheet.sheet .picker select:hover:enabled + svg{color:var(--kq-ink,#162f27)}}
+.sheet .target{font-weight:700;color:#16543d;text-align:center}
 .sheet option{background:#16322b;color:#fff4d7}
 .body{display:grid;grid-template-columns:1.16fr 1fr;gap:.5rem;margin:.45rem 0}
 .body canvas{width:100%;height:clamp(240px,57dvh,520px);display:block;background:radial-gradient(ellipse at 42% 0,#647f58,#183934 75%);touch-action:pan-y pinch-zoom}
@@ -102,6 +107,26 @@
 .sheet.sheet select{font-size:max(16px,1rem)}
 .modes{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem;align-items:stretch}
 .modes .tools{grid-template-columns:repeat(4,minmax(0,1fr))}
+.sheet.sheet .modes button{
+ display:flex;align-items:center;justify-content:center;gap:.32rem;
+ padding:.35rem .65rem;text-transform:none;font-family:inherit;
+ font-size:clamp(.84rem,3.8vw,1rem)
+}
+.toolArt{
+ display:block;object-fit:cover;object-position:50% 30%;
+ border-radius:50%;pointer-events:none;flex:none;
+ width:clamp(34px,11vw,44px);aspect-ratio:1;height:auto
+}
+[data-plant-tool=thin] .toolArt{object-position:50% 76%}
+@media(min-width:821px) and (max-width:900px){
+ .sheet.sheet .modes button{font-size:.875rem;gap:.22rem}
+ .toolArt{width:34px}
+}
+.lamp{width:30px;height:30px;object-fit:contain;pointer-events:none}
+.sheet.sheet .modes button:focus-visible{outline:2px solid #fff4bf;outline-offset:0}
+.sheet.sheet .headRow h3{font-size:clamp(1.1rem,5.1vw,1.4rem);text-transform:none}
+.sheet.sheet .headRow button{text-transform:none}
+.sheet.sheet .panel fieldset p:empty{margin:0}
 .sheet.sheet .modes button{min-width:0}
 .inspector{display:grid;gap:.35rem;padding:.45rem 0}
 .inspector label{display:grid;gap:.2rem;font-weight:700}
@@ -113,7 +138,7 @@
 .activeTool{font-weight:750}
 .impact{padding:.45rem 0;border-top:1px solid #88794d}
 .zoom{max-width:50%}
-@media(max-width:670px){
+@media(max-width:820px){
  .modes{grid-template-columns:minmax(0,1fr)}
  .modes .tools{grid-template-columns:repeat(2,minmax(0,1fr))}
  .sheet.sheet .modes button{padding-inline:.38rem}
@@ -121,9 +146,9 @@
 
 .confirmActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;margin-top:.25rem}
 .confirmActions.leafActions{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
-@media(max-width:670px) and (min-height:500px){
- .confirmActions{position:sticky;bottom:0;z-index:2;background:#fcf1d3;padding-block:.3rem}
-}
+/* Let the confirmation follow the consequences and cost, so it cannot
+   hide a focused angle slider or an irreversible loss warning. */
+.confirmActions{padding-block:.3rem}
 
 
 .impact dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);margin:.35rem 0 0;gap:.45rem .6rem}
@@ -151,5 +176,10 @@
 .sheet :is(.headRow,.foot){flex-wrap:wrap}
 .sheet :is(.headRow,.foot)>*{max-width:100%;overflow-wrap:anywhere;white-space:normal}
 .sheet.sheet :is(button,select){min-height:var(--kq-touch-min,44px);white-space:normal}
-.sheet .tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+.panel .tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))}
+@media(max-width:360px){
+ .sheet.sheet .modes button{gap:.22rem}
+ .sheet.sheet .headRow button{padding-inline:.6rem}
+}
+.sheet[data-plant-visual-viewport] .modes .tools{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
 @media (max-width: 760px){.sheet.sheet .head h3{font-size:1.3rem}}

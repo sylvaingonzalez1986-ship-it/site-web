@@ -495,3 +495,66 @@
   .navDrawer .directoryBody:has(.dailyDestination) .villageDirectory { grid-row: 5; }
   .navDrawer .villageVisitGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* The six direct actions keep their order and position when the player opens more. */
+.navDrawer .directoryBody[data-shortcuts] {
+  display: block;
+  scroll-padding-block: .5rem;
+}
+.navDrawer .directoryBody[data-shortcuts] .directGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: .45rem;
+}
+.navDrawer .directoryBody[data-shortcuts] .directGrid[hidden] { display: none; }
+.navDrawer .directoryBody[data-shortcuts] .directGrid .navDestination {
+  min-height: 3.625rem;
+  height: 100%;
+  grid-column: auto;
+  padding-inline: .5rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.navDrawer .directoryBody[data-shortcuts] .navArt { --kq-menu-art-size: 2rem; }
+.otherTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: .4rem;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: .5rem;
+  border: none;
+  background: transparent;
+  color: #123631;
+  cursor: pointer;
+  font: 800 1rem/1.2 var(--font-display), sans-serif;
+}
+.otherTrigger > span { font-size: 1.4rem; }
+.otherTrigger:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+@media (max-width: 420px) {
+  .navDrawer .directoryBody[data-shortcuts] .directGrid .navDestination {
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+    padding: .5rem .3rem;
+    gap: .15rem;
+    font-size: .94rem;
+  }
+  .navDrawer .directoryBody[data-shortcuts] .directGrid .navArt { --kq-menu-art-size: 1.625rem; }
+  .navDrawer .directoryBody[data-shortcuts] .navState { position: absolute; top: .4rem; right: .45rem; }
+}
+@media (min-width: 620px) and (max-height: 540px) {
+  .navDrawer .directoryBody[data-shortcuts] .directGrid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+.worldShell .worldPanel[data-lot-flow] { top: max(8px, env(safe-area-inset-top)); }
+.worldShell .worldPanel[data-lot-flow] .sectionHeader { flex-wrap: nowrap; gap: .375rem; }
+.worldShell .worldPanel[data-lot-flow] .sectionHeader h1 { min-width: 0; font-size: clamp(1.05rem,5vw,1.5rem); }
+.worldShell .worldPanel[data-lot-flow] .sectionHeader > :is(button,a) {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: .5rem;
+  max-width: 47%;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}

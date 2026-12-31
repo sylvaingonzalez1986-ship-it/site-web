@@ -63,6 +63,16 @@ const api=createKqTutorialApi(async(input,init={})=>{
  try{const result=applyKqOperationsRequest(state,{path:url.pathname+url.search,method,body});state=result.state;
   const payload=result.payload;
   if(method==='GET'&&url.pathname==='/api/arena/placard/commerce'){
+   if(scenario==='buyers'){
+    payload.rawLots=[];
+    payload.stocks=[{...payload.stocks[0],route:'raw',batchRoute:'raw',initialUnits:400,remainingUnits:400,equivalentUnits:400,originalUnits:400,juryScore:8.2,storage:undefined,processingReadyAt:null,processingWork:undefined}];
+    payload.prospectedShops=[
+     {id:'fougeres:1',name:'Le Chanvre des Douves',city:'Fougères',profile:'Commerce de quartier',capacityUnits:250,minimumQuality:6.5,served:true,remainingUnits:0},
+     {id:'vitre:1',name:'La Fleur des Tourelles',city:'Vitré',profile:'Commerce de quartier',capacityUnits:250,minimumQuality:6.5,served:false,remainingUnits:250}
+    ];
+    payload.campaign={...payload.campaign,shopUsed:0,event:'normal'};payload.demand=undefined;
+    payload.reputation=0;payload.shopPricingVersion=1;payload.customerDemand=undefined;
+   }
    if(scenario==='empty'){payload.rawLots=[];payload.stocks=[];payload.online.listings=[];payload.online.merch.inventory=[]}
    if(scenario==='unknown'){delete payload.online.merch.inventory;payload.online.listings=[];payload.rawLots=[];payload.stocks=[]}
    if(scenario.startsWith('processing')){
@@ -81,7 +91,7 @@ function App(){
  window.setListingEntry=id=>{setListing(id);setSection('dashboard')};
  window.processingState=name=>{scenario=name;api.notify('kq:storage-updated')};
  if(new URLSearchParams(location.search).has('legacy'))return <LegacyKqMarketDesk onOpenShop={()=>{}}/>;
- return <KqTutorialApiProvider api={workspaceMode?workspaceApi:api}><KqStaffRecoveryProvider ownerId={workspaceMode?'fictitious-workspace':undefined}><KqMarketHub key={epoch} section={section} managementView={workspaceMode?business:undefined} initialFlowerId={flower} initialListingId={listing} onSectionChange={(next,id,businessView)=>{window.navigation.push({section:next,listingId:id,businessView});setSection(next);setListing(id);if(businessView)setBusiness(businessView)}} onManagementViewChange={workspaceMode?setBusiness:undefined} onOpenShop={()=>window.navigation.push('equipment')} onOpenCulture={()=>window.navigation.push('culture')} /></KqStaffRecoveryProvider></KqTutorialApiProvider>;
+ return <KqTutorialApiProvider api={workspaceMode?workspaceApi:api}><KqStaffRecoveryProvider ownerId={workspaceMode?'fictitious-workspace':undefined}><KqMarketHub key={epoch} section={section} initialContactId={scenario==='buyers'?'fougeres:1':undefined} managementView={workspaceMode?business:undefined} initialFlowerId={flower} initialListingId={listing} onSectionChange={(next,id,businessView)=>{window.navigation.push({section:next,listingId:id,businessView});setSection(next);setListing(id);if(businessView)setBusiness(businessView)}} onManagementViewChange={workspaceMode?setBusiness:undefined} onOpenShop={()=>window.navigation.push('equipment')} onOpenCulture={()=>window.navigation.push('culture')} /></KqStaffRecoveryProvider></KqTutorialApiProvider>;
 }
 createRoot(document.getElementById('root')).render(<App/>);`,
   'next/image': `import React from 'react';export default function Image({src,fill,priority,preload,fetchPriority,unoptimized,loader,quality,placeholder,blurDataURL,...props}){return <img {...props} src={src} style={{...(fill?{position:'absolute',inset:0,width:'100%',height:'100%'}:{}),...props.style}}/>;}`,
@@ -161,19 +171,64 @@ try{
  if(workspaceOnly)for(const width of [320,390,1440]){
   await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.goto(origin+'?workspaces=1',{waitUntil:'networkidle0',timeout:60000});
   await page.waitForSelector('[data-shop-overview]').catch(async error=>{console.log(JSON.stringify({errors,body:await page.evaluate(()=>document.body.textContent.slice(0,6000)),url:page.url()}));throw error});await settled();await fit('Commerce overview');
-  assert.equal(await page.$$eval('[data-commerce-space]',nodes=>nodes.length),6);
+  assert.deepEqual(await page.$$eval('[data-workspaces] > button',nodes=>nodes.map(node=>node.textContent.trim())),['Mes lots','Clients','Gérer']);
   assert.equal(await page.$eval('[data-commerce-space][aria-current="page"]',node=>node.dataset.commerceSpace),'home');
+  await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:resolve(output,'commerce-'+width+'.png')});
+  await page.$eval('[aria-label="Outils de gestion"]',node=>node.scrollIntoView({block:"center",behavior:"instant"}));
+  await (await page.$('[aria-label="Outils de gestion"]')).screenshot({path:resolve(output,'outils-'+width+'.png')});
+  await page.click('[data-workspaces] [data-market-section="demands"]');
+  await page.waitForSelector('[data-commerce-space="prospecting"]');
   await page.click('[data-commerce-space="prospecting"]');await page.waitForSelector('[data-commerce-prospecting]');await page.waitForSelector('[aria-label="Organiser la prospection"]');await fit('Prospection');
-  await click('Contacts','[aria-label="Organiser la prospection"]');await page.waitForSelector('[aria-label="Contacts obtenus"]');assert.match(await page.$eval('[aria-label="Contacts obtenus"]',node=>node.textContent),/Proposer un lot/);
+  await click('Contacts','[aria-label="Organiser la prospection"]');
+  const contacts='[aria-label="Contacts obtenus"]';
+  await page.waitForSelector(contacts+' input[type="search"]');
+  assert.match(await page.$eval(contacts+' h3',node=>node.textContent),/Choisis une boutique/);
+  const items=await page.$$eval(contacts+' [data-prospecting-contact]',rows=>rows.map(row=>{
+    const action=row.querySelector('button, a[href]');
+    return [row.dataset.prospectingContact,action?.getAttribute('aria-label')];
+  }));
+  assert.deepEqual(items,[
+    ['rennes:1','Vérifier mes lots pour Le Comptoir du Trichome à Rennes'],
+    ['rennes:2','Vérifier mes lots pour La Halle des Fleurs à Rennes'],
+  ]);
+  await fit('Contacts');await shot('contacts-'+width);
   await click('Suivre','[aria-label="Organiser la prospection"]');assert.match(await page.$eval('[data-commerce-prospecting]',node=>node.textContent),/Aucune tournée/);
+  await page.click('[data-workspaces] [data-commerce-space="home"]');
+  await page.waitForSelector('[aria-label="Outils de gestion"]');
   await page.click('[data-commerce-space="boutique"]');await page.waitForSelector('[data-shop-workspace-tab="vitrine"][aria-selected="true"]');await fit('Vitrine');
+  await page.click('[data-workspaces] [data-commerce-space="home"]');
+  await page.waitForSelector('[aria-label="Outils de gestion"]');
   await page.click('[data-commerce-space="studio"]');await page.waitForSelector('[aria-label="Studio photo et identité"]:not([hidden])');await fit('Studio');
+  await page.click('[data-workspaces] [data-commerce-space="home"]');
+  await page.waitForSelector('[aria-label="Outils de gestion"]');
   await page.click('[data-commerce-space="collections"]');await page.waitForSelector('[aria-label="Nom et collections de produits dérivés"]:not([hidden])');await fit('Collections');
+  await page.click('[data-workspaces] [data-commerce-space="home"]');
+  await page.waitForSelector('[aria-label="Outils de gestion"]');
   await page.click('[data-commerce-space="communication"]');await page.waitForSelector('[data-social-networks]');await page.waitForSelector('[data-social-view="story"]');await fit('Réseaux');
   await page.click('[data-communication-section="partnerships"]');await page.waitForSelector('[data-social-networks]');await page.waitForSelector('[data-social-locked-offers]');assert.match(await page.$eval('[data-social-networks]',node=>node.textContent),/Partenariats/);assert.equal(await page.$eval('[data-communication-section="partnerships"]',node=>node.getAttribute('aria-current')),'page');await fit('Partenariats');
   await page.click('[data-communication-section="campaigns"]');await page.waitForSelector('[aria-label="Faire connaître ma boutique"]:not([hidden])');await fit('Campagnes');
   assert.deepEqual(await page.evaluate(()=>window.posts),[],'Workspace navigation is read-only');
-  results.push({width,sixSpaces:true,realSections:true,communication:true,readOnly:true});
+  await mount('buyers','sales');
+  await page.waitForSelector('[aria-label="Tes lots"] button');
+  await page.click('[aria-label="Tes lots"] button');
+  await page.waitForSelector('[data-buyer-id="vitre:1"]');
+  assert.equal(await page.$$eval('[data-workspaces] button',nodes=>nodes.filter(n=>n.getClientRects().length).length),0);
+  assert.equal(await page.$$eval('[data-lot-offers] select, [data-buyer-id="fougeres:1"]',nodes=>nodes.length),0);
+  assert.match(await page.$eval('[data-buyer-choices]',n=>n.textContent),/Le Chanvre des Douves.*Déjà livrée/);
+  assert.match(await page.$eval('[data-buyer-id="vitre:1"]',n=>n.textContent),/25\s*g/);
+  await shot('offres-'+width);
+  await page.type('#kq-sale-quantity','5');
+  await page.focus('#kq-shop-price');await page.keyboard.press('Home');
+  await page.keyboard.down('Shift');await page.keyboard.press('End');await page.keyboard.up('Shift');
+  await page.keyboard.type('3,10');
+  assert.equal(await page.$eval('#kq-sale-quantity',n=>n.value),'5');
+  assert.match(await page.$eval('[data-buyer-id="vitre:1"]',n=>n.textContent),/5\s*g à 3,10/);
+  await fit('Offres par acheteur');await shot('acheteurs-'+width);
+  assert.deepEqual(await page.evaluate(()=>window.posts),[],'No automatic quotes or sales');
+  await page.click('[data-commerce-flow-back]');await page.waitForSelector('[data-screen="lots"]');
+  assert.equal(await page.$$eval('[data-workspaces] button',nodes=>nodes.filter(n=>n.getClientRects().length).length),3);
+  results.push({width,threeTabs:true,realSections:true,communication:true,readOnly:true,quantityPreserved:true});
  }
  if(motionOnly)for(const width of [320,390,1440]){
   await page.setViewport({width,height:900,isMobile:width<700,hasTouch:width<700});await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);

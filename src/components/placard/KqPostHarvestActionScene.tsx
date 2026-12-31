@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ArrowRight, Check } from "lucide-react";
+import { buyerArt, shopFrontSrc } from "./kq-shop-front";
 import { useKqSceneMotion } from "./useKqSceneMotion";
 import styles from "./KqPostHarvestActionScene.module.css";
 import { KQ_CHANNELS, type KqSalesChannel } from "@/lib/kanab-quest-commerce";
@@ -25,11 +26,14 @@ export function postHarvestActionArt(action: PostHarvestAction, transformed = fa
 }
 
 /** Visual representation of an existing decision or receipt; independent of all game mutations. */
-export function KqPostHarvestActionScene({ action, phase, transformed = false, containerArt, channel, label, showCoins = false }: {
-  action: PostHarvestAction; phase: PostHarvestActionPhase; transformed?: boolean; containerArt?: string; channel?: KqSalesChannel; label?: string; showCoins?: boolean;
+export function KqPostHarvestActionScene({ action, phase, transformed = false, containerArt, channel, shopId, label, showCoins = false }: {
+  action: PostHarvestAction; phase: PostHarvestActionPhase; transformed?: boolean; containerArt?: string; channel?: KqSalesChannel; shopId?: string | null; label?: string; showCoins?: boolean;
 }) {
   const { ref, status } = useKqSceneMotion<HTMLDivElement>();
   const art = postHarvestActionArt(action, transformed, containerArt, channel);
+  const front = action === "sale" && channel === "cbd-shop" ? shopFrontSrc(shopId) : undefined;
+  const destination = front ?? (action === "sale" && channel === "wholesale" ? buyerArt.wholesale
+    : action === "sale" && channel === "online" ? buyerArt.online : art.to);
   const completed = phase !== "preview";
   return <div ref={ref} className={styles.scene} data-postharvest-action={action} data-action-phase={phase} data-motion-state={status} data-postharvest-receipt-art={completed ? (action === "transfer" ? "storage" : action === "sale" ? "commerce" : undefined) : undefined}
     aria-label={label ?? (completed ? "Action confirmée" : "Aperçu avant confirmation")}>
@@ -37,7 +41,7 @@ export function KqPostHarvestActionScene({ action, phase, transformed = false, c
       <div className={styles.bench} />
       <div className={styles.origin}><Image src={art.from} alt="" width={76} height={76} unoptimized /></div>
       <span className={styles.track}><ArrowRight size={19} /></span>
-      <div className={styles.destination} data-action-destination><Image src={art.to} alt="" width={84} height={84} unoptimized /></div>
+      <div className={styles.destination} data-action-destination><Image src={destination} data-shop-front={front ? shopId : undefined} alt="" width={84} height={84} unoptimized /></div>
       {completed ? <>
         <div className={styles.parcel} data-action-parcel><Image src={lotArt} alt="" width={50} height={50} unoptimized /></div>
         <span className={styles.contact} data-action-contact><Check size={16} /></span>

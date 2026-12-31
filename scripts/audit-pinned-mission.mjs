@@ -44,7 +44,7 @@ try {
  await page.setRequestInterception(true);page.on('request',r=>{const u=new URL(r.url());if(u.protocol==='data:'||(u.hostname==='127.0.0.1'&&u.port===String(port)))void r.continue();else void r.abort();});
  const goto=async(query='')=>{await page.goto('http://127.0.0.1:'+port+'/?'+query,{waitUntil:'networkidle0'});await page.waitForSelector('main');};
  const clickText=async(text)=>page.$$eval('button',(buttons,text)=>{const button=buttons.find(b=>b.textContent===text);if(!button)throw new Error('Missing button '+text);button.click();},text);
- const showAll=async()=>{const button=await page.$('[data-mission-all]');if(button){await button.click();await button.dispose();}await page.waitForSelector('select[aria-label="Filtrer les parcours"]');};
+ const showAll=async()=>{await page.click('[data-mission-choose]');await page.waitForSelector('[data-mission-filter="all"]');await page.click('[data-mission-filter="all"]');await page.waitForSelector('[data-mission-track]');};
  const check=async(name,width)=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,name+' overflow');assert.deepEqual(await page.evaluate(()=>window.__writes),[]);observations.push({name,width});};
  const checkUnpinned=async(name,width,expectedGets=0)=>{
   await page.waitForSelector('[data-placard-lobby]');

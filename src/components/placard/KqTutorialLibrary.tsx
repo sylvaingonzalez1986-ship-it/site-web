@@ -8,6 +8,7 @@ import { AppDialog, useDialogNavigation } from "@/components/ui/AppDialog";
 import {
   LOIC_POINT_PATHS, SYLVAIN_INVITATION, loicLessonProofLabel, type SylvainLessonId, type SylvainState, type getSylvainGuide,
 } from "@/lib/kanab-quest-sylvain-guide";
+import { KqGestureArt, type KqGesture } from "./KqGestureArt";
 import { KqPrintedArt } from "./KqPrintedArt";
 import { KqProgressMeter } from "./KqVisuals";
 import styles from "./KqFarmGuide.module.css";
@@ -34,13 +35,13 @@ const statusLabels = {
   later: "En attente",
 };
 
-const groups: { title: string; ids: SylvainLessonId[] }[] = [
-  { title: "Cultiver et soigner", ids: ["livingBed", "mulch", "irrigation", "inputs", "nutrition", "care", "plant", "returnBed"] },
-  { title: "Aménager et protéger", ids: ["coverage", "cleaning", "zones", "air", "camera", "alarm", "subscription"] },
-  { title: "Récolter, sécher et stocker", ids: ["harvest", "drying", "transfer", "storage"] },
-  { title: "Transformer et vendre", ids: ["trim", "individualJury", "processing", "commerce", "sale", "networks"] },
-  { title: "Gérer ma ferme", ids: ["staff", "accounts", "bank", "quarter", "missions"] },
-  { title: "Apprendre et jouer", ids: ["encyclopedia", "arenaTable", "arenaBoard", "generalPoints", "cards"] },
+const groups: { art: KqGesture; title: string; ids: SylvainLessonId[] }[] = [
+  { art: "culture", title: "Cultiver et soigner", ids: ["livingBed", "mulch", "irrigation", "inputs", "nutrition", "care", "plant", "returnBed"] },
+  { art: "ranger", title: "Aménager et protéger", ids: ["coverage", "cleaning", "zones", "air", "camera", "alarm", "subscription"] },
+  { art: "recolte", title: "Récolter, sécher et stocker", ids: ["harvest", "drying", "transfer", "storage"] },
+  { art: "vendre", title: "Transformer et vendre", ids: ["trim", "individualJury", "processing", "commerce", "sale", "networks"] },
+  { art: "finances", title: "Gérer ma ferme", ids: ["staff", "accounts", "bank", "quarter", "missions"] },
+  { art: "cartes", title: "Apprendre et jouer", ids: ["encyclopedia", "arenaTable", "arenaBoard", "generalPoints", "cards"] },
 ];
 
 const emptyProof = () => "";
@@ -216,7 +217,7 @@ function LibraryContents({ mode, guide, history, destination, relevant, onRetry,
     <section ref={catalogue} className={styles.librarySection} data-sylvain-library-additional>
       <h3>Fiches facultatives · {additionalLessons.length}</h3>
       {groups.map(group => <details key={group.title} data-loic-group onToggle={syncGroups}>
-        <summary><strong>{group.title}</strong></summary>
+        <summary><KqGestureArt kind={group.art} size={34} /><strong>{group.title}</strong></summary>
         {register(additionalLessons.filter(({ lesson }) => group.ids.includes(lesson.id)))}
       </details>)}
       <button type="button" aria-expanded={allExpanded} onClick={() => {

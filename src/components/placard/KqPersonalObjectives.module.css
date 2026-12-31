@@ -59,3 +59,8 @@
  .stepHead{flex-wrap:wrap}.stepHead small{text-align:start}
  .detail .action{min-height:var(--kq-touch-min,44px);max-width:100%}
 }
+
+.heading { align-items: center; margin-bottom: 10px; }
+.currentTask { display: flex; gap: 10px; align-items: center; overflow-wrap: anywhere; }
+.stepHead:has(img) { align-items: center; }
+.stepHead:has(img) strong { flex: 1; overflow-wrap: anywhere; }

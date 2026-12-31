@@ -94,7 +94,7 @@ export type KqObservationActions = (context: {
 
 export type KqCareObservationSelection = { id?: string; onChange: (id: string) => void };
 
-export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, renderTreatment, renderObservationActions, labelSector, labelZone, observationSelection }: {
+export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, renderTreatment, renderReserve, renderObservationActions, labelSector, labelZone, observationSelection }: {
   view: KqIncidentView;
   canAct: boolean;
   busy: boolean;
@@ -102,6 +102,7 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
   onProducts?: (context: KqCareObservationContext) => void;
   renderTreatment?: (observation: Observation, target: string, blocked: boolean) => ReactNode;
   renderObservationActions?: KqObservationActions;
+  renderReserve?: (selected?: Observation) => ReactNode;
   labelSector: (sector: NonNullable<Observation["sector"]>) => string;
   labelZone: string;
   observationSelection?: KqCareObservationSelection;
@@ -204,7 +205,7 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
     </article>;
   }
 
-  return <section data-living-incidents tabIndex={-1} aria-labelledby={titleId} className={styles.livingIncidents} aria-busy={pending}>
+  return <><section data-living-incidents tabIndex={-1} aria-labelledby={titleId} className={styles.livingIncidents} aria-busy={pending}>
     <h3 id={titleId} tabIndex={-1} data-incident-title>Examiner la plante</h3>
     {(active.length > 1 || selectionOutdated) && <div className={styles.incidentSearch} data-incident-focus>
       <label>
@@ -236,10 +237,15 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
         id: selected.id, target: location(selected), sign: selected.symptoms[0],
         hypothesis: currentHypothesis, focusId: `${titleId}-observation-${selected.id}`,
       })} disabled={pending || busy}>Choisir un soin dans ma réserve</button>}
-      {!renderObservationActions && selected.isolationUntil === undefined && <details className={styles.examDetails} data-incident-other>
-        <summary>Autres gestes</summary>
-        <button className={styles.basicCare} disabled={pending || busy} type="button" onClick={() => setIsolate(selected)}>Isoler temporairement</button>
-      </details>}
+      {!renderObservationActions && selected.isolationUntil === undefined && (renderReserve
+        ? <button className={styles.bedIsolation} data-bed-isolate type="button" aria-haspopup="dialog"
+            disabled={pending || busy} onClick={() => setIsolate(selected)}>
+            <ShieldCheck size={18} aria-hidden="true" /> Isoler temporairement
+          </button>
+        : <details className={styles.examDetails} data-incident-other>
+            <summary>Autres gestes</summary>
+            <button className={styles.basicCare} disabled={pending || busy} type="button" onClick={() => setIsolate(selected)}>Isoler temporairement</button>
+          </details>)}
     </> : null}
     {(observations.length > 0 || view.catchup || last || review || losses || view.impact.recoverableStress > 0) && <details className={styles.examDetails} data-incident-history>
       <summary>Historique et bilan</summary>
@@ -268,5 +274,6 @@ export function KqLivingIncidentPanel({ view, canAct, busy, onAct, onProducts, r
     <KqCareConfirmation choice={quote ? { title: "Isoler temporairement", target: location(quote), cost: "0 € · aucun produit",
       timing: "Protection dès la confirmation, jusqu’à 4 jours de jeu", limits: "Peut protéger les cultures voisines. Ne soigne pas la zone et ne répare pas les pertes." } : null}
       busy={pending || busy} onCancel={() => setIsolate(null)} onConfirm={() => { if (quote) void act(quote.id, "isolate"); }} />
-  </section>;
+  </section>
+  {renderReserve?.(canAct ? selected : undefined)}</>;
 }

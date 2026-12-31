@@ -94,9 +94,9 @@ try {
  await page.waitForFunction(selector=>document.querySelector(selector).textContent.includes('Parcours terminé'),{},culture);
  await shot('claimed-390');
  assert.equal(await page.$$eval('[data-mission-receipt] button',buttons=>buttons.some(button=>button.textContent.includes('Ouvrir mon pack'))),true,'The newly earned pack remains accessible in its receipt');
- await page.select('select[aria-label="Filtrer les parcours"]','online');
+ await page.click('[data-mission-choose]');await page.click('[data-mission-filter="online"]');
  assert.equal(await page.$$('details ol').then(items=>items.length),1);
- await page.select('select[aria-label="Filtrer les parcours"]','all');
+ await page.click('[data-mission-choose]');await page.click('[data-mission-filter="all"]');
  await page.click('section[aria-label="Vente en ligne"] button');await waitClaim('first-online-sale');
  await page.evaluate(()=>{window.__counts.clients=1;});await page.click('[aria-label="Actualiser les objectifs"]');
  await page.waitForFunction(()=>document.querySelector('section[aria-label="Vente en ligne"] button').textContent.includes('Vendre en ligne'));

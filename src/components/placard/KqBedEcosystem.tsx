@@ -13,6 +13,8 @@ import {useEffect,useId,useMemo,useRef,useState,type PointerEvent,type KeyboardE
 import {KQ_BED_WORM_GUILDS,KQ_BED_WORM_LABELS,type KqBedColony,type KqBedPopulationGroup,type KqLivingBed,type KqBedWorm} from "@/lib/kq-medium-recipes";
 import type {KqCultureCycle} from "@/lib/kanab-quest-culture-cycle";
 import {openingPlantFrame} from "./kq-plant-habit-frame";
+import {KqGestureArt} from "./KqGestureArt";
+import {KqPrintedArt} from "./KqPrintedArt";
 import {KqBedPlantAge} from "./KqBedPlantAge";
 import {KqPlantCare,usePlantCanopy} from "./KqPlantCare";
 import {kqBedCanopyFrame,kqBedCanopyLayout} from "./kq-bed-canopy";
@@ -1450,7 +1452,11 @@ export function KqBedEcosystem(props:BedProps){
        data-bed-open-readings={activeBedCommand==="journal"||undefined} disabled={commandsLocked}
        aria-label={activeBedCommand==="shop"?"Aménager cette zone":undefined}
        aria-pressed={activeBedCommand==="indices"?overlay:activeBedCommand==="journal"?journal||replay!==null:undefined}
-       onClick={activeBedCommand==="shop"?()=>direct("shop"):activeBedCommand==="indices"?toggleIndices:toggleJournal}>{currentCommandLabel}</button>
+       onClick={activeBedCommand==="shop"?()=>direct("shop"):activeBedCommand==="indices"?toggleIndices:toggleJournal}>
+       {activeBedCommand==="shop"?<KqPrintedArt kind="warehouse" variant="destination" className={css.commandArt}/>:
+         <KqGestureArt kind={activeBedCommand==="indices"?"qualite":"enregistrer"} size={32}/>}
+       {currentCommandLabel}
+      </button>
       <button type="button" data-bed-command-next aria-label="Commande suivante" disabled={commandsLocked} onClick={()=>changeBedCommand(1)}><ChevronRight size={18} aria-hidden="true"/></button>
       <span className={css.sr} aria-live="polite">{currentCommandLabel}</span>
      </div>:<>

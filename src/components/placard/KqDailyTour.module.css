@@ -1,5 +1,5 @@
 .panel { min-width:0; display:grid; gap:9px; padding:12px; color:#173a32; background:transparent; border:2px solid transparent; border-image:var(--game-panel-paper,url("/placard/ui/estran-panel-paper.svg")) var(--game-panel-slice,48) fill / var(--game-panel-edge,15px) / 0 stretch; }
-.head { display:grid; grid-template-columns:58px minmax(0,1fr) 44px; align-items:center; gap:8px; }
+.head { display:grid; grid-template-columns:58px minmax(0,1fr); align-items:center; gap:8px; }
 .head img { width:58px; height:58px; object-fit:contain; }
 .head h2 { margin:0; font:800 1.4rem/1.1 var(--font-display),sans-serif; overflow-wrap:anywhere; }
 .head p { margin:3px 0 0; font-size:.85rem; line-height:1.22; }
@@ -7,10 +7,9 @@
 .panel button:focus-visible { outline:3px solid #173a32; outline-offset:2px; }
 .panel button:active { transform:translateY(1px); }
 .panel button svg { flex:none; }
-.close { width:44px; }
 .tasks { display:grid; gap:7px; }
 .task { display:grid; grid-template-columns:52px minmax(0,1fr) minmax(84px,auto); align-items:center; gap:6px; min-width:0; padding:7px; background:#fff4d8; border:1px solid #bca87c; }
-.task > span { width:52px; height:52px; }
+.task > img { width:52px; height:52px; }
 .task > .copy { min-width:0; }
 .copy small { display:block; font-size:.72rem; color:#455a4f; }
 .copy h3 { margin:0; font:800 1rem/1.12 var(--font-display),sans-serif; overflow-wrap:anywhere; }
@@ -22,15 +21,15 @@
 .notice,.empty { margin:0; font-size:.83rem; }
 .panel footer { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
 .panel footer small { flex:1; min-width:132px; font-size:.75rem; }
-@media (max-width:460px) { .panel{padding:9px;gap:7px} .head h2{font-size:1.25rem} .task{grid-template-columns:44px minmax(0,1fr) 88px;padding:5px} .task>span{width:44px;height:44px} .task button{font-size:.84rem;padding:4px} .task button svg{display:none} }
-@media (max-width:350px) { .panel { padding:9px; } .head { grid-template-columns:46px minmax(0,1fr) 44px; } .head img{width:46px;height:46px} .head h2{font-size:1.15rem} .task {grid-template-columns:40px minmax(0,1fr) 82px; padding:5px;} .task>span{width:40px;height:40px} .task button{font-size:.8rem;padding:4px} .task button svg{display:none} }
+@media (max-width:460px) { .panel{padding:9px;gap:7px} .head h2{font-size:1.25rem} .task{grid-template-columns:44px minmax(0,1fr) 88px;padding:5px} .task>img{width:44px;height:44px} .task button{font-size:.84rem;padding:4px} .task button svg{display:none} }
+@media (max-width:350px) { .panel { padding:9px; } .head { grid-template-columns:46px minmax(0,1fr); } .head img{width:46px;height:46px} .head h2{font-size:1.15rem} .task {grid-template-columns:40px minmax(0,1fr) 82px; padding:5px;} .task>img{width:40px;height:40px} .task button{font-size:.8rem;padding:4px} .task button svg{display:none} }
 @media (min-width:700px) and (max-height:500px) {
   .panel { padding:8px; gap:5px; }
-  .head { grid-template-columns:44px minmax(0,1fr) 44px; }
-  .head img { width:44px; height:44px; }
+  .head { grid-template-columns:30px minmax(0,1fr); }
+  .head img { width:30px; height:30px; }
   .tasks { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
   .task { grid-template-columns:42px minmax(0,1fr); padding:4px; gap:4px; }
-  .task>span { width:42px; height:42px; }
+  .task>img { width:42px; height:42px; }
   .task button { grid-column:1/-1; }
   .panel footer { gap:4px 8px; }
 }
@@ -53,3 +52,11 @@
 .otherCultures summary:focus-visible { outline:3px solid #173a32; outline-offset:2px; }
 .otherCulture { display:grid; grid-template-columns:minmax(0,1fr) minmax(82px,auto); align-items:center; gap:5px; border-top:1px solid #cdbb92; padding-block:5px; }
 .otherCulture button { grid-column:auto; }
+
+.task[data-placard-next-action] .copy h3 { font-size:1.13rem; }
+.task[data-placard-next-action] .copy span { display:block; font-size:.84rem; margin-top:4px; }
+.task:not([data-placard-next-action]) button { --daily-face:var(--game-control-paper,url("/placard/ui/estran-control-paper.svg")); color:#173a32; }
+@media (max-width: 699px), (min-height: 501px) {
+  .task[data-placard-next-action] { grid-template-columns:52px minmax(0,1fr); gap:8px; padding:10px; }
+  .task[data-placard-next-action] > button { grid-column:1/-1; font-size:1rem; min-height:48px; }
+}

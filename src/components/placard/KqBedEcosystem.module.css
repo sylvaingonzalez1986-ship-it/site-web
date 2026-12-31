@@ -161,6 +161,11 @@
 @media(orientation:landscape){
  .cutawayJumps{grid-template-columns:repeat(4,auto)}
 }
+.cutawayJumps > button[data-plant-open]{display:flex;justify-content:center;align-items:center;gap:.22rem}
+@media(min-height:530px) and (orientation:portrait){
+ .cutawayJumps > button[data-plant-open]{flex-direction:column;gap:0;padding-block:.36rem}
+}
+.dialog .cutawayJumps > button:focus-visible,.dialog .zoom > button:focus-visible{outline-offset:-3px}
 .cutawayJumps button,.zoom button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .cutawayJumps button:active,.zoom button:active{background:#355f4b;border-color:#e8c67b}
 
@@ -374,7 +379,9 @@
  border-radius:0;box-shadow:none;background:transparent;color:var(--kq-paper,#fff4d8);
  border-image:var(--game-control-art) var(--game-control-slice,40) fill / var(--game-control-edge,14px) / 0 stretch;
 }
+.commandCarousel .commandArt{width:32px}
 .dialog .commandCarousel > button[data-bed-command-action]{
+ display:flex;align-items:center;justify-content:center;gap:.32rem;padding-inline:.72rem;
  --game-control-art:var(--game-control-gold,url("/placard/ui/estran-control-gold.svg"));
  background:transparent;border-color:transparent;color:var(--kq-ink,#162f27);text-shadow:none;
 }

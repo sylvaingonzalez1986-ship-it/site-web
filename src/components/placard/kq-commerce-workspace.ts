@@ -1,3 +1,4 @@
+import type { KqCommerceStock } from "@/lib/kanab-quest-commerce";
 import type { KqOnlineBusinessTab } from "./KqOnlineBusiness";
 
 /** Existing bookmarks keep their meaning; new social destinations live in Commerce. */
@@ -40,4 +41,9 @@ export function resolveKqMarketSection({ section, hasListing, hasLot, legacyMana
 /** The tutorial retains the historic destinations used in its guided steps. */
 export function tutorialKqMarketSection(section: KqMarketSection, tutorial: boolean): KqMarketSection {
   return tutorial && (section === "prospecting" || section === "networks" || section === "partnerships") ? "overview" : section;
+}
+
+export function hasWorkPending(stock: Pick<KqCommerceStock, "processingWork" | "processingReadyAt">, now?: number) {
+  return stock.processingWork ? stock.processingWork.status !== "completed"
+    : !!stock.processingReadyAt && (now === undefined || Date.parse(stock.processingReadyAt) > now);
 }

@@ -12,7 +12,7 @@ import { KqMailbox } from "./KqMailbox";
 import styles from "./KqPlacardMap.module.css";
 
 export type PlacardMapView = "game" | "harvests" | "market" | "treasury" | "shop" | "arena" | "missions" | "workshop" | "staff" | "social" | "school";
-export type PlacardMapOpen = (view: PlacardMapView, options?: { staffSection?: "accounting"; marketSection?: "sales" | "dashboard" | "management"; warehouseSection?: "storage" | "processing" | "drying"; harvestSection?: "storage"; catalog?: boolean; equipmentCode?: string; listingId?: string; flowerId?: string; runId?: string; zoneId?: string; focusCare?: boolean; focusCycle?: boolean }) => void;
+export type PlacardMapOpen = (view: PlacardMapView, options?: { staffSection?: "accounting"; marketSection?: "sales" | "dashboard" | "management"; warehouseSection?: "storage" | "processing" | "drying"; harvestSection?: "storage"; catalog?: boolean; equipmentCode?: string; listingId?: string; flowerId?: string; runId?: string; zoneId?: string; focusCare?: boolean; focusBed?: boolean; focusCycle?: boolean; capacityForDryingLot?: string }) => void;
 
 const BUILDINGS = [
   { id: "warehouse", name: "La ferme", action: "Culture, récoltes et atelier", Icon: Warehouse },

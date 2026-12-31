@@ -36,13 +36,13 @@ describe("Quartier attention preserves priorities and exact destinations", () =>
     expect(result.kind).toBe("storage");
     expect(result.facts).toEqual([invoice.summary, sale.summary]);
     expect(result.factActions.slice(0, 2).map(notice => notice.options)).toEqual([{ staffSection: "accounting" }, { marketSection: "dashboard", listingId: "listing-exact" }]);
-    expect(result.additionalFacts).toContain("Ta culture est sauvegardée. Tu peux consulter son suivi.");
+    expect(result.additionalFacts).toContain("Voir ma culture sauvegardée");
   });
 
   it("shows a due invoice before blocked sales and keeps the saved culture discoverable", () => {
     const result = getKqPlacardResume({ ...idle, activeRun: true }, emptyStorage, attention(invoice, sale));
     expect(result).toMatchObject({ kind: "finance", tone: "attention", primary: { destination: "staff", options: { staffSection: "accounting" } } });
-    expect(result.facts).toEqual([sale.summary, expect.stringContaining("culture est sauvegardée")]);
+    expect(result.facts).toEqual([sale.summary, expect.stringContaining("culture sauvegardée")]);
   });
 
   it.each([{ ...idle, activeRun: true }, { ...idle, readyLotCount: 1 }, { ...idle, availableFlowerCount: 1 }])("keeps a future invoice secondary to an activity already playable: %o", snapshot => {

@@ -67,7 +67,7 @@ function SharedTrimForm({ snapshot, prepare, disabled, stale, snapshotReceivedAt
   function start() {
     if (!canStart || !quote) return;
     prepare({ title: mode === "manual" ? "Rejoindre le trim manuel" : "Rejoindre le trim à la machine", description: "L’atelier traite automatiquement les récoltes compatibles, des plus anciennes aux plus récentes. Les autres travailleurs continuent en parallèle. Les heures choisies sont entièrement réservées, même si les fleurs disponibles sont épuisées avant la fin.", rows: [
-      ["Qui travaille", player ? "Toi" : employee!.name], ["Méthode", mode === "manual" ? "Manuel" : "Machine"], ["Cadence", `${grams(quote.gramsPerHour)} / h de jeu`], ["Heures réservées", hoursLabel(hours)], ["Quantité maximale prévue", grams(quote.grams)], ["Durée du créneau", duration],
+      ["Qui travaille", player ? "Toi" : employee!.name], ["Méthode", mode === "manual" ? "Manuel" : "Machine"], ["Cadence", `${grams(quote.gramsPerHour)} / h de jeu`], ["Heures réservées", hoursLabel(hours)], ["Maximum sur les lots disponibles", grams(estimatedGrams)], ["Durée du créneau", duration],
       ...(comparison ? [[comparison.label, comparison.description] as [string, string]] : []),
       ["Début prévu · heure réelle", dateTime(new Date(queuedUntil).toISOString())], ["Fin prévue · heure réelle", dateTime(new Date(estimatedEnd).toISOString())], ["Contribution à la présentation · estimation", quality], ["Paiement immédiat", formatKqCash(0)],
     ], command: { action: "trim", employeeId: player ? null : employee!.id, mode, hours, expectedCostCents: 0, expectedRate: quote.gramsPerHour }, debitCents: 0, confirmLabel: "Confirmer le trim" });
@@ -75,7 +75,7 @@ function SharedTrimForm({ snapshot, prepare, disabled, stale, snapshotReceivedAt
   return <div className={styles.form}>
     <KqTrimScene snapshot={snapshot} workerId={worker} mode={mode} stale={stale} snapshotReceivedAt={snapshotReceivedAt} playerProfile={playerProfile} paused={motionPaused} onPausedChange={setMotionPaused} />
     <form className={styles.panel} data-trim-shared-form onSubmit={event => { event.preventDefault(); start(); }}>
-      <h3>Rejoindre l’atelier</h3>
+      <h3>Réserver du temps de trim</h3>
       <div className={styles.actorSelection} data-trim-worker={worker}><KqWorkActorSelector label="Qui fait le trim ?" value={worker} onChange={setWorker} disabled={disabled} options={[
         { id: "player", name: "Toi", portrait: playerProfile ? <ChanvrierAvatar profile={playerProfile} view="portrait" /> : <UserRound size={30} aria-hidden="true" />,
           detail: `Niv. ${getKqStaffLevel(getKqPlayerSkills(snapshot.state).processing)} · ${hoursLabel(workday.remainingHours)}`,
@@ -91,7 +91,7 @@ function SharedTrimForm({ snapshot, prepare, disabled, stale, snapshotReceivedAt
         <label>Heures de trim<input type="number" min={.5} max={Math.min(10, remainingHours)} step={.5} value={hourInput} disabled={disabled} required onChange={event => setHourInput(event.target.value)} /></label>}</div>
       <p className={styles.muted}>{player ? `${hoursLabel(remainingHours)} disponibles aujourd’hui, week-end compris. Tes activités partagent les mêmes ${KQ_PLAYER_DAILY_HOURS} h quotidiennes.` : employee ? `${hoursLabel(remainingHours)} disponibles aujourd’hui sur le planning commun de ${employee.name}.` : "Choisis une personne disponible."}</p>
       <div className={styles.actions} role="group" aria-label="Méthode de trim"><button type="button" aria-pressed={mode === "manual"} disabled={disabled} onClick={() => setMode("manual")}><Scissors size={18} aria-hidden="true" /> Manuel</button><button type="button" aria-pressed={mode === "machine"} disabled={disabled} onClick={() => setMode("machine")}><Settings2 size={18} aria-hidden="true" /> Machine</button></div>
-      {quote ? <dl className={styles.numbers}><div><dt>Cadence de {player ? "ton travail" : employee?.name ?? "cette personne"}</dt><dd>{grams(quote.gramsPerHour)} / h de jeu</dd></div><div><dt>Quantité maximale prévue</dt><dd>{grams(quote.grams)}</dd></div><div><dt>Durée du créneau</dt><dd>{duration}</dd></div>{comparison && <div><dt>{comparison.label}</dt><dd>{comparison.description}</dd></div>}</dl> : <p className={styles.muted}>{quoteError}</p>}
+      {quote ? <dl className={styles.numbers}><div><dt>Cadence de {player ? "ton travail" : employee?.name ?? "cette personne"}</dt><dd>{grams(quote.gramsPerHour)} / h de jeu</dd></div><div><dt>Maximum sur les lots disponibles</dt><dd>{grams(estimatedGrams)}</dd></div><div><dt>Durée du créneau</dt><dd>{duration}</dd></div>{comparison && <div><dt>{comparison.label}</dt><dd>{comparison.description}</dd></div>}</dl> : <p className={styles.muted}>{quoteError}</p>}
       <p className={styles.muted}>{mode === "manual" ? "Le travail manuel améliore la présentation des fleurs." : "La machine traite quatre fois plus de fleurs par heure, mais réduit leur présentation."} Les récoltes gardent la méthode avec laquelle elles ont commencé.</p>
       {mode === "machine" && !snapshot.state.trimmerOwned ? <p className={styles.callout}>La trimeuse doit être achetée avant cette méthode : {formatKqCash(KQ_STAFF_TRIMMER_COST_CENTS)} pour toute la ferme. Son achat se confirme ci-dessous.</p> : null}
       {!player && snapshot.outstandingCents > 0 ? <p className={styles.callout}>Règle les salaires échus avant de confier du trim à un employé.</p> : null}
@@ -100,6 +100,9 @@ function SharedTrimForm({ snapshot, prepare, disabled, stale, snapshotReceivedAt
       {beyondContract ? <p className={styles.callout}>Cette tâche dépasserait la fin du contrat. Réduis sa durée ou choisis une autre personne.</p> : null}
       {!compatible.length ? <p className={styles.muted}>{!unfinished.length ? "Aucune récolte en attente de trim." : "Aucune récolte disponible pour cette méthode : les lots déjà commencés gardent leur mode et les anciennes tâches réservées doivent se terminer."}</p> : null}
       {queuedUntil > Date.parse(snapshot.serverNow) ? <p className={styles.callout}>Cette personne rejoindra l’atelier après ses missions déjà réservées, vers {dateTime(new Date(queuedUntil).toISOString())}.</p> : null}
+      {canStart && <p role="status" className={styles.callout}>
+        {hoursLabel(hours)} réservée{hours > 1 ? "s" : ""} pour la file commune, même si les lots sont terminés plus tôt.
+      </p>}
       <button type="submit" className={styles.primary} disabled={!canStart}>Vérifier le trim</button>
       <details><summary>Cadence, temps et qualité</summary><KqHelpDashboard>
         <KqBarChart title="Cadence selon le niveau de Transformation" items={[
@@ -137,9 +140,9 @@ export function KqTrimWorkbench({ snapshot, prepare, disabled, stale, snapshotRe
   };
   const requestedEmployee = snapshot.state.employees.find(employee => employee.id === initialEmployeeId && employee.status === "active");
   return <section className={styles.form} aria-label="Atelier de trim" data-guide-trim-ready={!stale && !disabled} data-sylvain-target="trim" tabIndex={-1}>
-    <header className={styles.sectionHeader}><div><h2>Trim des récoltes</h2><p className={styles.muted}>Les récoltes compatibles sont traitées des plus anciennes aux plus récentes.</p></div></header>
+    <header className={styles.sectionHeader}><div><h2>Trim des récoltes</h2><p className={styles.muted}>Le trim retire les petites feuilles. L’atelier commence par la récolte compatible la plus ancienne.</p></div></header>
     {followedLot ? <section className={styles.panel} data-trim-tracked={followedLot.flowerId} aria-label="Lot suivi">
-      <header className={styles.sectionHeader}><div><p className={styles.muted}>Lot suivi</p><h3>{followedLot.name}</h3></div><span className={styles.status}>{stale || disabled ? "À vérifier" : finished(followedLot) ? "Trim terminé" : "File de trim commune"}</span></header>
+      <header className={styles.sectionHeader}><div><p className={styles.muted}>Lot suivi · le plus ancien passe en premier</p><h3>{followedLot.name}</h3></div><span className={styles.status}>{stale || disabled ? "À vérifier" : finished(followedLot) ? "Trim terminé" : "File de trim commune"}</span></header>
       <KqPostHarvestRibbon stage="storage" flowerId={followedLot.flowerId} label={stale || disabled ? "Trim à vérifier" : finished(followedLot) ? "Trim terminé" : "Préparer le lot"} />
       {hasWeight(followedLot) ? <KqProgressMeter label="Trim confirmé" value={followedLot.completedGrams!} max={followedLot.totalGrams!} valueLabel={`${grams(followedLot.completedGrams!)} / ${grams(followedLot.totalGrams!)}`} /> : <small>Quantité en grammes indisponible.</small>}
       {onOpenHarvests ? <div className={styles.actions}><button type="button" disabled={disabled} data-trim-return-lot={followedLot.flowerId} onClick={() => onOpenHarvests(followedLot.flowerId)}>Revenir à ce lot</button></div> : null}

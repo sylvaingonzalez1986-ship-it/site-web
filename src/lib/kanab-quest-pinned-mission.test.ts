@@ -55,7 +55,9 @@ describe("pinned mission facts and destinations", () => {
     expect(getKqMissionTarget("trim-one")).toEqual({ view: "workshop", options: { warehouseSection: "processing" } });
     expect(getKqMissionTarget("collection-five")).toEqual({ view: "collection" });
     expect(getKqMissionTarget("staff-first-task")).toEqual({ view: "staff" });
-    expect(getKqMissionTarget("jury-one")).toEqual({ view: "harvests", options: { harvestSection: "storage" } });
-    expect(getKqMissionTarget("jury-one", true)).toEqual({ view: "arena" });
+  });
+  it.each(["jury-one", "jury-five", "jury-fifteen", "jury-thirty", "jury-sixty", "jury-hundred"] as const)("shows lots waiting for the jury from %s without changing the tutorial", code => {
+    expect(getKqMissionTarget(code)).toEqual({ view: "harvests", options: { harvestFilter: "jury" } });
+    expect(getKqMissionTarget(code, true)).toEqual({ view: "arena" });
   });
 });

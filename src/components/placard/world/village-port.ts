@@ -10,7 +10,7 @@ export const PORT_ART: Record<VillagePlaceId, KqPrintedArtKind> = {
   arena: "school", missions: "missions", collection: "arena", "hemp-farm": "village-farm",
 };
 const names: Record<VillagePlaceId, [string, string]> = {
-  warehouse: ["Entrepôt", "Warehouse"], bank: ["Banque", "Bank"], office: ["Équipage", "Crew"],
+  warehouse: ["Entrepôt", "Warehouse"], bank: ["Banque", "Bank"], office: ["Équipe", "Team"],
   market: ["Commerce", "Trade"], missions: ["Missions", "Missions"], arena: ["Encyclopédie", "Library"],
   collection: ["Arène", "Arena"], shop: ["Capitainerie", "Harbour office"], "hemp-farm": ["Ferme chanvrière", "Hemp farm"],
 };

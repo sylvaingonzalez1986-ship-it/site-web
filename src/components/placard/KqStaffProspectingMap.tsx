@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useId, useRef } from "react";
 import { Check, ChevronLeft, ChevronRight, MapPin, Store } from "lucide-react";
 import { KQ_BRITTANY_DEPARTMENTS, KQ_BRITTANY_MAP_SOURCE } from "@/data/kq-brittany-map";
+import { kqFlavorArt } from "./KqBuddieFlavors";
 import { KQ_FLAVORS, type KqFlavorCode } from "@/lib/kanab-quest-buddie-flavors";
 import { formatKqCash } from "@/lib/kanab-quest-equipment";
 import { KQ_PROSPECTING_DEPARTMENTS, KQ_PROSPECTING_INTEREST_LABELS, KQ_STAFF_CITIES, type KqProspectingProduct } from "@/lib/kanab-quest-prospecting";
@@ -41,7 +42,7 @@ export type KqStaffProspectingMapProps = {
 };
 
 function Flavors({ flavors, city = false }: { flavors: readonly KqFlavorCode[]; city?: boolean }) {
-  return <ul className={styles.flavors} aria-label="Goûts recherchés" data-prospecting-flavors={city || undefined}>{flavors.map(code => <li key={code}><Image src={KQ_FLAVORS[code].image} alt="" width={36} height={36} sizes="36px" /><span>{KQ_FLAVORS[code].label}</span></li>)}</ul>;
+  return <ul className={styles.flavors} aria-label="Goûts recherchés" data-prospecting-flavors={city || undefined}>{flavors.map(code => <li key={code}><Image src={kqFlavorArt(KQ_FLAVORS[code])} alt="" width={36} height={36} sizes="36px" /><span>{KQ_FLAVORS[code].label}</span></li>)}</ul>;
 }
 
 function Products({ products, city = false }: { products: readonly KqProspectingProduct[]; city?: boolean }) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { KqGestureArt } from "./KqGestureArt";
+import { missionArt } from "./kq-mission-cue";
 import { KqGameLoading } from "./KqGameLoading";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, Pin, PinOff, RefreshCw } from "lucide-react";
@@ -48,14 +50,14 @@ export function KqMissionPinButton({ mission, disabled = false }: { mission: KqM
   return <button type="button" className={styles.pin} data-pin-mission={mission.code} aria-pressed={selected}
     aria-label={`${selected ? "Ne plus suivre" : "Épingler"} : ${KQ_MISSION_COPY[mission.code].title}`}
     disabled={disabled || !focus.loaded} onClick={() => focus.choose(selected ? null : mission.code)}>
-    {selected ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}{selected ? "Épinglé au Quartier" : "Épingler au Quartier"}
+    {selected ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}{selected ? "Ne plus suivre" : "Suivre au Quartier"}
   </button>;
 }
 
 export function KqMissionFocusNotice() {
   const focus = useContext(FocusContext), api = useKqTutorialApi();
   if (!focus || api.isTutorial) return null;
-  return <p className={styles.notice} role="status">{focus.code ? <>Objectif épinglé : <strong>{KQ_MISSION_COPY[focus.code].title}</strong>. Les autres missions continuent à progresser.</> : "Épingle un défi pour le retrouver dans le Quartier. Les autres missions continuent à progresser."}
+  return <p className={styles.notice} role="status">{focus.code ? <>Objectif épinglé : <strong>{KQ_MISSION_COPY[focus.code].title}</strong>. Les autres missions continuent à progresser.</> : "Tes défis progressent en parallèle."}
     {focus.unavailable && focus.code ? " Ce choix reste valable ici, mais ce navigateur ne peut pas le sauvegarder." : null}</p>;
 }
 
@@ -92,7 +94,7 @@ export function KqPinnedMission({ onChoose, onContinue }: { onChoose: (track: Kq
     {mission ? <>
       <KqProgressMeter label={copy.progressLabel} value={mission.progress} max={mission.target} valueLabel={`${mission.progress.toLocaleString("fr-FR")} / ${mission.target.toLocaleString("fr-FR")}`} />
       {mission.claimed ? <p>Objectif accompli, récompense récupérée.</p> : mission.claimable ? <p>Objectif atteint · récompense à récupérer dans Missions.</p> : !mission.unlocked ? <p>Récupère la récompense précédente pour débloquer cette étape.</p> : null}
-      <button type="button" className={styles.pin} onClick={() => mission.claimed || mission.claimable || !mission.unlocked ? onChoose(KQ_MISSION_DEFINITIONS.find(item => item.code === code)!.track) : onContinue(code)}>{mission.claimed ? "Voir la suite du parcours" : mission.claimable ? "Voir ma récompense" : !mission.unlocked ? "Voir les étapes" : copy.action}<ArrowRight size={16} aria-hidden="true" /></button>
+      <button type="button" className={styles.pin} onClick={() => mission.claimed || mission.claimable || !mission.unlocked ? onChoose(KQ_MISSION_DEFINITIONS.find(item => item.code === code)!.track) : onContinue(code)}><KqGestureArt kind={missionArt[mission.track]} size={34} />{mission.claimed ? "Voir la suite du parcours" : mission.claimable ? "Voir ma récompense" : !mission.unlocked ? "Voir les étapes" : mission.track === "jury" ? "Voir les lots à noter" : copy.action}<ArrowRight size={16} aria-hidden="true" /></button>
     </> : current?.error ? <p role="status">Progression indisponible. Ton objectif reste épinglé. <button type="button" className={styles.pin} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} aria-hidden="true" />Réessayer</button></p> : <KqGameLoading>Lecture de ta progression…</KqGameLoading>}
     {focus.unavailable ? <p className={styles.warning}>Ce navigateur ne peut pas sauvegarder ton choix. Il reste épinglé tant que cette partie est ouverte.</p> : null}
   </section>;

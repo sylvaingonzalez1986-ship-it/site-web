@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-31",
+  "outil": "ImageGen",
+  "references": ["public/etal-breton.webp", "public/mascots/boutique-market.png"],
+  "direction": "Aplats crème, vert pétrole et ocre de l’Étal, traits encrés, trame imprimée. Aucun bouquet. Seul le chanvre figure dans les présentoirs et sur les sachets.",
+  "ressources": [
+    { "chemin": "public/placard/gestes-v1", "nombre": 16, "type": "gestes, outils et missions", "format": "WebP 192 × 192 avec alpha" },
+    { "chemin": "public/placard/enseignes-v1", "nombre": 104, "type": "100 boutiques selon la ville et le numéro du catalogue, puis 4 circuits de vente", "format": "WebP 192 × 192 avec alpha" },
+    { "chemin": "public/contest/releve/arrival-sylvain-v2.webp", "source": "arrival-sylvain-v1.webp" },
+    { "chemin": "public/contest/releve/arrival-sylvain-portrait-v2.webp", "source": "arrival-sylvain-portrait-v1.webp" },
+    { "chemin": "public/placard/card-shop-buddies-v3.webp", "source": "card-shop-buddies-v2.webp" },
+    { "chemin": "public/contest/map/arena-roman-sylvain-v8.webp", "source": "arena-roman-sylvain-v7.webp", "traitement": "Seul le centre de la maquette sous verre est retouché. Contours cliquables et dimensions 1536 × 1024 conservés. Version V7 du site marchand inchangée." }
+  ]
+}

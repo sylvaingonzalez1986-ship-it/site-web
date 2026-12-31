@@ -235,3 +235,8 @@
 .extraGraphs[open] > summary::before { content:"▾"; }
 .page .financeNav > button:not([aria-pressed=true]) { --game-control-art:var(--game-control-blue,url('/placard/ui/estran-control-blue.svg'));color:#fff4d8 }
 .page .financeNav > button[aria-pressed=true] { color:#172923 }
+.page .financeNav[data-team-accounts] {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);
+}
+.page .financeNav[data-team-accounts] > button { padding-inline: .25rem; min-width: 0; overflow-wrap: anywhere; }

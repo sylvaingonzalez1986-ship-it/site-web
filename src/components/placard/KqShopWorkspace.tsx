@@ -14,12 +14,12 @@ import retro from "../contest/ArenaRetro.module.css";
 import styles from "./KqShopWorkspace.module.css";
 
 const sections = [
-  { id: "atelier", title: "Atelier", icon: Package },
   { id: "vitrine", title: "Vitrine", icon: Store },
   { id: "ventes", title: "Ventes", icon: ReceiptText },
   { id: "progres", title: "Progrès", icon: BarChart3 },
 ] as const;
-type Section = typeof sections[number]["id"];
+type Tab = typeof sections[number]["id"];
+type Section = Tab | "atelier";
 type Ask = (title: string, description: string, body: Record<string, unknown>, cost?: number) => void;
 
 export function KqShopWorkspace({
@@ -39,10 +39,18 @@ export function KqShopWorkspace({
   const [campaignOpen, setCampaignOpen] = useState(false);
   const tabs = useRef<Array<HTMLButtonElement | null>>([]);
   const campaign = useRef<HTMLElement>(null);
+  const previous = useRef<Tab>("ventes");
+  const back = useRef<HTMLButtonElement>(null);
   const online = data.online;
   if (!online) return null;
   const shop = data.business?.shop;
   function select(section: Section, listingId = current.listingId) {
+    if (section === "atelier" && current.section !== "atelier") {
+      previous.current = current.section;
+      requestAnimationFrame(() => back.current?.focus());
+    } else if (current.section === "atelier") {
+      requestAnimationFrame(() => tabs.current[sections.findIndex(tab => tab.id === section)]?.focus());
+    }
     setPicked({ entry: initialListingId, showcase: initialShowcase, section, listingId });
   }
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -57,25 +65,38 @@ export function KqShopWorkspace({
     select("ventes", listingId ?? current.listingId);
     requestAnimationFrame(() => document.getElementById(id + "-ventes-panel")?.querySelector<HTMLElement>("[data-online-listings-heading]")?.focus({ preventScroll: true }));
   }
+  if (current.section === "atelier") return <section className={styles.workspace} data-shop-workspace data-shop-packing aria-label="Mettre en vente en ligne">
+    <header className={styles.header}>
+      <button type="button" className={styles.back} ref={back} disabled={busy} onClick={() => select(previous.current)}>
+        ← {previous.current === "vitrine" ? "Vitrine" : previous.current === "progres" ? "Progrès" : "Ventes"}
+      </button>
+      <span className={styles.cash}>Trésorerie <strong>{Number.isSafeInteger(data.cashCents) ? formatKqCash(data.cashCents) : "—"}</strong></span>
+    </header>
+    <KqOnlineStore data={data} busy={busy} now={now} onAsk={onAsk} onOpenBusiness={() => select("progres")}
+        onOpenShop={onOpenShop} onSaveLabel={onSaveLabel} labelOwner={owner} />
+  </section>;
   const time = now ?? Date.parse(online.serverNow);
   return <section className={styles.workspace} data-shop-workspace aria-labelledby={id + "-title"}>
     <header className={styles.header}>
       <KqChapterHeading title={shop?.name || "Ma boutique"} titleId={id + "-title"} compact />
       <span className={styles.cash}>Trésorerie <strong>{Number.isSafeInteger(data.cashCents) ? formatKqCash(data.cashCents) : "—"}</strong></span>
     </header>
-    <div className={styles.tabs} role="tablist" data-kq-palette="choices" aria-label="Espaces de la boutique">
+    <div className={styles.tabs} data-kq-palette="choices">
+      <button type="button" data-shop-workspace-tab="atelier" disabled={busy} className={retro.sectionSign} onClick={() => select("atelier")}>
+        <Package size={18} aria-hidden="true" /><span>Paquets</span>
+      </button>
+      <div className={styles.views} role="tablist" data-kq-palette="choices" aria-label="Espaces de la boutique">
       {sections.map(({ id: code, title, icon: Icon }, index) => <button key={code} type="button" className={retro.sectionSign}
         role="tab" id={id + "-" + code + "-tab"} data-shop-workspace-tab={code}
         aria-controls={id + "-" + code + "-panel"} aria-selected={current.section === code} tabIndex={current.section === code ? 0 : -1}
         disabled={busy} ref={node => { tabs.current[index] = node; }} onKeyDown={e => navigate(e,index)} onClick={() => select(code)}>
         <Icon size={18} aria-hidden="true" /><span>{title}</span>
       </button>)}
+      </div>
     </div>
     {sections.map(({ id: code }) => <div key={code} id={id + "-" + code + "-panel"} role="tabpanel" aria-labelledby={id + "-" + code + "-tab"}
       hidden={current.section !== code} className={styles.panel} tabIndex={0}>
-      {current.section !== code ? null : code === "atelier" ? <KqOnlineStore data={data} busy={busy} now={now} onAsk={onAsk} onOpenBusiness={() => select("progres")}
-        onOpenShop={onOpenShop} onSaveLabel={onSaveLabel} labelOwner={owner} />
-      : code === "vitrine" ? <KqShopShowcase data={data} listingId={current.listingId} onSelectListing={listingId => select("vitrine",listingId)} onPrepare={() => select("atelier")} />
+      {current.section !== code ? null : code === "vitrine" ? <KqShopShowcase data={data} listingId={current.listingId} onSelectListing={listingId => select("vitrine",listingId)} onPrepare={() => select("atelier")} />
       : code === "ventes" ? <>
         {online.site.createdAt && <div className={styles.quick}>
           <button type="button" className={retro.sectionSign} disabled={busy} data-shop-campaign-open aria-expanded={campaignOpen} aria-controls={id+"-campaign"} onClick={() => {

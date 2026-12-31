@@ -36,7 +36,7 @@ import type { useWarehousePreparations } from "./useWarehousePreparations";
 import type { useWarehouseCareOrders } from "./useWarehouseCareOrders";
 import styles from "./KqWarehouseCareOrders.module.css";
 
-const missionLabel = { queued: "En attente", travel: "En chemin", working: "En intervention", completed: "Terminée",
+const missionLabel = { queued: "En attente de départ", travel: "En chemin", working: "En intervention", completed: "Terminée",
   blocked: "Bloquée", cancelled: "Annulée" };
 const networkLabel = { manual: "Manuel", incomplete: "Lignes insuffisantes", laid: "Non raccordée", connected: "Raccordée", invalid: "Liaison à vérifier" };
 const historyLabel = { prepared: "Cuve préparée", distributed: "Passage effectué", discarded: "Cuve rincée", blocked: "Passage suspendu", migrated: "Raccordement repris" };
@@ -71,16 +71,14 @@ function KqProgramActivation({ onActivate }: { onActivate: (kind: KqWarehouseCar
   const [mode, setMode] = useState<KqWarehouseCareKind | "">("");
   return <div className={styles.stack} data-irrigation-activate>
     <p className={styles.zoneReason}>Programme automatique arrêté</p>
-    <label className={styles.programChoice}>Type de passage
-      <select value={mode} onChange={event => {
-        const value = event.target.value;
-        setMode(value === "water" || value === "nutrition" ? value : "");
-      }}>
-        <option value="">Choisir le type</option>
-        <option value="water">Eau seule</option>
-        <option value="nutrition">Solution nutritive</option>
-      </select>
-    </label>
+    <div role="group" className={styles.actions} aria-label="Type de passage">
+      <button type="button" aria-pressed={mode === "water"} onClick={() => setMode("water")}>
+        {mode === "water" && <Check size={16} aria-hidden="true" />}Eau seule
+      </button>
+      <button type="button" aria-pressed={mode === "nutrition"} onClick={() => setMode("nutrition")}>
+        {mode === "nutrition" && <Check size={16} aria-hidden="true" />}Solution nutritive
+      </button>
+    </div>
     <button type="button" data-primary data-irrigation-program disabled={!mode}
       onClick={() => { if (mode) onActivate(mode); }}>
       <Play size={16} aria-hidden="true" /> Activer le programme
@@ -1095,9 +1093,14 @@ export function KqWarehouseCareOrders({
               <summary>Programme automatique</summary>
               {link.programEnabled ? <p>{link.programKind === "nutrition" ? "Solution nutritive" : "Eau seule"}{link.nextAt && <> · <time dateTime={link.nextAt}>{irrigationDate(link.nextAt)}</time></>}</p>
                 : need ? <div className={styles.stack}>
-                  <label>Préparation <select value={programKind} onChange={event => setProgramKind(event.target.value === "nutrition" ? "nutrition" : "water")}>
-                    <option value="water">Eau seule</option><option value="nutrition">Solution nutritive</option>
-                  </select></label>
+                  <div role="group" className={styles.actions} aria-label="Type de passage">
+                    <button type="button" aria-pressed={programKind === "water"} onClick={() => setProgramKind("water")}>
+                      {programKind === "water" && <Check size={16} aria-hidden="true" />}Eau seule
+                    </button>
+                    <button type="button" aria-pressed={programKind === "nutrition"} onClick={() => setProgramKind("nutrition")}>
+                      {programKind === "nutrition" && <Check size={16} aria-hidden="true" />}Solution nutritive
+                    </button>
+                  </div>
                   <button type="button" data-irrigation-program onClick={() => void act({
                     action: "program", stationId: station.stationId, zoneId: zone.id, enabled: true, kind: programKind, ...irrigationKey(),
                   })}><Play size={16} aria-hidden="true" /> Activer un programme automatique</button>
@@ -1145,7 +1148,7 @@ export function KqWarehouseCareOrders({
             </select></label>}
             {!quote && <button type="button" data-primary data-care-order-preview disabled={!manualTargets.length || !operators.some(item => item.actorId === actorId)}
               onClick={() => void act({ action: "quote", kind, zoneIds: manualTargets, actorId, productCode: kind === "nutrition" ? product : undefined })}>
-              <Droplets size={17} aria-hidden="true" /> {kind === "water" ? insideBed ? "Vérifier l’arrosage" : target?.fromCutaway ? "Lancer l’arrosage" : "Voir l’arrosage" : "Voir la préparation"}
+              <Droplets size={17} aria-hidden="true" /> {kind === "water" ? "Vérifier l’arrosage" : "Vérifier l’apport"}
             </button>}
           </fieldset>
           {quote && <div id={`${id}-quote`} className={styles.stack} tabIndex={-1} aria-label="Aperçu de l’intervention" data-care-order-quote>
@@ -1153,7 +1156,9 @@ export function KqWarehouseCareOrders({
               <Droplets size={23} aria-hidden="true" /><div>
                 <strong>{irrigationAmount(manualWater ?? 0)} L d’eau</strong>
                 {quote.inputDoses > 0 && <small>{nutritionProducts[product]} · {irrigationUses(quote.inputDoses)}</small>}
-                <small>{irrigationAmount(quote.workHours)} h de travail en jeu · ≈ {Math.ceil(quote.durationSeconds / 60)} min réelles</small>
+                <small>Intervenant · {actorId === "player" ? "Toi" : operators.find(item => item.actorId === actorId)?.name ?? "Salarié"}</small>
+                {quote.targets.some(item => item.accepted) && <small>Départ possible sous 24 h selon les disponibilités.</small>}
+                <small>Durée · ≈ {Math.ceil(quote.durationSeconds / 60)} min réelles · {irrigationAmount(quote.workHours)} h de travail en jeu</small>
               </div>
             </div>
             <ul className={styles.rows}>{quote.targets.map(item => <li key={item.zoneId}>
@@ -1162,9 +1167,8 @@ export function KqWarehouseCareOrders({
             <button type="button" data-primary data-care-order-enqueue disabled={locked || !quote.targets.some(item => item.accepted)}
               onClick={() => void act({ action: "enqueue", kind: quote.kind, zoneIds: manualTargets, actorId,
                 productCode: quote.kind === "nutrition" ? product : undefined, expectedQuoteKey: quote.quoteKey, ...irrigationKey() })}>
-              {actorId === "player" ? "Envoyer mon personnage" : `Affecter ${operators.find(item => item.actorId === actorId)?.name ?? "le salarié"}`}
+              {quote.kind === "water" ? "Programmer l’arrosage" : "Programmer l’apport"}
             </button>
-            <details className={styles.help}><summary>Délai de départ</summary><p>Chaque visite peut commencer dans les 24 heures suivant la demande, selon les disponibilités de l’opérateur.</p></details>
           </div>}
           </>}
         </>}

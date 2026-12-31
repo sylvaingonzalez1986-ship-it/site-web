@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { hasWorkPending } from "./kq-commerce-workspace";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Check, Clock3, Frown, Globe2, Info, Meh, PackageOpen, Pause, Play, Settings2, ShoppingBag, Smile, Trash2 } from "lucide-react";
@@ -16,7 +16,6 @@ import { KqMerchActivity } from "./KqMerchActivity";
 import { KqOnlineSalesJournal } from "./KqOnlineSalesJournal";
 import { KqShopSaleScene } from "./KqLivingShop";
 import { KqChapterHeading } from "./KqChapterHeading";
-import { KqPriceSlider } from "./KqPriceSlider";
 import { hasKqPriceLoyaltyRisk } from "./kq-price-slider";
 import { KqListingPricing } from "./KqListingPricing";
 import { KqShopLabelEditor, KqShopPackage } from "./KqShopLabelEditor";
@@ -32,7 +31,7 @@ type Online = NonNullable<KqCommerceSnapshot["online"]>;
 type Listing = Online["listings"][number];
 type Packaging = typeof KQ_ONLINE_PACKAGING[number];
 const number = (value: number, digits = 1) => value.toLocaleString("fr-FR", { maximumFractionDigits: digits });
-const eurosToCents = (value: string) => Math.round(Number(value.replace(",", ".")) * 100);
+const eurosToCents = (value: string) => /^\d+(?:[.,]\d{0,2})?$/.test(value.trim()) ? Math.round(Number(value.replace(",", ".")) * 100) : NaN;
 const realDuration = (hours: number) => hours < 48 ? `${number(hours)} h réelles` : `${number(hours / 24)} jours réels`;
 const statusLabels: Record<KqOnlineListingViewState, string> = { active: "En vente", paused: "En pause", suspended: "Ventes suspendues", "sold-out": "Tout vendu", blocked: "Vente bloquée", discarded: "Paquets jetés" };
 
@@ -83,10 +82,15 @@ function ListingCard({ listing, data, busy, onAsk, initialEditing = false }: { l
 
 export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenBusiness, onOpenShop, onSaveLabel, labelOwner }: { data: KqCommerceSnapshot; selectedStockId?: string; now?: number; busy: boolean; onAsk: Ask; onOpenBusiness?: () => void; onOpenShop: () => void; onSaveLabel?: (label: KqShopLabel, key: string) => Promise<void>; labelOwner?: string | null }) {
   const id = useId();
-  const [stockId, setStockId] = useState(selectedStockId ?? "");
+  const availableStocks = data.stocks.filter(stock => stock.route !== "biomass" && stock.remainingUnits >= 50);
+  // L’ordre des lots peut changer après l’achat des emballages.
+  const [stockId, setStockId] = useState(() => selectedStockId ?? availableStocks[0]?.id ?? "");
   const [formatGrams, setFormatGrams] = useState<5 | 10>(5);
   const [family, setFamily] = useState<Packaging["family"]>("kraft");
-  const [packets, setPackets] = useState("2");
+  const [packets, setPackets] = useState<string | null>(null);
+  const [choosingStock, setChoosingStock] = useState(false);
+  const [restockCode, setRestockCode] = useState<string | null>(null);
+  const switchStock = useRef<HTMLButtonElement>(null);
   const quantityInput = useRef<HTMLInputElement>(null);
   const [price, setPrice] = useState("");
   const [purchases, setPurchases] = useState<Record<string, string>>({});
@@ -95,8 +99,8 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
   const labelButton = useRef<HTMLButtonElement>(null);
   const printRequest = useRef<{ scope: string; tag: string; key: string } | null>(null);
   const online = data.online;
-  const availableStocks = data.stocks.filter(stock => stock.route !== "biomass" && stock.remainingUnits >= 50);
-  const stock = selectedStockId ? data.stocks.find(item => item.id === selectedStockId) : availableStocks.find(item => item.id === stockId) ?? availableStocks[0];
+  const stock = selectedStockId ? data.stocks.find(item => item.id === selectedStockId)
+    : availableStocks.find(item => item.id === stockId);
   const packaging = KQ_ONLINE_PACKAGING.find(item => item.family === family && item.formatGrams === formatGrams)!;
   const storageKey = stock ? kqOnlineLabelDraftKey(labelOwner, stock.id, packaging.code) : null;
   const draftScope = storageKey ?? (stock ? JSON.stringify([stock.id, packaging.code]) : "");
@@ -122,7 +126,8 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
   if (!online) return null;
   const inventory = online.packaging.find(item => item.code === packaging.code)?.quantity ?? 0;
   const maxPackets = stock ? Math.floor(stock.remainingUnits / (formatGrams * 10)) : 0;
-  const count = Number(packets);
+  const packetValue = packets ?? String(Math.max(1, Math.min(2, maxPackets)));
+  const count = Number(packetValue);
   const validCount = Number.isSafeInteger(count) && count >= 1 && count <= maxPackets;
   const quality = stock ? getKqCommerceStockQuality(stock) : 0;
   const activeListings = online.listings.filter(listing => listing.status === "active");
@@ -137,17 +142,19 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
   const saleableHours = actualHours(saleableGameHours);
   const suggestedPackets = Math.min(maxPackets, getKqOnlinePacketsBeforeQualityLimit(forecast?.ordersPerDay ?? 0, saleableGameHours));
   const expectedSaleHours = forecast && forecast.ordersPerDay > 0 && validCount ? actualHours(count / forecast.ordersPerDay * 24) : Infinity;
-  const conservationRisk = Boolean(stock && online.site.active && validCount && validPrice && quality >= 5.8 && stock.route !== "biomass" && isKqCommerceStockMature(stock, now) && !(stock.storage?.capacity?.overflowUnits) && (!packaging.requiresBranding || online.upgrades.branding) && suggestedPackets < count);
-  const reason = !stock ? selectedStockId ? "Ce lot n’est plus disponible. Reviens au choix des lots pour préparer une autre annonce." : "Prépare un lot dans Commerce → Vendre pour mettre tes premiers paquets en vente."
+  const conservationRisk = Boolean(stock && !hasWorkPending(stock, now) && online.site.active && validCount && validPrice && quality >= 5.8 && stock.route !== "biomass" && isKqCommerceStockMature(stock, now) && !(stock.storage?.capacity?.overflowUnits) && (!packaging.requiresBranding || online.upgrades.branding) && suggestedPackets < count);
+  const shortage = count > inventory ? `Il te manque ${count - inventory} emballage${count - inventory > 1 ? "s" : ""} de ce format.` : null;
+  const reason = !stock ? selectedStockId || stockId ? "Ce lot n’est plus disponible. Choisis un autre lot pour préparer tes paquets."
+          : availableStocks.length ? "Choisis le lot à préparer." : "Prépare un lot dans Commerce → Mes lots pour mettre tes premiers paquets en vente."
+          : hasWorkPending(stock, now) ? "Transformation en cours. Termine le travail à l’atelier avant de vendre ce lot."
           : stock.route === "biomass" ? "La biomasse ne se vend pas en paquets en ligne. Choisis le circuit grossiste pour ce lot."
           : maxPackets < 1 ? `Il faut au moins ${formatGrams} g disponibles dans ce lot pour préparer un paquet de ce format.`
-          : !isKqCommerceStockMature(stock, now) ? "Le curing de ce lot doit être terminé avant sa mise en vente."
+          : !isKqCommerceStockMature(stock, now) ? "Termine l’affinage avant de vendre ce lot."
             : (stock.storage?.capacity?.overflowUnits ?? 0) > 0 ? "Règle le manque de contenants de ce lot dans l’entrepôt avant de le préparer."
               : quality < 5.8 ? "La qualité actuelle est insuffisante pour la vente en ligne."
-                : packaging.requiresBranding && !online.upgrades.branding ? "L’identité de marque, disponible dans Commerce → Développer → Studio, débloque le doypack imprimé."
+                : packaging.requiresBranding && !online.upgrades.branding ? "Active ton identité de marque dans le Studio ou choisis un autre emballage."
                   : !validCount ? `Choisis entre 1 et ${maxPackets} paquet${maxPackets > 1 ? "s" : ""}.`
-                    : count > inventory ? `Il te manque ${count - inventory} emballage${count - inventory > 1 ? "s" : ""} de ce format. Achète-les ci-dessus.`
-                      : !validPrice ? "Choisis un prix de paquet entre 0,01 € et 10 000 €." : null;
+                    : !validPrice ? "Choisis un prix de paquet entre 0,01 € et 10 000 €." : shortage;
   const command = (title: string, description: string, name: string, payload: Record<string, unknown>, cost = 0) => onAsk(title, description, { action: "online", command: name, payload }, cost);
   // Don't present packaging actions before the prerequisites are met.
   if (!data.computerOwned || !online.site.active) return <section className={styles.store} aria-label="Préparer des paquets pour la vente en ligne">
@@ -159,18 +166,84 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
       ? <button type="button" data-online-computer-link className={styles.secondary} disabled={busy} onClick={onOpenShop}>Voir l’ordinateur <ArrowRight size={15} aria-hidden="true" /></button>
       : <Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}>{online.site.createdAt ? "Voir la réactivation" : "Ouvrir ma boutique"}<ArrowRight size={15} aria-hidden="true" /></Link>}</div>
   </section>;
-  return <section className={styles.store} aria-label="Préparer des paquets pour la vente en ligne">
-    <header className={styles.heading}><div><span className={styles.eyebrow}><Globe2 size={16} aria-hidden="true" /> Vente en ligne</span><h2 id={`${id}-title`}>Préparer mes paquets</h2><p>Ventes progressives, même hors connexion.</p></div><span className={styles.status} data-state={online.site.active ? "active" : "paused"}>{online.site.active ? <><Check size={14} aria-hidden="true" />Boutique ouverte</> : online.site.createdAt ? "Boutique suspendue" : "Boutique à ouvrir"}</span></header>
-    <div className={styles.actions}><Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}><Settings2 size={16} aria-hidden="true" />Développer ma boutique<ArrowRight size={15} aria-hidden="true" /></Link></div>
-    {stock?.route === "raw" ? <details className={styles.priceHelp}><summary>Repères de prix</summary><p><strong>7 €/g</strong> en bonne qualité, <strong>8 €/g</strong> en premium dès 8,5/10, <strong>10 €/g</strong> pour un lot exceptionnel dès 9,5/10. Un arôme recherché donne un bonus de demande ; deux donnent le bonus complet. Tu fixes toujours ton prix et peux vendre sans correspondance.</p></details> : null}
-
-    {stock && onSaveLabel ? <section className={styles.myLot} aria-label="Mon lot" data-shop-my-lot>
-      <h3>Mon lot</h3>
-      <button ref={labelButton} type="button" className={styles.lotPackage} disabled={busy} onClick={() => setEditorScope(draftScope)} aria-label={draft?.working ? "Reprendre le brouillon de l’étiquette" : "Personnaliser mon étiquette"}>
-        <KqShopPackage material={family} grams={formatGrams} variety={stock.name} label={draft?.printed} />
-      </button>
-      <p className={styles.realLot}><strong>{stock.name}</strong> · {formatGrams} g par paquet</p>
-      <button type="button" className={styles.secondary} disabled={busy} onClick={() => setEditorScope(draftScope)}>{draft?.working ? "Reprendre le brouillon" : "Mon étiquette"}<ArrowRight size={16} aria-hidden="true" /></button>
+  const locked = packaging.requiresBranding && !online.upgrades.branding;
+  const needsStock = !!shortage && reason === shortage;
+  const buyValue = purchases[packaging.code] ?? (needsStock ? String(Math.min(1000, count - inventory)) : "10");
+  const buyCount = Number(buyValue);
+  const validBuy = Number.isSafeInteger(buyCount) && buyCount > 0 && buyCount <= 1000;
+  const buyCost = validBuy ? packaging.unitCostCents * buyCount : 0;
+  const allowPurchase = stock && !locked && (!reason || needsStock);
+  const currentLabel = draft?.working ? "Reprendre mon étiquette" : draft?.printed ? "Modifier mon étiquette" : "Personnaliser l’étiquette";
+  const maySwitch = !selectedStockId && (availableStocks.length > 1 || (!stock && availableStocks.length > 0));
+  function pickLot(next: string) {
+    setStockId(next);
+    setChoosingStock(false);
+    setPrice("");
+    setPackets(null);
+    switchStock.current?.focus();
+  }
+  return <section className={`${styles.store} ${styles.packing}`} aria-label="Préparer des paquets pour la vente en ligne">
+    <header className={styles.stockHeading}>
+      <div>
+        <h3>{stock?.name || "Préparer mes paquets"}</h3>
+        {stock && <p>{number(stock.remainingUnits / 10)} g en vrac · Qualité {number(quality, 2)}/10</p>}
+      </div>
+      {maySwitch && <button type="button" className={styles.switch} ref={switchStock}
+        aria-expanded={choosingStock} aria-controls={id + "-stocks"} disabled={busy} onClick={() => setChoosingStock(open => !open)}>
+        {choosingStock ? "Annuler" : !stock && !stockId ? "Choisir un lot" : "Changer de lot"}</button>}
+    </header>
+    {maySwitch && <div id={id + "-stocks"} hidden={!choosingStock} role="group" aria-label="Choisir le lot" className={styles.stockList}
+      onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setChoosingStock(false); switchStock.current?.focus(); } }}>
+      {choosingStock && availableStocks.map(item => <button key={item.id} className={styles.secondary} type="button" aria-pressed={stock?.id === item.id}
+        disabled={busy} onClick={() => pickLot(item.id)}>{item.name} · {number(item.remainingUnits / 10)} g · Lot {item.id.slice(-4)}</button>)}
+    </div>}
+    {!stock ? <p role="status">{reason}</p> : <div className={styles.form}>
+      <fieldset className={styles.formats}><legend>Poids par paquet</legend><div>
+        {([5, 10] as const).map(format => <label key={format}><input type="radio" name={id + "-format"}
+          checked={formatGrams === format} value={format} disabled={busy} onChange={() => { setFormatGrams(format); setPrice(""); }} />{format} g</label>)}
+      </div></fieldset>
+      <div className={styles.priceGrid}>
+        <label>Nombre de paquets<input ref={quantityInput} type="number" inputMode="numeric" min="1" max={Math.max(1, maxPackets)}
+          step="1" value={packetValue} disabled={busy} onChange={event => setPackets(event.target.value)} />
+          <small>{validCount ? `${number(count * formatGrams)} g sur ${number(stock.remainingUnits / 10)} g` : `${maxPackets} au maximum`}</small>
+        </label>
+        <label>Prix TTC / paquet (€)<input type="text" inputMode="decimal" aria-invalid={!validPrice} value={price}
+          placeholder={initialEstimate ? (initialEstimate.referencePacketPriceCents / 100).toFixed(2).replace(".", ",") : "0,00"}
+          disabled={busy} onChange={event => setPrice(event.target.value)} />
+          <small>{price === "" && "Conseillé · "}{validPrice ? `${formatKqCash(Math.round(cents / formatGrams))}/g TTC` : "Prix incorrect"}</small>
+        </label>
+      </div>
+      {price !== "" && initialEstimate && <button type="button" className={styles.switch} disabled={busy} onClick={() => setPrice("")}>
+        Revenir à {formatKqCash(initialEstimate.referencePacketPriceCents)} le paquet</button>}
+      <fieldset className={styles.choices}><legend>Emballage</legend>
+        <div className={styles.packagingGrid}>{KQ_ONLINE_PACKAGING.filter(item => item.formatGrams === formatGrams).map(item => {
+          const owned = online.packaging.find(entry => entry.code === item.code)?.quantity ?? 0;
+          const unavailable = item.requiresBranding && !online.upgrades.branding;
+          return <label className={styles.material} key={item.code}>
+            <input type="radio" aria-label={item.name} name={id + "-packaging"} value={item.family} checked={packaging.code === item.code}
+              disabled={busy} onChange={() => setFamily(item.family)} />
+            <strong>{item.family === "kraft" ? "Kraft" : item.family === "glass" ? "Verre" : "Imprimé"}</strong>
+            <span>{formatKqCash(item.unitCostCents)}</span>
+            <small>{unavailable ? "Verrouillé" : `${owned} en stock`}</small>
+          </label>;
+        })}</div>
+        <p className={styles.feature}>{packaging.name} · {packaging.protectionRate < 1 ? `Vieillissement ralenti de ${Math.round((1 - packaging.protectionRate) * 100)} %` : "Protection de base"}
+        {packaging.satisfactionBonus ? ` · Satisfaction +${packaging.satisfactionBonus} max.` : ""}</p>
+      </fieldset>
+      {allowPurchase && (needsStock || restockCode === packaging.code ? <div className={styles.purchase}>
+        <small role="status">{needsStock ? `Il manque ${count - inventory} emballage${count - inventory > 1 ? "s" : ""}. ` : ""}Combien en acheter ?</small>
+        <input aria-label={`Quantité de ${packaging.name} à acheter`} type="number" inputMode="numeric" min="1" max="1000" step="1"
+          value={buyValue} disabled={busy} onChange={event => setPurchases(previous => ({ ...previous, [packaging.code]: event.target.value }))} />
+        <button type="button" className={needsStock ? styles.primary : styles.secondary} disabled={busy || !validBuy || data.cashCents < buyCost}
+          onClick={() => command("Acheter des emballages", `${buyCount} × ${packaging.name} (${formatGrams} g), soit ${formatKqCash(buyCost)}. Ils rejoignent ton stock d’emballages vides et seront consommés à la préparation des paquets.`, "buy-packaging", { code: packaging.code, quantity: buyCount }, buyCost)}>Acheter · {formatKqCash(buyCost)}</button>
+        {!validBuy ? <small role="alert">Choisis de 1 à 1 000 emballages.</small> : buyCost > data.cashCents ? <small role="alert">Il te manque {formatKqCash(buyCost - data.cashCents)}.</small> : null}
+        {!needsStock && <button type="button" className={styles.switch} onClick={() => setRestockCode(null)}>Fermer</button>}
+      </div> : <button type="button" className={styles.switch} disabled={busy} onClick={() => setRestockCode(packaging.code)}>Acheter des emballages</button>)}
+      {onSaveLabel ? <section className={styles.myLot} aria-label="Mon lot" data-shop-my-lot>
+        <button ref={labelButton} type="button" className={styles.lotPackage} disabled={busy} onClick={() => setEditorScope(draftScope)}>
+          <span className={styles.mini} aria-hidden="true"><KqShopPackage material={family} grams={formatGrams} variety={stock.name} label={draft?.printed} /></span>
+          <span>{currentLabel}{draft?.printed && <small>{draft.printed.name}</small>}</span><ArrowRight size={16} aria-hidden="true" />
+        </button>
       {editorScope === draftScope ? <KqShopLabelEditor key={draftScope}
         initial={draft?.working ?? draft?.printed ?? normalizeKqShopLabel({ name: data.business?.shop.name ?? "", seals: [] })!}
         album={online.labelAlbum ?? []} material={family} grams={formatGrams} variety={stock.name}
@@ -183,19 +256,15 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
           closeEditor();
         }} /> : null}
     </section> : null}
-    <section className={styles.preparation} aria-labelledby={`${id}-prepare`}><div className={styles.sectionHeading}><h3 id={`${id}-prepare`}><span className={styles.benchNumber} aria-hidden="true">01</span>Préparer une annonce</h3><small>Les emballages sont consommés à la préparation.</small></div>
-      <div className={styles.form}>
-        <div className={styles.formGrid}>{selectedStockId ? <div className={styles.field}><span>Le lot à conditionner</span><strong className={styles.selectedLot}>{stock ? `${stock.name} · ${number(stock.remainingUnits / 10)} g en vrac` : "Ce lot n’a plus assez de vrac disponible."}</strong><small className={styles.help}>{stock ? `Qualité actuelle : ${number(quality, 2)}/10 · Les grammes mis en rayon sont séparés de ce stock.` : "Reviens au choix des lots pour préparer une autre annonce."}</small></div> : <label>Le lot à conditionner<select value={stock?.id ?? ""} disabled={busy || !availableStocks.length} onChange={event => { setStockId(event.target.value); setPrice(""); }}><option value="" disabled>Aucun lot préparé disponible</option>{availableStocks.map(item => <option key={item.id} value={item.id}>{item.name} · {number(item.remainingUnits / 10)} g en vrac</option>)}</select><small>{stock ? `Qualité actuelle : ${number(quality, 2)}/10 · Les grammes mis en rayon sont séparés de ce stock.` : "Transforme une récolte ou prépare des fleurs entières dans Commerce → Vendre."}</small></label>}<fieldset className={styles.formats}><legend>Format d’un paquet</legend><div>{([5, 10] as const).map(format => <label key={format}><input type="radio" name={`${id}-format`} checked={formatGrams === format} value={format} disabled={busy} onChange={() => { setFormatGrams(format); setPrice(""); }} />{format} g</label>)}</div></fieldset></div>
-        <fieldset className={styles.choices}><legend>Emballage</legend><div className={styles.packagingGrid}>{KQ_ONLINE_PACKAGING.filter(item => item.formatGrams === formatGrams).map(item => {
-          const quantity = online.packaging.find(owned => owned.code === item.code)?.quantity ?? 0;
-          const locked = item.requiresBranding && !online.upgrades.branding;
-          const buyValue = purchases[item.code] ?? "10";
-          const buyCount = Number(buyValue);
-          const validBuy = Number.isSafeInteger(buyCount) && buyCount > 0 && buyCount <= 1000;
-          const buyCost = validBuy ? item.unitCostCents * buyCount : 0;
-          return <article key={item.code} className={styles.package} data-selected={packaging.code === item.code} data-format={formatGrams}><label><span className={styles.packageArt}><Image src={item.image} alt="" fill sizes="(max-width: 600px) 115px, 280px" /></span><span className={styles.packageTitle}><input type="radio" name={`${id}-packaging`} value={item.family} checked={packaging.code === item.code} disabled={busy} onChange={() => setFamily(item.family)} />{item.name}</span><span className={styles.packageCopy}><strong>{formatKqCash(item.unitCostCents)} / emballage</strong><span>{locked ? "Identité de marque requise" : `${quantity} en stock`}</span><span>{item.protectionRate < 1 ? `Vieillissement ralenti de ${Math.round((1 - item.protectionRate) * 100)} %.` : "Protection de base."}</span>{item.satisfactionBonus ? <span>Présentation : jusqu’à +{item.satisfactionBonus} points de satisfaction.</span> : null}</span></label>{packaging.code === item.code ? <div className={styles.purchase}><small>{locked ? "Identité de marque requise dans Commerce → Développer → Studio" : `${quantity} emballage${quantity > 1 ? "s" : ""} disponible${quantity > 1 ? "s" : ""}`}</small><input aria-label={`Quantité de ${item.name} à acheter`} type="number" inputMode="numeric" min="1" max="1000" step="1" value={buyValue} disabled={busy || locked} onChange={event => setPurchases(previous => ({ ...previous, [item.code]: event.target.value }))} /><button type="button" className={styles.secondary} disabled={busy || locked || !validBuy || data.cashCents < buyCost} onClick={() => command("Acheter des emballages", `${buyCount} × ${item.name} (${formatGrams} g), soit ${formatKqCash(buyCost)}. Ils rejoignent ton stock d’emballages vides et seront consommés à la préparation des paquets.`, "buy-packaging", { code: item.code, quantity: buyCount }, buyCost)}>Acheter · {formatKqCash(buyCost)}</button></div> : null}</article>;
-        })}</div></fieldset>
-        <div className={styles.priceGrid}><label>Nombre de paquets<input ref={quantityInput} type="number" inputMode="numeric" min="1" max={Math.max(1, maxPackets)} step="1" value={packets} disabled={busy} onChange={event => setPackets(event.target.value)} /><small>{validCount ? `${number(count * formatGrams)} g prévus pour cette annonce.` : `${maxPackets} paquets possibles dans ce lot.`}</small></label><label>Ton prix TTC par paquet (€)<input type="number" inputMode="decimal" min="0.01" max="10000" step="0.01" value={price} placeholder={initialEstimate ? (initialEstimate.referencePacketPriceCents / 100).toFixed(2) : "0,00"} disabled={busy} onChange={event => setPrice(event.target.value)} /><small>{validPrice ? `${formatKqCash(Math.round(cents / formatGrams))}/g TTC.` : "Saisis un montant positif."}</small></label><div className={styles.field}><span>Repère pour ce produit</span><button type="button" className={styles.secondary} disabled={busy || !initialEstimate} onClick={() => setPrice(((initialEstimate?.referencePacketPriceCents ?? 0) / 100).toFixed(2))}>{initialEstimate ? formatKqCash(initialEstimate.referencePacketPriceCents) : "—"} / paquet</button><small className={styles.help}>Un repère de valeur, sans garantie de vente. Tu choisis le prix final.</small></div></div>
+      {forecast && <div className={styles.balance} aria-live="polite">
+        <strong>{formatKqCash(forecast.netBeforeProductionCents)} par paquet avant coût de culture</strong>
+        <p>{number(ordersPerRealDay)} commande{ordersPerRealDay > 1 ? "s" : ""} par jour réel estimée{ordersPerRealDay > 1 ? "s" : ""} · {number(forecast.gramsPerDay * dailyFactor)} g/j</p>
+        <p>{forecast.priceLabel} · {forecast.ordersPerDay > 0 && validCount ? `Vente estimée en ${realDuration(expectedSaleHours)}.` : "Ventes non garanties."}</p>
+        <Satisfaction label={forecast.satisfactionLabel} />
+        <details><summary>Détail des frais et de la TVA</summary><dl className={styles.breakdown}><div><dt>Prix TTC d’un paquet</dt><dd>{formatKqCash(cents)}</dd></div><div><dt>TVA de jeu estimée</dt><dd>−{formatKqCash(Math.round(cents / 6))}</dd></div><div><dt>Frais de vente du site</dt><dd>−{formatKqCash(forecast.feeCents)}</dd></div><div><dt>Emballage consommé, déjà acheté</dt><dd>−{formatKqCash(forecast.packagingCostCents)}</dd></div><div><dt>Reste avant coût de culture</dt><dd>{formatKqCash(forecast.netBeforeProductionCents)}</dd></div></dl>
+          <p>Estimation hors culture, abonnements et dettes. Les annonces partagent les visiteurs. Les ventes dépendent de la qualité, de la confiance et de la demande.</p>
+        </details>
+      </div>}
         {conservationRisk ? <div className={styles.notice} data-packaging-risk>
           <Clock3 size={19} aria-hidden="true" /><div>
             <p role="status"><strong>{suggestedPackets > 0 ? `Repère à ce rythme : ${suggestedPackets} paquet${suggestedPackets > 1 ? "s" : ""} avant le seuil de qualité.` : "Aucun paquet estimé vendu à temps, à ce prix."}</strong>{" "}
@@ -204,21 +273,22 @@ export function KqOnlineStore({ data, selectedStockId, now, busy, onAsk, onOpenB
               : <p>Ajuste le prix ou garde le lot en vrac avant de préparer.</p>}
           </div>
         </div> : null}
-        {initialEstimate ? <KqPriceSlider referenceCents={initialEstimate.referencePacketPriceCents} priceCents={cents} formatGrams={formatGrams} disabled={busy} onPrice={setPrice} /> : null}
-        {forecast ? <div className={styles.preview} aria-live="polite"><div className={styles.previewTop}><div><strong>{number(ordersPerRealDay)} commande{ordersPerRealDay > 1 ? "s" : ""}<small>par jour réel estimée{ordersPerRealDay > 1 ? "s" : ""} · {number(forecast.gramsPerDay * dailyFactor)} g / jour réel</small></strong></div><Satisfaction label={forecast.satisfactionLabel} /></div><p>{forecast.priceLabel} {forecast.ordersPerDay > 0 && validCount ? `À ce rythme, environ ${realDuration(expectedSaleHours)} pour écouler ces paquets.` : "Un prix plus adapté ou davantage de visiteurs peut aider."}</p><dl className={styles.breakdown}><div><dt>Prix TTC d’un paquet</dt><dd>{formatKqCash(cents)}</dd></div><div><dt>TVA de jeu estimée</dt><dd>−{formatKqCash(Math.round(cents / 6))}</dd></div><div><dt>Frais de vente du site</dt><dd>−{formatKqCash(forecast.feeCents)}</dd></div><div><dt>Emballage consommé, déjà acheté</dt><dd>−{formatKqCash(forecast.packagingCostCents)}</dd></div><div><dt>Reste avant coût de culture</dt><dd>{formatKqCash(forecast.netBeforeProductionCents)}</dd></div></dl><p>Cette estimation n’est pas une marge : elle exclut la culture, les abonnements et les remboursements de dettes. Les annonces partagent les visiteurs ; qualité, confiance et demande évoluent avec le temps.</p></div> : null}
         {hasKqPriceLoyaltyRisk(!reason, forecast) ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p>À ce prix, des acheteurs déçus pourraient ne pas revenir. Rien ne change tant qu’ils n’achètent pas.</p></div> : null}
         {forecast?.customerDemand ? <div className={styles.notice}><Info size={19} aria-hidden="true" /><p><strong>{forecast.customerDemand.matchedFlavorCount} arôme{forecast.customerDemand.matchedFlavorCount > 1 ? "s" : ""} en commun · repère +{number(forecast.customerDemand.bonusPercent)} %.</strong> Le repère affiché comprend ce bonus temporaire, sur le volume encore demandé. Ton prix choisi reste libre et ne changera pas à la fin de la demande.</p></div> : null}
 
         {online.workVersion === 1 && validCount ? <p className={styles.help}>Préparation : {formatKqCommerceGameMinutes(getKqPackingGameMinutes(count))}. Les paquets sont réservés maintenant et ne reçoivent aucune commande avant la fin.</p> : null}
-        {reason ? <p className={styles.error} role="status">{reason}</p> : null}
+        {reason && !needsStock && <p className={styles.error} role="status">{reason}</p>}
+        <p className={styles.help}>Les ventes sont progressives. Une fois préparés, les paquets ne retournent plus en vrac.</p>
         <button className={styles.primary} disabled={busy || Boolean(reason)} onClick={() => {
           if (!stock || reason) return;
           command("Préparer et mettre en vente", `${stock.name} : ${count} paquets de ${formatGrams} g dans ${packaging.name}. ${count * formatGrams} g quittent le vrac et ${count} emballages sont consommés. Prix libre : ${formatKqCash(cents)} TTC par paquet. Les ventes seront progressives, même hors connexion. ${online.workVersion === 1 ? `Préparation : ${formatKqCommerceGameMinutes(getKqPackingGameMinutes(count))} avant la mise en vente.` : "La mise en pause conserve les paquets préparés."}`, "create-listing", { stockId: stock.id, formatGrams, packagingCode: packaging.code, packets: count, packetPriceCents: cents, ...(onSaveLabel && draft?.printed ? { label: draft.printed } : {}) });
         }}><ShoppingBag size={18} aria-hidden="true" />Préparer {validCount ? `${count} paquet${count > 1 ? "s" : ""}` : "les paquets"} et mettre en vente<ArrowRight size={17} aria-hidden="true" /></button>
-        <small className={styles.help}>Le conditionnement préserve la qualité actuelle ; il ne rajeunit pas le lot. Les paquets restent préparés si tu mets l’annonce en pause.</small>
-      </div>
-    </section>
+        <details className={styles.terms}><summary>Prix et paramètres de la boutique</summary>
+    {stock?.route === "raw" ? <div><p><strong>7 €/g</strong> en bonne qualité, <strong>8 €/g</strong> en premium dès 8,5/10, <strong>10 €/g</strong> pour un lot exceptionnel dès 9,5/10. Un arôme recherché donne un bonus de demande ; deux donnent le bonus complet. Tu fixes toujours ton prix et peux vendre sans correspondance.</p></div> : null}
 
+    <div className={styles.actions}><Link className={styles.secondary} href="/arene/placard?view=market&section=management" prefetch={false} onClick={event => { if (onOpenBusiness) { event.preventDefault(); onOpenBusiness(); } }}><Settings2 size={16} aria-hidden="true" />Développer ma boutique<ArrowRight size={15} aria-hidden="true" /></Link></div>
+        </details>
+      </div>}
   </section>;
 }
 

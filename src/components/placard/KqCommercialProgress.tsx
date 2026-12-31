@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ArrowRight, Check, Minus, Plus, X } from "lucide-react";
+import { shopFrontSrc } from "./kq-shop-front";
 import { useKqSceneMotion } from "./useKqSceneMotion";
 import styles from "./KqCommercialProgress.module.css";
 
@@ -57,9 +58,13 @@ export function KqAudienceProgress({ visits, orders }: { visits: number; orders:
   </div>;
 }
 
-export function KqContactArt({ success, children }: { success?: boolean; children?: React.ReactNode }) {
+export function KqContactArt({ shopId, success, children }: { shopId?: string | null; success?: boolean; children?: React.ReactNode }) {
+  const front = success === false ? undefined : shopFrontSrc(shopId);
   return <div className={styles.contactArt} data-contact-result={success === undefined ? "contact" : success ? "success" : "miss"}>
-    <div className={styles.contactIllustration} aria-hidden="true"><Image src={shop} width={90} height={60} alt="" sizes="90px" />{success !== undefined && <span data-success={success}>{success ? <Check size={18}/> : <X size={18}/>}</span>}</div>
+    <div className={styles.contactIllustration} aria-hidden="true">
+      <Image src={front ?? shop} data-shop-front={front ? shopId : undefined} unoptimized={!!front} width={90} height={60} alt="" sizes="90px" />
+      {success !== undefined && <span data-success={success}>{success ? <Check size={18}/> : <X size={18}/>}</span>}
+    </div>
     <div className={styles.contactCopy}>{children}</div>
   </div>;
 }

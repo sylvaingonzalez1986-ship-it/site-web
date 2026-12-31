@@ -1,3 +1,5 @@
+import { getKqDryingBalance } from "./kq-postharvest-balance";
+import type { KqDryingTransfer } from "./kanab-quest-api";
 import type { KqVillageCultureActivity } from "./kanab-quest-village-activity";
 import type { KqHubAttentionNotice, KqHubAttentionResult } from "./kanab-quest-hub-attention";
 import type { KqPlayerWorkAvailability } from "./kanab-quest-player-work";
@@ -18,6 +20,8 @@ type KqResumeOptions = Omit<KqHubAttentionNotice["options"], "marketSection"> & 
   runId?: string;
   flowerId?: string;
   focusCare?: boolean;
+  warehouseSection?: "drying" | "storage";
+  capacityForDryingLot?: string;
   marketSection?: "sales" | "dashboard" | "management";
 };
 
@@ -38,19 +42,19 @@ export function getKqPlacardNextAction(input: KqPlacardHubSnapshot & { equipment
   if (input.activeRun) {
     return {
       destination: "game",
-      eyebrow: "Culture en cours",
-      title: "Reprends là où tu t’es arrêté",
-      description: "Ta partie officielle est sauvegardée. Termine la prochaine étape avant de préparer une autre culture.",
-      buttonLabel: "Reprendre",
+      eyebrow: "Suivi",
+      title: "Ta culture est en cours",
+      description: "Vérifie la prochaine étape et son échéance.",
+      buttonLabel: "Voir ma culture",
     };
   }
   if (input.readyLotCount > 0) {
     return {
       destination: "market",
-      eyebrow: "Activité prête",
-      title: `${input.readyLotCount} lot${input.readyLotCount > 1 ? "s" : ""} à valoriser`,
-      description: "Le jury a rendu son verdict. Choisis maintenant entre vente brute, transformation ou biomasse.",
-      buttonLabel: "Vendre mes lots",
+      eyebrow: "Vente",
+      title: `${input.readyLotCount} lot${input.readyLotCount > 1 ? "s prêts" : " prêt"} à vendre`,
+      description: "Choisis un lot pour comparer les offres. Tu confirmes la vente après le devis.",
+      buttonLabel: "Voir mes lots",
     };
   }
   if ((input.trimFlowerCount ?? 0) > 0) {
@@ -80,15 +84,17 @@ export function getKqPlacardNextAction(input: KqPlacardHubSnapshot & { equipment
   return {
     destination: "game",
     eyebrow: "Prochaine récolte",
-    title: "Lance une nouvelle culture",
-    description: "Choisis ton mode de culture, ton Buddie et tes cartes Botte du Chanvrier, puis construis un lot assez bon pour ta réputation.",
-    buttonLabel: "Préparer la culture",
+    title: "Prépare ton bac",
+    description: "Vérifie le terreau de ton bac, puis choisis la variété à semer.",
+    buttonLabel: "Ouvrir mon bac",
   };
 }
 
 /** Server evidence used by the resume card; dates are never inferred from a visit. */
 export type KqPlacardResumeStorage = {
   serverNow: string;
+  dryingTransfers?: readonly KqDryingTransfer[];
+  capacity?: { freeUnits: number };
   lots: readonly {
     flowerStatus: string;
     flowerId?: string;
@@ -102,7 +108,7 @@ export type KqPlacardResumeStorage = {
 };
 export type KqPlacardResume = {
   primary: KqPlacardResumeAction | null;
-  kind: "storage" | "culture" | "market" | "trim" | "jury" | "curing" | "new-culture" | "finance" | "sales" | "workday" | "inspection" | "culture-waiting" | "unknown";
+  kind: "drying" | "storage" | "culture" | "market" | "trim" | "jury" | "curing" | "new-culture" | "finance" | "sales" | "workday" | "inspection" | "culture-waiting" | "unknown";
   tone: "attention" | "ready" | "waiting" | "unknown";
   facts: string[];
   additionalFacts: string[];
@@ -111,7 +117,7 @@ export type KqPlacardResume = {
     summary: string;
     destination: "game" | "arena" | "market" | "workshop" | "harvests" | "staff" | "missions" | "school";
     href?: string;
-    options?: KqResumeOptions & { warehouseSection?: "storage"; harvestSection?: "storage" };
+    options?: KqResumeOptions & { harvestSection?: "storage" };
   }[];
   attentionStatus: string | null;
   canRefreshAttention: boolean;
@@ -132,6 +138,12 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
   const exposed = storage?.lots.filter(lot => typeof lot.projection.capacity?.overflowUnits === "number" && lot.projection.capacity.overflowUnits > 0) ?? [];
   const overflowUnits = exposed.reduce((total, lot) => total + lot.projection.capacity!.overflowUnits, 0);
   const serverNow = storage ? Date.parse(storage.serverNow) : NaN;
+  const drying = Array.isArray(storage?.dryingTransfers)
+    ? storage.dryingTransfers.filter(lot => lot && typeof lot.flowerId === "string" && lot.flowerId && typeof lot.varietyName === "string"
+      && Number.isSafeInteger(lot.units) && lot.units > 0 && typeof lot.readyAt === "string" && Number.isFinite(Date.parse(lot.readyAt))
+      && !storage.lots.some(stored => stored.flowerId === lot.flowerId))
+      .sort((a,b) => Date.parse(a.readyAt) - Date.parse(b.readyAt))[0]
+    : undefined;
   const curingLots = storage?.lots.filter(lot => lot.flowerStatus === "available" && lot.projection.stage === "curing") ?? [];
   const curingCount = Math.max(snapshot?.curingFlowerCount ?? 0, curingLots.length);
   // A missing allocation or an incomplete/stale pair of responses cannot mean "all stored".
@@ -195,6 +207,29 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
     }
   }
 
+  // Once a bed has been released, a batch can be in the dryer without any
+  // active crop. Never prompt for another sowing while it awaits transfer.
+  if (drying && Number.isFinite(serverNow) && (kind === "new-culture" || kind === "curing" || kind === "culture-waiting")) {
+    const balance = getKqDryingBalance(drying, serverNow, storage?.capacity?.freeUnits);
+    if (balance.kind !== "drying" || kind === "new-culture") {
+      kind = "drying";
+      const blocked = balance.kind === "blocked";
+      tone = blocked ? "attention" : balance.kind === "ready" ? "ready" : balance.kind === "drying" ? "waiting" : "unknown";
+      primary = {
+        eyebrow: drying.varietyName || "Séchoir",
+        title: blocked ? `Il manque ${(balance.capacity.missingUnits / 10).toLocaleString("fr-FR")} g de place`
+          : balance.kind === "ready" ? `${balance.quantity} à transférer` : balance.kind === "drying" ? "Ta récolte sèche" : "Vérifie la place disponible",
+        description: balance.kind === "drying" ? `Fin prévue le ${realDate(drying.readyAt)} (Paris).`
+          : blocked ? `Ton lot de ${balance.quantity} reste au séchoir. Tu as ${balance.capacity.available} de libres.`
+          : balance.detail,
+        destination: "workshop",
+        buttonLabel: blocked ? "Trouver de la place" : balance.kind === "ready" ? "Vérifier le transfert" : "Voir le séchoir",
+        options: blocked ? { warehouseSection: "storage", capacityForDryingLot: drying.flowerId }
+          : { warehouseSection: "drying", flowerId: drying.flowerId },
+      };
+    }
+  }
+
   // Exposure is always first. Confirmed debt and blocked sales then precede
   // ordinary activity; a future invoice does not interrupt a playable loop.
   const finance = attention?.finance?.notice;
@@ -209,7 +244,7 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
     kind = selectedNotice === finance ? "finance" : "sales";
     tone = selectedNotice.severity === "upcoming" ? "ready" : "attention";
     primary = { destination: selectedNotice.destination, options: selectedNotice.options,
-      eyebrow: selectedNotice.severity === "upcoming" ? "Échéance à préparer" : kind === "finance" ? "Échéance atteinte" : "Ventes à vérifier",
+      eyebrow: selectedNotice.severity === "upcoming" ? "Échéance à préparer" : kind === "finance" ? "Comptes" : "Ventes à vérifier",
       title: selectedNotice.title, description: selectedNotice.description, buttonLabel: selectedNotice.buttonLabel };
   }
 
@@ -253,13 +288,17 @@ export function getKqPlacardResume(snapshot: KqPlacardHubSnapshot | null, storag
   const addActivity = (action: KqPlacardResume["factActions"][number]) => { facts.push(action.summary); factActions.push(action); };
   if (!snapshot) facts.push("Le suivi des activités est indisponible ; aucune activité n’est supposée terminée.");
   if (!storage && kind !== "curing") facts.push("Le rangement des récoltes n’a pas pu être vérifié.");
+  if (drying && kind !== "drying" && Date.parse(drying.readyAt) <= serverNow) addActivity({
+    id: "drying", destination: "workshop", options: { warehouseSection: "drying", flowerId: drying.flowerId },
+    summary: `${drying.varietyName || "Récolte"} · Vérifier le transfert du séchoir au stockage.`,
+  });
   if (snapshot?.activeRun && !["culture", "inspection", "culture-waiting"].includes(kind)) {
     if (culture?.kind === "inspect") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId, focusCare: true }, summary: "Des signes à examiner dans une culture." });
     else if (culture?.kind === "checking") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId }, summary: "L’ouverture des dés reste à confirmer." });
     else if (culture?.kind === "waiting") addActivity({ id: "culture", destination: "game", options: { runId: culture.runId },
       summary: `${culture.waitingFor === "dice" ? "Prochain lancer" : "Fin du séchage"} : ${realDate(culture.until)} (Paris).` });
     else addActivity({ id: "culture", destination: "game", options: culture?.kind === "ready" ? { runId: culture.runId } : undefined,
-      summary: "Ta culture est sauvegardée. Tu peux consulter son suivi." });
+      summary: "Voir ma culture sauvegardée" });
   }
   if (snapshot && snapshot.readyLotCount > 0 && kind !== "market") addActivity({ id: "ready-lots", destination: "market", options: { marketSection: "sales" }, summary: `${snapshot.readyLotCount} lot${snapshot.readyLotCount > 1 ? "s prêts" : " prêt"} à vendre dans Commerce.` });
   if (snapshot && snapshot.availableFlowerCount > 0 && kind !== "jury") addActivity({ id: "jury", destination: "harvests", options: {harvestSection:"storage",flowerId:juryFlowerId}, summary: `${snapshot.availableFlowerCount} lot${snapshot.availableFlowerCount > 1 ? "s prêts" : " prêt"} pour le jury individuel.` });

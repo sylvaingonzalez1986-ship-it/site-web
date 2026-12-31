@@ -136,6 +136,30 @@
   .dialog::backdrop { backdrop-filter: none; }
 }
 .shopStart{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:6px 12px;border-bottom:1px solid #173d3333}.shopStart p,.workshop p{margin:0;font-size:.82rem;line-height:1.4}.shopStart button{min-height:44px}.workshop h3{margin:0 0 5px}.workshop p{margin:0 0 8px}.mobileDepartment{display:none}
-@media(max-width:740px){.shopStart{align-items:flex-start}.shopStart :is(button,.mobileDepartment){width:100%;min-width:0}.mobileDepartment{display:flex;align-items:center;gap:9px;font-size:.82rem;font-weight:750}.mobileDepartment select{width:100%;min-width:0;min-height:44px;padding:6px;border:1px solid #173d3377;background:#fff3dc;color:#172923}.departments{display:none}}
+@media (max-width: 740px), (max-height: 480px) and (max-width: 940px) {
+  .shopStart { align-items: flex-start; }
+  .shopStart button { width: 100%; min-width: 0; }
+  .mobileDepartment {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    font-size: .9rem;
+  }
+  .mobileDepartment strong { min-width: 0; overflow-wrap: anywhere; }
+  .mobileDepartment button { max-width: 56%; }
+  .departments { display: none; }
+  .layout[data-choosing] .departments {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    align-content: start;
+    flex: 1;
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+  .layout[data-choosing] .departments button { min-width: 0; overflow-wrap: anywhere; }
+  .layout[data-choosing] .content { display: none; }
+}
 
 .wideProduct { grid-column: 1 / -1; min-width: 0; }
